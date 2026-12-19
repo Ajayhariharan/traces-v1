@@ -20,7 +20,7 @@ export function Navbar({
 }) {
   return (
     <header
-      style={{ backgroundColor: "var(--bg-nav)" }}
+      style={{ backgroundColor: "transparent" }}
       className="fixed inset-x-0 top-0 z-40 w-full"
     >
       {/* Top Continuous Announcement Ticker (ported from old Next.js server) */}

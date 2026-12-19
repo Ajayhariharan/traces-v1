@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomCursor } from "@/components/CustomCursor";
 import { EventModal } from "@/components/EventModal";
 import { FluidThemeOverlay } from "@/components/FluidThemeOverlay";
+import { LightingCursor, type SharedPointer } from "@/components/LightingCursor";
 import { HelpDeskChatbot } from "@/components/HelpDeskChatbot";
 import { HelplineButton } from "@/components/HelplineButton";
 import { LoginModal, type LoggedInParticipant } from "@/components/LoginModal";
@@ -64,6 +65,30 @@ export default function App() {
     if (initial === "dashboard" && !readStoredParticipant()) return "home";
     return initial;
   });
+
+  const pointerRef = useRef<SharedPointer>({ x: -200, y: -200, active: false });
+
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") {
+        pointerRef.current.active = false;
+        return;
+      }
+      pointerRef.current = { x: e.clientX, y: e.clientY, active: true };
+    };
+    const onLeave = () => {
+      pointerRef.current.active = false;
+    };
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.documentElement.addEventListener("mouseleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      document.documentElement.removeEventListener("mouseleave", onLeave);
+    };
+  }, []);
+
+  const isWelcomeFluidActive =
+    page === "home" && !loginOpen && !selectedEvent && !sidebarOpen;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -297,11 +322,15 @@ export default function App() {
         onAuthenticated={handleAuthenticated}
       />
 
-      {/* Interactive GPU Fluid Theme-Inversion Hover Lens */}
-      <FluidThemeOverlay />
-
-      {/* Custom Concentric Cursor (fine-pointer devices) */}
-      <CustomCursor />
+      {/* Welcome page uses fluid theme-inversion + concentric cursor; all other views/modals use golden lighting cursor */}
+      {isWelcomeFluidActive ? (
+        <>
+          <FluidThemeOverlay />
+          <CustomCursor pointerRef={pointerRef} />
+        </>
+      ) : (
+        <LightingCursor theme={theme} pointerRef={pointerRef} />
+      )}
     </div>
   );
 }

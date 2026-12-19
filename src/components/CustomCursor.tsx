@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { type MutableRefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { SharedPointer } from "./LightingCursor";
 
 const INTERACTIVE_SELECTOR =
   'a, button, input, select, textarea, label, summary, [role="button"], [tabindex]:not([tabindex="-1"]), .cursor-pointer, article.hud-panel';
 
-export function CustomCursor() {
+export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<SharedPointer> }) {
   const [enabled, setEnabled] = useState(false);
   const dotRef = useRef<HTMLDivElement | null>(null);
   const ringRef = useRef<HTMLDivElement | null>(null);
@@ -24,13 +25,14 @@ export function CustomCursor() {
     const ring = ringRef.current;
     if (!dot || !ring) return;
 
-    let mouseX = -100;
-    let mouseY = -100;
-    let ringX = -100;
-    let ringY = -100;
+    const initial = pointerRef?.current;
+    let mouseX = initial?.active ? initial.x : -100;
+    let mouseY = initial?.active ? initial.y : -100;
+    let ringX = mouseX;
+    let ringY = mouseY;
     let lastRingX = -9999;
     let lastRingY = -9999;
-    let dotDirty = false;
+    let dotDirty = Boolean(initial?.active);
     let visible = false;
     let rafId: number | null = null;
 
@@ -41,6 +43,13 @@ export function CustomCursor() {
       dot.style.opacity = opacity;
       ring.style.opacity = opacity;
     };
+
+    if (initial?.active) {
+      setVisible(true);
+      dot.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
+      ring.style.transform = `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      dotDirty = false;
+    }
 
     const updateCursorRing = () => {
       if (document.hidden) {
@@ -124,7 +133,7 @@ export function CustomCursor() {
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [enabled]);
+  }, [enabled, pointerRef]);
 
   if (!enabled || typeof document === "undefined") return null;
 

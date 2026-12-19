@@ -45,7 +45,7 @@ export function Home({
           alt=""
           aria-hidden="true"
           draggable={false}
-          className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover opacity-85 blur-[1px] select-none"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover opacity-40 blur-[1px] select-none"
         />
         <div
           aria-hidden="true"
