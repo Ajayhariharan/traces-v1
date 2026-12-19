@@ -97,7 +97,7 @@ export default function App() {
 
   const isWelcomeFluidActive =
     !showIntro &&
-    (page === "home" || page === "events" || page === "clubs") &&
+    (page === "home" || page === "events" || page === "clubs" || page === "venues") &&
     !loginOpen &&
     !selectedEvent;
 
@@ -250,6 +250,7 @@ export default function App() {
         return (
           <VenuesPage
             participant={participant}
+            onSelectEvent={setSelectedEvent}
             onOpenEventsWithFilter={openEventsWithFilter}
             onNavigatePage={navigateTo}
             onOpenLogin={handleOpenLoginOrDashboard}

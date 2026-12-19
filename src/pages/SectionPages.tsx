@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
   ArrowRight,
@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { EventCard } from "@/components/EventCard";
 import { YggdrasilExperience } from "@/components/events/YggdrasilExperience";
+import { HeimdallVision } from "@/components/venues/HeimdallVision";
 import { HighlightsCarousel } from "@/components/HighlightsCarousel";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import { DEFAULT_ACCOMMODATION_CONFIG } from "@/config/accommodation";
@@ -81,7 +82,7 @@ const CLUB_META: Record<
   "Visual Arts": { tagline: "Mirror art, symmetry & cinematic visual narratives", icon: "art" },
   Photons: { tagline: "Visual storytelling through photography & short-reel framing", icon: "camera" },
   English: { tagline: "Timed wordplay, puzzles & fast literary relay rounds", icon: "book" },
-  Tamil: { tagline: "Ã Â®Â¤Ã Â®Â®Ã Â®Â¿Ã Â®Â´Ã Â¯Â Ã Â®Å¡Ã Â¯Å Ã Â®Â±Ã Â¯ÂÃ Â®ÂªÃ Â¯â€¹Ã Â®Â°Ã Â¯Â, Ã Â®â€¢Ã Â®ÂµÃ Â®Â¿Ã Â®ÂªÃ Â¯ÂÃ Â®ÂªÃ Â¯â€¹Ã Â®Â®Ã Â®Â¾, Ã Â®Â¨Ã Â®Â±Ã Â¯ÂÃ Â®Â±Ã Â®Â®Ã Â®Â¿Ã Â®Â´Ã Â¯Â & Ã Â®Â®Ã Â®Â°Ã Â®ÂªÃ Â¯Â Ã Â®ÂµÃ Â®Â¿Ã Â®Â³Ã Â¯Ë†Ã Â®Â¯Ã Â®Â¾Ã Â®Å¸Ã Â¯ÂÃ Â®Å¸Ã Â¯Â", icon: "tamil" },
+  Tamil: { tagline: "ÃƒÂ Ã‚Â®Ã‚Â¤ÃƒÂ Ã‚Â®Ã‚Â®ÃƒÂ Ã‚Â®Ã‚Â¿ÃƒÂ Ã‚Â®Ã‚Â´ÃƒÂ Ã‚Â¯Ã‚Â ÃƒÂ Ã‚Â®Ã…Â¡ÃƒÂ Ã‚Â¯Ã…Â ÃƒÂ Ã‚Â®Ã‚Â±ÃƒÂ Ã‚Â¯Ã‚ÂÃƒÂ Ã‚Â®Ã‚ÂªÃƒÂ Ã‚Â¯Ã¢â‚¬Â¹ÃƒÂ Ã‚Â®Ã‚Â°ÃƒÂ Ã‚Â¯Ã‚Â, ÃƒÂ Ã‚Â®Ã¢â‚¬Â¢ÃƒÂ Ã‚Â®Ã‚ÂµÃƒÂ Ã‚Â®Ã‚Â¿ÃƒÂ Ã‚Â®Ã‚ÂªÃƒÂ Ã‚Â¯Ã‚ÂÃƒÂ Ã‚Â®Ã‚ÂªÃƒÂ Ã‚Â¯Ã¢â‚¬Â¹ÃƒÂ Ã‚Â®Ã‚Â®ÃƒÂ Ã‚Â®Ã‚Â¾, ÃƒÂ Ã‚Â®Ã‚Â¨ÃƒÂ Ã‚Â®Ã‚Â±ÃƒÂ Ã‚Â¯Ã‚ÂÃƒÂ Ã‚Â®Ã‚Â±ÃƒÂ Ã‚Â®Ã‚Â®ÃƒÂ Ã‚Â®Ã‚Â¿ÃƒÂ Ã‚Â®Ã‚Â´ÃƒÂ Ã‚Â¯Ã‚Â & ÃƒÂ Ã‚Â®Ã‚Â®ÃƒÂ Ã‚Â®Ã‚Â°ÃƒÂ Ã‚Â®Ã‚ÂªÃƒÂ Ã‚Â¯Ã‚Â ÃƒÂ Ã‚Â®Ã‚ÂµÃƒÂ Ã‚Â®Ã‚Â¿ÃƒÂ Ã‚Â®Ã‚Â³ÃƒÂ Ã‚Â¯Ã‹â€ ÃƒÂ Ã‚Â®Ã‚Â¯ÃƒÂ Ã‚Â®Ã‚Â¾ÃƒÂ Ã‚Â®Ã…Â¸ÃƒÂ Ã‚Â¯Ã‚ÂÃƒÂ Ã‚Â®Ã…Â¸ÃƒÂ Ã‚Â¯Ã‚Â", icon: "tamil" },
   Quizzard: { tagline: "Multi-round lateral trivia, logic & audio-visual connect quizzes", icon: "quiz" },
 };
 
@@ -217,16 +218,16 @@ export function PageFooter({
             <Instagram className="h-3.5 w-3.5 text-[#C99A3E]" /> {siteConfig.contact.instagram.handle}
           </a>
           <p className="pt-1 text-[11px] text-[#94A3B8]">
-            Student Coordinators: {studentCoords.map((s) => s.name).join(" Ã‚Â· ")}
+            Student Coordinators: {studentCoords.map((s) => s.name).join(" Ãƒâ€šÃ‚Â· ")}
           </p>
           <p className="text-[11px] text-[#94A3B8]">
-            Faculty Coordinators: {facultyCoords.map((f) => f.name).join(" Ã‚Â· ")}
+            Faculty Coordinators: {facultyCoords.map((f) => f.name).join(" Ãƒâ€šÃ‚Â· ")}
           </p>
         </div>
       </div>
 
       <p className="mt-8 border-t border-white/10 pt-5 text-center text-[11px] text-[#94A3B8]">
-        Ã‚Â© 2027 {siteConfig.college} Ã‚Â· {siteConfig.presentedBy} ({BRAND.org}). All rights reserved.
+        Ãƒâ€šÃ‚Â© 2027 {siteConfig.college} Ãƒâ€šÃ‚Â· {siteConfig.presentedBy} ({BRAND.org}). All rights reserved.
       </p>
     </footer>
   );
@@ -264,7 +265,7 @@ export function AboutPage({
                 Presented by {siteConfig.presentedBy} at {siteConfig.college} (Since{" "}
                 {siteConfig.since}), {BRAND.name} brings together visiting college contingents across{" "}
                 {siteConfig.categories.length} cultural clusters, {CLUB_NAMES.length} student clubs,
-                and <strong className="text-white">{eventsData.length} competitions</strong> Ã¢â‚¬â€ all
+                and <strong className="text-white">{eventsData.length} competitions</strong> ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â all
                 under one flat pass of {REGISTRATION_FEE_DISPLAY}.
               </p>
             </div>
@@ -278,7 +279,7 @@ export function AboutPage({
                 <p className="mt-1 text-xs text-[#94A3B8]">Clusters</p>
               </div>
               <div className="rounded-xl border border-white/10 bg-[#080B12]/70 p-4 text-center">
-                <p className="font-display text-2xl font-bold text-white">Ã¢â€šÂ¹531</p>
+                <p className="font-display text-2xl font-bold text-white">ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹531</p>
                 <p className="mt-1 text-xs text-[#94A3B8]">Flat Pass</p>
               </div>
             </div>
@@ -306,7 +307,7 @@ export function AboutPage({
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1]">
               {buildFeeShortLine(false)} Confirmed schedule highlights include{" "}
-              <strong className="text-white">DJ / Concert</strong> (Day 1, 4:30 Ã¢â‚¬â€œ 7:30 PM, Main
+              <strong className="text-white">DJ / Concert</strong> (Day 1, 4:30 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ 7:30 PM, Main
               Stage) and the <strong className="text-white">Valedictory Ceremony</strong> (Day 2).
               Guest artist lineups await organiser approval.
             </p>
@@ -622,7 +623,7 @@ export function EventsPage({
                         style={{ color: "var(--ev-text-muted)" }}
                         className="mt-0.5 truncate font-mono-hud text-[10px] uppercase"
                       >
-                        Day {ev.day} · {ev.venue ?? "TCE Campus"}
+                        Day {ev.day} Â· {ev.venue ?? "TCE Campus"}
                       </p>
                     </div>
                     <ArrowUpRight
@@ -649,7 +650,7 @@ export function EventsPage({
               <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="thor-stage__tag">
-                    {activeCategory?.sectorCode ?? "SEC"} · {activeCategory?.shortName ?? "Event"}
+                    {activeCategory?.sectorCode ?? "SEC"} Â· {activeCategory?.shortName ?? "Event"}
                   </span>
                   {activeEvent.club ? (
                     <span
@@ -709,7 +710,7 @@ export function EventsPage({
                       className="h-3.5 w-3.5 shrink-0"
                     />
                     <span>
-                      Day {activeEvent.day} · {activeEvent.timeDisplay ?? "TBA"}
+                      Day {activeEvent.day} Â· {activeEvent.timeDisplay ?? "TBA"}
                     </span>
                   </p>
                 </div>
@@ -740,7 +741,7 @@ export function EventsPage({
                     <span>
                       {activeEvent.mode === "solo"
                         ? "Solo"
-                        : `${activeEvent.teamSize.min}–${activeEvent.teamSize.max} Members`}
+                        : `${activeEvent.teamSize.min}â€“${activeEvent.teamSize.max} Members`}
                     </span>
                   </p>
                 </div>
@@ -870,7 +871,7 @@ export function EventsPage({
 }
 
 /* =====================================================================
-   9 SHRISTHI CLUBS PAGE — YGGDRASIL WORLD TREE EXPERIENCE
+   9 SHRISTHI CLUBS PAGE â€” YGGDRASIL WORLD TREE EXPERIENCE
    ===================================================================== */
 export function ClubsPage({
   participant,
@@ -995,7 +996,7 @@ export function SchedulePage({
                     : "border border-white/15 bg-white/5 text-[#CBD5E1] hover:text-white"
                 }`}
               >
-                Day {d} Ã‚Â· {d === 1 ? "23 Jan 2027" : "24 Jan 2027"}
+                Day {d} Ãƒâ€šÃ‚Â· {d === 1 ? "23 Jan 2027" : "24 Jan 2027"}
               </button>
             ))}
           </div>
@@ -1033,7 +1034,7 @@ export function SchedulePage({
                       onClick={() => onSelectEvent(linkedEvent)}
                       className="text-xs font-semibold text-[#C99A3E] hover:underline"
                     >
-                      Details Ã¢â€ â€™
+                      Details ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢
                     </button>
                   ) : null}
                 </div>
@@ -1052,115 +1053,35 @@ export function SchedulePage({
    ===================================================================== */
 export function VenuesPage({
   participant,
+  onSelectEvent,
   onOpenEventsWithFilter,
   onNavigatePage,
   onOpenLogin,
 }: {
   participant: LoggedInParticipant | null;
+  onSelectEvent?: (ev: EventItem) => void;
   onOpenEventsWithFilter: (preset: EventFilterPreset) => void;
   onNavigatePage: (page: PageRoute) => void;
   onOpenLogin: () => void;
 }) {
-  const venuesList = useMemo(() => {
-    const map = new Map<string, EventItem[]>();
-    for (const ev of eventsData) {
-      const venue = ev.venue ?? "TCE Campus";
-      const list = map.get(venue) ?? [];
-      list.push(ev);
-      map.set(venue, list);
-    }
-    return Array.from(map.entries())
-      .map(([name, events]) => ({ name, events }))
-      .sort((a, b) => b.events.length - a.events.length || a.name.localeCompare(b.name));
-  }, []);
-
   return (
-    <main className="min-h-screen w-full pt-24 sm:pt-32">
-      <div className="w-full space-y-8 px-4 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold tracking-wider text-[#60A5FA] uppercase">
-              Venue Directory Ã‚Â· {siteConfig.venue}
-            </p>
-            <h1 className="font-display mt-1 text-2xl font-bold text-white sm:text-4xl">
-              Campus Venues
-            </h1>
-          </div>
-          <a
-            href={visitData.googleMapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:border-[#C99A3E]"
-          >
-            <Compass className="h-4 w-4 text-[#60A5FA]" />
-            <span>Google Maps Directions</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </div>
+    <main className="w-full bg-[#070311]">
+      <HeimdallVision
+        allEvents={eventsData}
+        onSelectEvent={onSelectEvent}
+        onOpenEventsWithFilter={onOpenEventsWithFilter}
+      />
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {venuesList.map((v) => (
-            <button
-              key={v.name}
-              type="button"
-              onClick={() => onOpenEventsWithFilter({ venue: v.name })}
-              className="hud-panel flex h-full flex-col justify-between rounded-xl p-4 text-left hover:border-[#C99A3E]/55"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <MapPin className="h-4 w-4 text-[#C99A3E]" />
-                  <span className="text-[11px] font-medium text-[#94A3B8]">
-                    {v.events.length} {v.events.length === 1 ? "Event" : "Events"}
-                  </span>
-                </div>
-                <h2 className="font-display mt-2.5 text-sm font-bold text-white">{v.name}</h2>
-              </div>
-              <p className="mt-2.5 line-clamp-2 border-t border-white/10 pt-2 text-[11px] text-[#94A3B8]">
-                {v.events.map((e) => e.title).join(" Ã‚Â· ")}
-              </p>
-            </button>
-          ))}
-        </div>
-
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="hud-panel flex items-start gap-4 rounded-xl p-6">
-            <Trophy className="mt-0.5 h-6 w-6 shrink-0 text-[#C99A3E]" />
-            <div>
-              <p className="text-[11px] font-semibold text-[#C99A3E] uppercase">
-                Awaiting Competition Days ({siteConfig.dates.displayShort})
-              </p>
-              <h3 className="font-display mt-1 text-lg font-bold text-white">
-                Overall Championship Leaderboard
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#CBD5E1]">
-                Live intercollegiate trophy standings update on festival days once official judge
-                results are verified and published.
-              </p>
-            </div>
-          </div>
-
-          <div className="hud-panel flex items-start gap-4 rounded-xl p-6">
-            <Building2 className="mt-0.5 h-6 w-6 shrink-0 text-[#60A5FA]" />
-            <div>
-              <p className="text-[11px] font-semibold text-[#60A5FA] uppercase">
-                Intercollegiate Contingents
-              </p>
-              <h3 className="font-display mt-1 text-lg font-bold text-white">
-                Participating Colleges
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#CBD5E1]">
-                Visiting college contingents are published as institutional registrations are
-                verified. Contact the helpline desk to add an unlisted college.
-              </p>
-            </div>
-          </div>
-        </div>
+      <div className="relative z-10 bg-[#070311]">
+        <PageFooter
+          participant={participant}
+          onNavigatePage={onNavigatePage}
+          onOpenLogin={onOpenLogin}
+        />
       </div>
-      <PageFooter participant={participant} onNavigatePage={onNavigatePage} onOpenLogin={onOpenLogin} />
     </main>
   );
 }
-
 /* =====================================================================
    REGISTRATION & QR PAGE
    ===================================================================== */
@@ -1205,7 +1126,7 @@ export function RegisterPage({
               sign in using your Participant ID and Date of Birth / Mobile Number.
             </p>
             <ul className="space-y-2 text-sm text-[#CBD5E1]">
-              <li>1. Click Ã¢â‚¬Å“Open Registration FormÃ¢â‚¬Â below (opens in a new tab).</li>
+              <li>1. Click ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œOpen Registration FormÃƒÂ¢Ã¢â€šÂ¬Ã‚Â below (opens in a new tab).</li>
               <li>2. Select your events and submit your details and payment verification.</li>
               <li>3. Once issued your Participant ID, log in via Participant Login to view your pass.</li>
             </ul>
@@ -1235,7 +1156,7 @@ export function RegisterPage({
             {qrUrl ? (
               <img
                 src={qrUrl}
-                alt="Scan to register for TRACESÃ¢â‚¬â„¢27"
+                alt="Scan to register for TRACESÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢27"
                 className="h-44 w-44 object-contain"
               />
             ) : (
@@ -1568,3 +1489,4 @@ export function ContactPage({
     </main>
   );
 }
+

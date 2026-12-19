@@ -5,6 +5,8 @@
 @import "./styles/yggdrasil.css";
 @import "./styles/odin-sight.css";
 @import "./styles/thor-cursor.css";
+@import "./styles/heimdall-vision.css";
+@import "./styles/bifrost-transition.css";
 
 html[data-intro-active="true"],
 html[data-intro-active="true"] body {
