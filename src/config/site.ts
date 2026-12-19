@@ -78,6 +78,9 @@ export const siteConfig = {
     tr: "/brand/tr.png",
     ces: "/brand/ces.png",
     logoBg: "/brand/traces-logo-bg.gif",
+    heroBg: "/brand/background.jpg",
+    mountainFg: "/brand/mountain.png",
+    stoneFg: "/brand/stone.png",
   },
   contact: {
     instagram: {

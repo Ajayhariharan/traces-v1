@@ -7,12 +7,22 @@ import { siteConfig } from "@/config/site";
  * 2. As the triangle emblem (A) rises from below, TR and CES slide apart to make room.
  * 3. Once locked together as TRACES, the full logo gently floats in place.
  */
-export function TracesLogoAssembly({ className = "" }: { className?: string }) {
+export function TracesLogoAssembly({
+  className = "",
+  fillContainer = false,
+}: {
+  className?: string;
+  fillContainer?: boolean;
+}) {
+  const sizeClass = fillContainer
+    ? "w-full"
+    : "w-[88vw] max-w-[380px] sm:max-w-[540px] md:max-w-[680px] lg:max-w-[820px]";
+
   return (
     <div
       role="img"
       aria-label={BRAND.name}
-      className={`traces-logo-float relative mx-auto aspect-[6.5904/1] w-[88vw] max-w-[380px] select-none sm:max-w-[540px] md:max-w-[680px] lg:max-w-[820px] ${className}`}
+      className={`traces-logo-float relative mx-auto aspect-[6.5904/1] select-none ${sizeClass} ${className}`}
     >
       {/* TR (starts shifted right to meet CES, slides left as A arrives) */}
       <div
