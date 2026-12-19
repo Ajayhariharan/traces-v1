@@ -1,0 +1,416 @@
+/* ==========================================================================
+   TRACES'27 — ODIN'S SIGHT: The All-Father's Vision
+   Scoped strictly to .odin-sight* inside the Yggdrasil Clubs experience.
+   ========================================================================== */
+
+/* Floating Eye of Odin Trigger Button */
+@keyframes odin-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes odin-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes odin-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 18px rgba(255, 209, 102, 0.28),
+      0 0 38px rgba(86, 221, 255, 0.14),
+      inset 0 0 14px rgba(255, 209, 102, 0.14);
+    transform: translateY(0px);
+  }
+  50% {
+    box-shadow:
+      0 0 28px rgba(255, 209, 102, 0.48),
+      0 0 54px rgba(86, 221, 255, 0.22),
+      inset 0 0 20px rgba(255, 209, 102, 0.24);
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes odin-pulse-wave {
+  0% {
+    transform: translate(-50%, -50%) scale(0.1);
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(24);
+    opacity: 0;
+  }
+}
+
+@keyframes odin-here-ping {
+  0% {
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes odin-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.odin-eye-fab {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  z-index: 36;
+  width: 52px;
+  height: 52px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 209, 102, 0.55);
+  background: radial-gradient(circle at 50% 45%, #281044 0%, #090611 82%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  animation: odin-breathe 3.5s ease-in-out infinite;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+@media (min-width: 1024px) {
+  .odin-eye-fab {
+    right: 28px;
+    bottom: 92px;
+    width: 64px;
+    height: 64px;
+  }
+}
+
+.odin-eye-fab:hover,
+.odin-eye-fab:focus-visible {
+  animation-play-state: paused;
+  transform: scale(1.08);
+  border-color: #fff0a6;
+  outline: 2px solid rgba(255, 209, 102, 0.65);
+  outline-offset: 4px;
+}
+
+.odin-eye-fab--compress {
+  transform: scale(0.92) !important;
+  animation-play-state: paused;
+}
+
+.odin-eye-outer-ring {
+  transform-origin: 50% 50%;
+  animation: odin-spin-cw 35s linear infinite;
+}
+
+.odin-eye-inner-ring {
+  transform-origin: 50% 50%;
+  animation: odin-spin-ccw 55s linear infinite;
+}
+
+.odin-eye-fab:hover .odin-eye-outer-ring {
+  animation-duration: 9s;
+}
+
+.odin-eye-fab:hover .odin-eye-inner-ring {
+  animation-duration: 14s;
+}
+
+.odin-eye-tooltip {
+  position: absolute;
+  right: calc(100% + 14px);
+  top: 50%;
+  transform: translateY(-50%) translateX(6px);
+  white-space: nowrap;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  border-radius: 6px;
+  background: rgba(9, 6, 17, 0.94);
+  backdrop-filter: blur(10px);
+  text-align: right;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.odin-eye-fab:hover .odin-eye-tooltip,
+.odin-eye-fab:focus-visible .odin-eye-tooltip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* Expanding golden divine pulse wave on activation */
+.odin-pulse-wave {
+  position: fixed;
+  z-index: 43;
+  width: 90px;
+  height: 90px;
+  border-radius: 9999px;
+  pointer-events: none;
+  border: 3px solid #ffd166;
+  background: radial-gradient(circle, rgba(255, 240, 166, 0.28), rgba(86, 221, 255, 0.08) 55%, transparent 72%);
+  animation: odin-pulse-wave 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Full-Viewport Overview Backdrop */
+.odin-sight-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 65% at 50% 50%, rgba(96, 37, 165, 0.26) 0%, rgba(16, 7, 34, 0.94) 58%, #06030e 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  transform: scale(1.04);
+  transition:
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 580ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.odin-sight-overlay--visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.odin-sight-overlay--travelling {
+  opacity: 0;
+  transform: scale(1.12);
+  transition:
+    opacity 540ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 680ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.odin-sight-overlay--returning {
+  opacity: 0;
+  transform: scale(1.05);
+  transition:
+    opacity 320ms ease-out,
+    transform 360ms ease-out;
+}
+
+/* Overview Header */
+.odin-sight-header {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.25rem 0.5rem;
+}
+
+@media (min-width: 768px) {
+  .odin-sight-header {
+    padding: 1.35rem 2rem 0.5rem;
+  }
+}
+
+.odin-sight-title {
+  font-family: "Cinzel Decorative", "Cinzel", Georgia, serif;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #fff6da 0%, #ffd166 55%, #a97826 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.odin-return-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 38px;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  border-radius: 9999px;
+  background: rgba(9, 6, 17, 0.72);
+  color: #ffd166;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.odin-return-btn:hover,
+.odin-return-btn:focus-visible {
+  background: rgba(255, 209, 102, 0.16);
+  border-color: #fff0a6;
+  transform: translateY(-1px);
+  outline: none;
+}
+
+/* Central Interactive Tree Map Container */
+.odin-map-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0.5rem 1rem 0.75rem;
+}
+
+.odin-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  transition: opacity 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.odin-marker--hovered {
+  z-index: 24;
+  transform: translate(-50%, -50%) scale(1.07);
+}
+
+.odin-marker--dimmed {
+  opacity: 0.3;
+}
+
+.odin-marker-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.38rem 0.75rem 0.38rem 0.42rem;
+  border-radius: 9999px;
+  border: 1px solid var(--m-color, #ffd166);
+  background: rgba(10, 5, 24, 0.88);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 18px var(--m-glow, rgba(255, 209, 102, 0.2));
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.odin-marker-btn:focus-visible {
+  outline: 2px solid #fff0a6;
+  outline-offset: 3px;
+}
+
+.odin-here-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 112%;
+  height: 132%;
+  border-radius: 9999px;
+  border: 1.5px solid #ffd166;
+  pointer-events: none;
+  animation: odin-here-ping 2.2s ease-out infinite;
+}
+
+/* Hover / Focus Competition Preview Card */
+.odin-preview-card {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 270px;
+  z-index: 30;
+  padding: 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--m-color, #ffd166);
+  background: linear-gradient(160deg, rgba(16, 7, 34, 0.96), rgba(7, 3, 17, 0.98));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.75), 0 0 24px var(--m-glow, rgba(255, 209, 102, 0.25));
+  animation: odin-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.odin-preview-card--right {
+  left: calc(100% + 12px);
+}
+
+.odin-preview-card--left {
+  right: calc(100% + 12px);
+}
+
+/* Safe invisible pointer bridge */
+.odin-preview-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+}
+.odin-preview-card--right::before {
+  left: -18px;
+}
+.odin-preview-card--left::before {
+  right: -18px;
+}
+
+/* Bifrost Travel Beam */
+.odin-bifrost-beam {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 207, 255, 0.2) 32%,
+    rgba(255, 209, 102, 0.38) 50%,
+    rgba(232, 121, 249, 0.2) 68%,
+    transparent 100%
+  );
+  animation: odin-fade-up 240ms ease-out both;
+}
+
+/* Overview Search */
+.odin-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 2rem 0 2.15rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 209, 102, 0.35);
+  background: rgba(9, 6, 17, 0.78);
+  color: #f8f8ff;
+  font-size: 0.78rem;
+}
+
+.odin-search-input::placeholder {
+  color: #94a3b8;
+}
+
+.odin-search-input:focus {
+  outline: none;
+  border-color: #ffd166;
+  box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .odin-eye-fab,
+  .odin-eye-outer-ring,
+  .odin-eye-inner-ring,
+  .odin-pulse-wave,
+  .odin-here-ring,
+  .odin-preview-card,
+  .odin-sight-overlay {
+    animation: none !important;
+    transition-duration: 120ms !important;
+    transform: none !important;
+  }
+}

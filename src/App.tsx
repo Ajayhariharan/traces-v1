@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomCursor } from "@/components/CustomCursor";
 import { EventModal } from "@/components/EventModal";
-import { FluidThemeOverlay } from "@/components/FluidThemeOverlay";
 import { LightingCursor, type SharedPointer } from "@/components/LightingCursor";
+import { OdinforceIntro } from "@/components/OdinforceIntro";
 import { HelpDeskChatbot } from "@/components/HelpDeskChatbot";
 import { HelplineButton } from "@/components/HelplineButton";
 import { LoginModal, type LoggedInParticipant } from "@/components/LoginModal";
@@ -51,8 +51,16 @@ function readStoredTheme(): "dark" | "light" {
   }
 }
 
+function shouldPlayInitialIntro(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
+  return pathToRoute(window.location.pathname) === "home";
+}
+
 export default function App() {
   const [theme, setTheme] = useState<"dark" | "light">(() => readStoredTheme());
+  const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlayInitialIntro());
+  const [introExiting, setIntroExiting] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -88,7 +96,26 @@ export default function App() {
   }, []);
 
   const isWelcomeFluidActive =
-    page === "home" && !loginOpen && !selectedEvent && !sidebarOpen;
+    !showIntro &&
+    (page === "home" || page === "events" || page === "clubs") &&
+    !loginOpen &&
+    !selectedEvent;
+
+  const handleIntroExitStart = useCallback(() => {
+    setIntroExiting(true);
+  }, []);
+
+  const handleIntroComplete = useCallback(() => {
+    document.documentElement.removeAttribute("data-intro-active");
+    setIntroExiting(false);
+    setShowIntro(false);
+  }, []);
+
+  useEffect(() => {
+    if (!showIntro) {
+      document.documentElement.removeAttribute("data-intro-active");
+    }
+  }, [showIntro]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -102,6 +129,10 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       const next = pathToRoute(window.location.pathname);
+      if (next !== "home") {
+        setShowIntro(false);
+        document.documentElement.removeAttribute("data-intro-active");
+      }
       if (next === "dashboard" && !readStoredParticipant()) {
         setPage("home");
       } else {
@@ -114,6 +145,10 @@ export default function App() {
   }, []);
 
   const navigateTo = useCallback((nextPage: PageRoute) => {
+    if (nextPage !== "home") {
+      setShowIntro(false);
+      document.documentElement.removeAttribute("data-intro-active");
+    }
     setPage(nextPage);
     const targetPath = ROUTE_TO_PATH[nextPage];
     if (window.location.pathname !== targetPath) {
@@ -196,6 +231,7 @@ export default function App() {
         return (
           <ClubsPage
             participant={participant}
+            onSelectEvent={setSelectedEvent}
             onOpenEventsWithFilter={openEventsWithFilter}
             onNavigatePage={navigateTo}
             onOpenLogin={handleOpenLoginOrDashboard}
@@ -258,6 +294,7 @@ export default function App() {
             participant={participant}
             onOpenLogin={handleOpenLoginOrDashboard}
             onNavigatePage={navigateTo}
+            showLegacyIntro={false}
           />
         );
       case "home":
@@ -267,16 +304,33 @@ export default function App() {
             participant={participant}
             onOpenLogin={handleOpenLoginOrDashboard}
             onNavigatePage={navigateTo}
+            showLegacyIntro={false}
           />
         );
     }
   };
 
   return (
-    <div
-      style={{ backgroundColor: "var(--bg-page)", color: "var(--text-primary)" }}
-      className="relative min-h-screen w-full overflow-x-hidden"
-    >
+    <>
+      {showIntro ? (
+        <OdinforceIntro
+          onExitStart={handleIntroExitStart}
+          onComplete={handleIntroComplete}
+        />
+      ) : null}
+
+      <div
+        inert={showIntro || undefined}
+        aria-hidden={showIntro || undefined}
+        style={{ backgroundColor: "var(--bg-page)", color: "var(--text-primary)" }}
+        className={`relative min-h-screen w-full overflow-x-hidden ${
+          showIntro
+            ? introExiting
+              ? "intro-app-shell intro-app-shell--revealing"
+              : "intro-app-shell intro-app-shell--hidden"
+            : ""
+        }`}
+      >
       {/* Fixed Header: Top-Left TRACES Triangle Logo + Top-Right Borderless 3-Line Sidebar Button */}
       <Navbar
         sidebarOpen={sidebarOpen}
@@ -322,15 +376,13 @@ export default function App() {
         onAuthenticated={handleAuthenticated}
       />
 
-      {/* Welcome page uses fluid theme-inversion + concentric cursor; all other views/modals use golden lighting cursor */}
-      {isWelcomeFluidActive ? (
-        <>
-          <FluidThemeOverlay />
-          <CustomCursor pointerRef={pointerRef} />
-        </>
+      {/* Welcome page uses pure Thor lightning + sparks cursor (no fluid wave); all other views/modals use golden lighting cursor */}
+      {showIntro ? null : isWelcomeFluidActive ? (
+        <CustomCursor pointerRef={pointerRef} />
       ) : (
         <LightingCursor theme={theme} pointerRef={pointerRef} />
       )}
-    </div>
+      </div>
+    </>
   );
 }

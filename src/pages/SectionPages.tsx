@@ -2,20 +2,28 @@ import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
   ArrowRight,
+  ArrowUpRight,
   BedDouble,
   BookOpen,
   Building2,
+  Calendar,
   Camera,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   Compass,
   Copy,
   Drama,
   ExternalLink,
   FileCheck2,
+  FileText,
   Flame,
   HelpCircle,
   Instagram,
+  LayoutGrid,
+  List,
   LogIn,
   Mail,
   MapPin,
@@ -29,10 +37,12 @@ import {
   Star,
   Theater,
   Trophy,
+  User,
   Users,
   X,
 } from "lucide-react";
 import { EventCard } from "@/components/EventCard";
+import { YggdrasilExperience } from "@/components/events/YggdrasilExperience";
 import { HighlightsCarousel } from "@/components/HighlightsCarousel";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import { DEFAULT_ACCOMMODATION_CONFIG } from "@/config/accommodation";
@@ -71,7 +81,7 @@ const CLUB_META: Record<
   "Visual Arts": { tagline: "Mirror art, symmetry & cinematic visual narratives", icon: "art" },
   Photons: { tagline: "Visual storytelling through photography & short-reel framing", icon: "camera" },
   English: { tagline: "Timed wordplay, puzzles & fast literary relay rounds", icon: "book" },
-  Tamil: { tagline: "தமிழ் சொற்போர், கவிப்போமா, நற்றமிழ் & மரபு விளையாட்டு", icon: "tamil" },
+  Tamil: { tagline: "Ã Â®Â¤Ã Â®Â®Ã Â®Â¿Ã Â®Â´Ã Â¯Â Ã Â®Å¡Ã Â¯Å Ã Â®Â±Ã Â¯ÂÃ Â®ÂªÃ Â¯â€¹Ã Â®Â°Ã Â¯Â, Ã Â®â€¢Ã Â®ÂµÃ Â®Â¿Ã Â®ÂªÃ Â¯ÂÃ Â®ÂªÃ Â¯â€¹Ã Â®Â®Ã Â®Â¾, Ã Â®Â¨Ã Â®Â±Ã Â¯ÂÃ Â®Â±Ã Â®Â®Ã Â®Â¿Ã Â®Â´Ã Â¯Â & Ã Â®Â®Ã Â®Â°Ã Â®ÂªÃ Â¯Â Ã Â®ÂµÃ Â®Â¿Ã Â®Â³Ã Â¯Ë†Ã Â®Â¯Ã Â®Â¾Ã Â®Å¸Ã Â¯ÂÃ Â®Å¸Ã Â¯Â", icon: "tamil" },
   Quizzard: { tagline: "Multi-round lateral trivia, logic & audio-visual connect quizzes", icon: "quiz" },
 };
 
@@ -207,16 +217,16 @@ export function PageFooter({
             <Instagram className="h-3.5 w-3.5 text-[#C99A3E]" /> {siteConfig.contact.instagram.handle}
           </a>
           <p className="pt-1 text-[11px] text-[#94A3B8]">
-            Student Coordinators: {studentCoords.map((s) => s.name).join(" · ")}
+            Student Coordinators: {studentCoords.map((s) => s.name).join(" Ã‚Â· ")}
           </p>
           <p className="text-[11px] text-[#94A3B8]">
-            Faculty Coordinators: {facultyCoords.map((f) => f.name).join(" · ")}
+            Faculty Coordinators: {facultyCoords.map((f) => f.name).join(" Ã‚Â· ")}
           </p>
         </div>
       </div>
 
       <p className="mt-8 border-t border-white/10 pt-5 text-center text-[11px] text-[#94A3B8]">
-        © 2027 {siteConfig.college} · {siteConfig.presentedBy} ({BRAND.org}). All rights reserved.
+        Ã‚Â© 2027 {siteConfig.college} Ã‚Â· {siteConfig.presentedBy} ({BRAND.org}). All rights reserved.
       </p>
     </footer>
   );
@@ -254,7 +264,7 @@ export function AboutPage({
                 Presented by {siteConfig.presentedBy} at {siteConfig.college} (Since{" "}
                 {siteConfig.since}), {BRAND.name} brings together visiting college contingents across{" "}
                 {siteConfig.categories.length} cultural clusters, {CLUB_NAMES.length} student clubs,
-                and <strong className="text-white">{eventsData.length} competitions</strong> — all
+                and <strong className="text-white">{eventsData.length} competitions</strong> Ã¢â‚¬â€ all
                 under one flat pass of {REGISTRATION_FEE_DISPLAY}.
               </p>
             </div>
@@ -268,7 +278,7 @@ export function AboutPage({
                 <p className="mt-1 text-xs text-[#94A3B8]">Clusters</p>
               </div>
               <div className="rounded-xl border border-white/10 bg-[#080B12]/70 p-4 text-center">
-                <p className="font-display text-2xl font-bold text-white">₹531</p>
+                <p className="font-display text-2xl font-bold text-white">Ã¢â€šÂ¹531</p>
                 <p className="mt-1 text-xs text-[#94A3B8]">Flat Pass</p>
               </div>
             </div>
@@ -296,7 +306,7 @@ export function AboutPage({
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1]">
               {buildFeeShortLine(false)} Confirmed schedule highlights include{" "}
-              <strong className="text-white">DJ / Concert</strong> (Day 1, 4:30 – 7:30 PM, Main
+              <strong className="text-white">DJ / Concert</strong> (Day 1, 4:30 Ã¢â‚¬â€œ 7:30 PM, Main
               Stage) and the <strong className="text-white">Valedictory Ceremony</strong> (Day 2).
               Guest artist lineups await organiser approval.
             </p>
@@ -373,6 +383,7 @@ export function EventsPage({
   const [selectedDay, setSelectedDay] = useState<"all" | 1 | 2>("all");
   const [selectedMode, setSelectedMode] = useState<"all" | "solo" | "team">("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeSlug, setActiveSlug] = useState<string>("");
 
   useEffect(() => {
     if (preset.category || preset.club || preset.venue) {
@@ -402,239 +413,544 @@ export function EventsPage({
     });
   }, [selectedCategory, selectedClub, selectedVenue, selectedDay, selectedMode, searchQuery]);
 
+  const activeIndex = useMemo(() => {
+    const found = filteredEvents.findIndex((ev) => ev.slug === activeSlug);
+    return found >= 0 ? found : 0;
+  }, [filteredEvents, activeSlug]);
+
+  const activeEvent = filteredEvents[activeIndex] ?? null;
+  const activeCategory = activeEvent
+    ? siteConfig.categories.find((c) => c.slug === activeEvent.categorySlug)
+    : null;
+
+  const goPrevEvent = () => {
+    if (filteredEvents.length === 0) return;
+    const nextIdx = (activeIndex - 1 + filteredEvents.length) % filteredEvents.length;
+    setActiveSlug(filteredEvents[nextIdx]!.slug);
+  };
+
+  const goNextEvent = () => {
+    if (filteredEvents.length === 0) return;
+    const nextIdx = (activeIndex + 1) % filteredEvents.length;
+    setActiveSlug(filteredEvents[nextIdx]!.slug);
+  };
+
+  const resetAllFilters = () => {
+    setSelectedCategory("all");
+    setSelectedClub("all");
+    setSelectedVenue("all");
+    setSelectedDay("all");
+    setSelectedMode("all");
+    setSearchQuery("");
+  };
+
   return (
-    <main className="min-h-screen w-full pt-24 sm:pt-32">
-      <div className="w-full space-y-8 px-4 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+    <main className="thor-events pt-24 sm:pt-28">
+      <div className="thor-events__backdrop" aria-hidden="true">
+        <div className="thor-events__grid" />
+        <div className="thor-events__halftone" />
+        <div className="thor-events__orb-left" />
+        <div className="thor-events__orb-right" />
+      </div>
+
+      <div className="relative z-10 mx-auto w-full max-w-7xl space-y-6 px-4 sm:px-8 lg:px-12">
+        <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-xs font-bold tracking-wider text-[#60A5FA] uppercase">
-              Official Event Directory
+            <p className="thor-events__kicker">
+              <span className="thor-events__diamond" aria-hidden="true" />
+              <span>Interactive Archive // {eventsData.length} Competitions</span>
             </p>
-            <h1 className="font-display mt-1 text-2xl font-bold text-white sm:text-4xl">
-              Competitions ({filteredEvents.length})
+            <h1 className="font-display thor-events__title mt-1.5 text-3xl sm:text-5xl">
+              Competitions{" "}
+              <span
+                style={{ color: "var(--ev-secondary)" }}
+                className="font-mono-hud text-2xl font-bold sm:text-3xl"
+              >
+                ({filteredEvents.length})
+              </span>
             </h1>
           </div>
 
-          <div className="relative w-full sm:w-80">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+          <div className="relative w-full lg:w-[340px]">
+            <Search
+              style={{ color: "var(--ev-text-muted)" }}
+              className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2"
+            />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search event, club, venue..."
-              className="h-10 w-full rounded-lg border border-white/15 bg-[#080B12]/70 pr-4 pl-10 text-sm text-white placeholder:text-[#64748B] focus:border-[#C99A3E] focus:outline-none"
+              aria-label="Search competitions"
+              className="thor-events__search"
             />
           </div>
-        </div>
+        </header>
 
-        {/* 5 Category Quick Cards */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {siteConfig.categories.map((cat) => {
-            const active = selectedCategory === cat.slug;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  setSelectedCategory(active ? "all" : cat.slug);
-                  setSelectedClub("all");
-                  setSelectedVenue("all");
-                }}
-                className={`hud-panel flex items-center gap-3 rounded-xl p-3.5 text-left ${
-                  active ? "border-[#C99A3E]" : "hover:border-[#C99A3E]/55"
-                }`}
-              >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5">
-                  <CategoryIcon name={cat.iconName} />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-white">{cat.shortName}</p>
-                  <p className="text-[11px] text-[#C99A3E]">
-                    {countsByCategory[cat.slug] ?? 0} Events
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Filter Console */}
-        <div className="hud-panel space-y-3 rounded-xl p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedCategory("all")}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                  selectedCategory === "all"
-                    ? "bg-[#9E1B32] text-white"
-                    : "border border-white/15 bg-white/5 text-[#CBD5E1] hover:text-white"
-                }`}
-              >
-                All Categories
-              </button>
-              {siteConfig.categories.map((cat) => (
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="thor-events__tabs" role="tablist" aria-label="Competition clusters">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedCategory === "all"}
+              onClick={() => {
+                setSelectedCategory("all");
+                setSelectedClub("all");
+                setSelectedVenue("all");
+              }}
+              className={`thor-events__tab cursor-pointer ${
+                selectedCategory === "all" ? "thor-events__tab--active" : ""
+              }`}
+            >
+              All ({eventsData.length})
+            </button>
+            {siteConfig.categories.map((cat) => {
+              const active = selectedCategory === cat.slug;
+              return (
                 <button
-                  key={cat.slug}
+                  key={cat.id}
                   type="button"
-                  onClick={() => setSelectedCategory(cat.slug)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                    selectedCategory === cat.slug
-                      ? "bg-[#9E1B32] text-white"
-                      : "border border-white/15 bg-white/5 text-[#CBD5E1] hover:text-white"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setSelectedCategory(active ? "all" : cat.slug);
+                    setSelectedClub("all");
+                    setSelectedVenue("all");
+                  }}
+                  className={`thor-events__tab cursor-pointer ${
+                    active ? "thor-events__tab--active" : ""
                   }`}
                 >
-                  {cat.shortName}
+                  {cat.shortName} ({countsByCategory[cat.slug] ?? 0})
                 </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {(["all", 1, 2] as const).map((day) => (
-                <button
-                  key={String(day)}
-                  type="button"
-                  onClick={() => setSelectedDay(day)}
-                  className={`rounded-md px-3 py-1 text-xs font-semibold ${
-                    selectedDay === day
-                      ? "bg-[#C99A3E] text-[#0B1120]"
-                      : "border border-white/15 text-[#CBD5E1]"
-                  }`}
-                >
-                  {day === "all" ? "All Days" : `Day ${day}`}
-                </button>
-              ))}
-              {(["all", "solo", "team"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setSelectedMode(mode)}
-                  className={`rounded-md px-3 py-1 text-xs font-semibold ${
-                    selectedMode === mode
-                      ? "bg-[#60A5FA] text-[#0B1120]"
-                      : "border border-white/15 text-[#CBD5E1]"
-                  }`}
-                >
-                  {mode === "all" ? "All Formats" : mode === "solo" ? "Solo" : "Group"}
-                </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
-          {selectedClub !== "all" || selectedVenue !== "all" ? (
-            <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-              <span className="text-xs text-[#94A3B8]">Active filter:</span>
-              {selectedClub !== "all" ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedClub("all")}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#C99A3E]/50 bg-[#C99A3E]/10 px-2.5 py-1 text-xs font-semibold text-[#C99A3E]"
-                >
-                  <span>Club: {selectedClub}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              ) : null}
-              {selectedVenue !== "all" ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedVenue("all")}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/5 px-2.5 py-1 text-xs font-semibold text-white"
-                >
-                  <span>Venue: {selectedVenue}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["all", 1, 2] as const).map((day) => (
+              <button
+                key={String(day)}
+                type="button"
+                onClick={() => setSelectedDay(day)}
+                className={`thor-events__chip cursor-pointer ${
+                  selectedDay === day ? "thor-events__chip--active-day" : ""
+                }`}
+              >
+                {day === "all" ? "All Days" : `Day ${day}`}
+              </button>
+            ))}
+            {(["all", "solo", "team"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setSelectedMode(mode)}
+                className={`thor-events__chip cursor-pointer ${
+                  selectedMode === mode ? "thor-events__chip--active-mode" : ""
+                }`}
+              >
+                {mode === "all" ? "All" : mode === "solo" ? "Solo" : "Group"}
+              </button>
+            ))}
+            {selectedClub !== "all" ? (
+              <button
+                type="button"
+                onClick={() => setSelectedClub("all")}
+                className="thor-events__chip cursor-pointer"
+                style={{ borderColor: "var(--ev-primary)", color: "var(--ev-primary)" }}
+              >
+                <span>{selectedClub}</span>
+                <X className="h-3 w-3" />
+              </button>
+            ) : null}
+            {selectedVenue !== "all" ? (
+              <button
+                type="button"
+                onClick={() => setSelectedVenue("all")}
+                className="thor-events__chip cursor-pointer"
+                style={{ borderColor: "var(--ev-secondary)", color: "var(--ev-secondary)" }}
+              >
+                <span>{selectedVenue}</span>
+                <X className="h-3 w-3" />
+              </button>
+            ) : null}
+          </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredEvents.map((ev) => (
-            <EventCard key={ev.slug} event={ev} onSelect={onSelectEvent} />
-          ))}
-        </div>
+        {!activeEvent ? (
+          <div
+            style={{ backgroundColor: "var(--ev-surface)", borderColor: "var(--ev-border)" }}
+            className="border p-12 text-center"
+          >
+            <p className="thor-events__kicker justify-center">No Matches</p>
+            <h2 className="font-display mt-2 text-xl font-bold">
+              No competitions found for these filters
+            </h2>
+            <p style={{ color: "var(--ev-text-muted)" }} className="mt-1 text-xs">
+              Try clearing your search term or switching back to all realms.
+            </p>
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="thor-stage__btn-primary mt-5 cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div className="thor-archive">
+            <aside aria-label="Event selector" className="thor-archive__rail order-2 lg:order-1">
+              {filteredEvents.map((ev, idx) => {
+                const isSelected = ev.slug === activeEvent.slug;
+                return (
+                  <button
+                    key={ev.slug}
+                    type="button"
+                    onClick={() => setActiveSlug(ev.slug)}
+                    onMouseEnter={() => setActiveSlug(ev.slug)}
+                    aria-current={isSelected ? "true" : undefined}
+                    className={`thor-archive__item cursor-pointer ${
+                      isSelected ? "thor-archive__item--active" : ""
+                    }`}
+                  >
+                    <span className="thor-archive__item-num">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display truncate text-sm font-bold">{ev.title}</p>
+                      <p
+                        style={{ color: "var(--ev-text-muted)" }}
+                        className="mt-0.5 truncate font-mono-hud text-[10px] uppercase"
+                      >
+                        Day {ev.day} · {ev.venue ?? "TCE Campus"}
+                      </p>
+                    </div>
+                    <ArrowUpRight
+                      style={{
+                        color: isSelected ? "var(--ev-primary)" : "var(--ev-text-muted)",
+                        opacity: isSelected ? 1 : 0.45,
+                      }}
+                      className="h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              })}
+            </aside>
+
+            <section
+              aria-label={`Spotlight: ${activeEvent.title}`}
+              className="thor-stage order-1 lg:order-2"
+            >
+              <span className="thor-stage__watermark" aria-hidden="true">
+                {String(activeIndex + 1).padStart(2, "0")}
+              </span>
+
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="thor-stage__tag">
+                    {activeCategory?.sectorCode ?? "SEC"} · {activeCategory?.shortName ?? "Event"}
+                  </span>
+                  {activeEvent.club ? (
+                    <span
+                      style={{ color: "var(--ev-text-muted)" }}
+                      className="font-mono-hud text-[11px] font-semibold uppercase"
+                    >
+                      {activeEvent.club} Club
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <span
+                    style={{ color: "var(--ev-text-muted)" }}
+                    className="mr-1 font-mono-hud text-xs font-bold"
+                  >
+                    {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                    {String(filteredEvents.length).padStart(2, "0")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={goPrevEvent}
+                    aria-label="Previous event"
+                    className="thor-stage__nav-btn cursor-pointer"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goNextEvent}
+                    aria-label="Next event"
+                    className="thor-stage__nav-btn cursor-pointer"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="relative z-10 mt-6">
+                <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+                  {activeEvent.title}
+                </h2>
+                <p
+                  style={{ color: "var(--ev-text-secondary)" }}
+                  className="mt-3 max-w-2xl text-sm leading-relaxed sm:text-base"
+                >
+                  {activeEvent.description || activeEvent.tagline}
+                </p>
+              </div>
+
+              <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="thor-stage__stat">
+                  <p className="thor-stage__stat-label">Schedule</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs font-bold">
+                    <Calendar
+                      style={{ color: "var(--ev-secondary)" }}
+                      className="h-3.5 w-3.5 shrink-0"
+                    />
+                    <span>
+                      Day {activeEvent.day} · {activeEvent.timeDisplay ?? "TBA"}
+                    </span>
+                  </p>
+                </div>
+                <div className="thor-stage__stat">
+                  <p className="thor-stage__stat-label">Venue</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs font-bold">
+                    <MapPin
+                      style={{ color: "var(--ev-primary)" }}
+                      className="h-3.5 w-3.5 shrink-0"
+                    />
+                    <span className="truncate">{activeEvent.venue ?? "TCE Campus"}</span>
+                  </p>
+                </div>
+                <div className="thor-stage__stat">
+                  <p className="thor-stage__stat-label">Format</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs font-bold">
+                    {activeEvent.mode === "solo" ? (
+                      <User
+                        style={{ color: "var(--ev-secondary)" }}
+                        className="h-3.5 w-3.5 shrink-0"
+                      />
+                    ) : (
+                      <Users
+                        style={{ color: "var(--ev-secondary)" }}
+                        className="h-3.5 w-3.5 shrink-0"
+                      />
+                    )}
+                    <span>
+                      {activeEvent.mode === "solo"
+                        ? "Solo"
+                        : `${activeEvent.teamSize.min}–${activeEvent.teamSize.max} Members`}
+                    </span>
+                  </p>
+                </div>
+                <div className="thor-stage__stat">
+                  <p className="thor-stage__stat-label">Duration</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs font-bold">
+                    <Clock
+                      style={{ color: "var(--ev-primary)" }}
+                      className="h-3.5 w-3.5 shrink-0"
+                    />
+                    <span className="truncate">{activeEvent.duration ?? "See PDF"}</span>
+                  </p>
+                </div>
+              </div>
+
+              {activeEvent.rules.length > 0 ? (
+                <div
+                  style={{ borderColor: "var(--ev-border)" }}
+                  className="relative z-10 mt-6 border-t pt-5"
+                >
+                  <p
+                    style={{ color: "var(--ev-primary)" }}
+                    className="font-mono-hud text-[11px] font-bold tracking-[0.16em] uppercase"
+                  >
+                    Quick Rules Brief
+                  </p>
+                  <ul
+                    style={{ color: "var(--ev-text-secondary)" }}
+                    className="mt-3 space-y-2 text-xs leading-relaxed sm:text-sm"
+                  >
+                    {activeEvent.rules.slice(0, 3).map((rule, rIdx) => (
+                      <li key={rIdx} className="flex gap-2.5">
+                        <span
+                          style={{ color: "var(--ev-secondary)" }}
+                          className="font-mono-hud text-xs font-bold"
+                        >
+                          0{rIdx + 1}
+                        </span>
+                        <span>{rule}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {activeEvent.rules.length > 3 ? (
+                    <p
+                      style={{ color: "var(--ev-text-muted)" }}
+                      className="mt-2 font-mono-hud text-[11px]"
+                    >
+                      + {activeEvent.rules.length - 3} more rules inside full dossier
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div
+                style={{ borderColor: "var(--ev-border)" }}
+                className="relative z-10 mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-5"
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onSelectEvent(activeEvent)}
+                    className="thor-stage__btn-primary cursor-pointer"
+                  >
+                    <span>Full Dossier &amp; Rules</span>
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+
+                  {activeEvent.rulebooks?.[0] ? (
+                    <a
+                      href={activeEvent.rulebooks[0].url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="thor-stage__btn-secondary"
+                    >
+                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Rulebook PDF</span>
+                    </a>
+                  ) : null}
+                </div>
+
+                {activeEvent.coordinators[0] ? (
+                  <div className="flex items-center gap-2.5">
+                    {activeEvent.coordinators[0].photoUrl ? (
+                      <img
+                        src={activeEvent.coordinators[0].photoUrl}
+                        alt={activeEvent.coordinators[0].name}
+                        className="h-9 w-9 rounded-full border object-cover"
+                        style={{ borderColor: "var(--ev-primary)" }}
+                      />
+                    ) : (
+                      <span
+                        style={{
+                          borderColor: "var(--ev-primary)",
+                          color: "var(--ev-primary)",
+                        }}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border font-mono-hud text-xs font-bold"
+                      >
+                        {activeEvent.coordinators[0].name.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="leading-tight">
+                      <p className="text-xs font-bold">{activeEvent.coordinators[0].name}</p>
+                      <p
+                        style={{ color: "var(--ev-text-muted)" }}
+                        className="font-mono-hud text-[10px] uppercase"
+                      >
+                        Lead Coordinator
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          </div>
+        )}
       </div>
-      <PageFooter participant={participant} onNavigatePage={onNavigatePage} onOpenLogin={onOpenLogin} />
+
+      <div className="relative z-10">
+        <PageFooter
+          participant={participant}
+          onNavigatePage={onNavigatePage}
+          onOpenLogin={onOpenLogin}
+        />
+      </div>
     </main>
   );
 }
 
 /* =====================================================================
-   9 SHRISTHI CLUBS PAGE
+   9 SHRISTHI CLUBS PAGE — YGGDRASIL WORLD TREE EXPERIENCE
    ===================================================================== */
 export function ClubsPage({
   participant,
-  onOpenEventsWithFilter,
+  onSelectEvent,
   onNavigatePage,
   onOpenLogin,
 }: {
   participant: LoggedInParticipant | null;
+  onSelectEvent?: (ev: EventItem) => void;
   onOpenEventsWithFilter: (preset: EventFilterPreset) => void;
   onNavigatePage: (page: PageRoute) => void;
   onOpenLogin: () => void;
 }) {
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedClub, setSelectedClub] = useState<string>("all");
+  const [selectedVenue, setSelectedVenue] = useState<string>("all");
+  const [selectedDay, setSelectedDay] = useState<"all" | 1 | 2>("all");
+  const [selectedMode, setSelectedMode] = useState<"all" | "solo" | "team">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return eventsData.filter((ev) => {
+      if (selectedCategory !== "all" && ev.categorySlug !== selectedCategory) return false;
+      if (selectedClub !== "all" && (ev.club ?? "").toLowerCase() !== selectedClub.toLowerCase()) {
+        return false;
+      }
+      if (selectedVenue !== "all" && (ev.venue ?? "TCE Campus") !== selectedVenue) return false;
+      if (selectedDay !== "all" && ev.day !== selectedDay) return false;
+      if (selectedMode === "solo" && ev.mode === "team") return false;
+      if (selectedMode === "team" && ev.mode === "solo") return false;
+      if (q) {
+        const hay = `${ev.title} ${ev.tagline} ${ev.club ?? ""} ${ev.venue ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [selectedCategory, selectedClub, selectedVenue, selectedDay, selectedMode, searchQuery]);
+
+  const resetAllFilters = () => {
+    setSelectedCategory("all");
+    setSelectedClub("all");
+    setSelectedVenue("all");
+    setSelectedDay("all");
+    setSelectedMode("all");
+    setSearchQuery("");
+  };
+
   return (
-    <main className="min-h-screen w-full pt-24 sm:pt-32">
-      <div className="w-full space-y-8 px-4 sm:px-8 lg:px-12">
-        <div>
-          <p className="text-xs font-bold tracking-wider text-[#C99A3E] uppercase">
-            {siteConfig.collegeShort} · Shristhi Clubs · {CLUB_NAMES.length} Wings
-          </p>
-          <h1 className="font-display mt-1 text-2xl font-bold text-white sm:text-4xl">
-            Explore Events by Club
-          </h1>
-          <p className="mt-2 text-sm text-[#94A3B8]">
-            Select any club to jump directly to its competitions, rulebooks, and schedules.
-          </p>
-        </div>
+    <main className="w-full bg-[#070311]">
+      <YggdrasilExperience
+        allEvents={eventsData}
+        filteredEvents={filteredEvents}
+        selectedCategory={selectedCategory}
+        selectedClub={selectedClub}
+        selectedVenue={selectedVenue}
+        selectedDay={selectedDay}
+        selectedMode={selectedMode}
+        searchQuery={searchQuery}
+        onSelectCategory={setSelectedCategory}
+        onSelectClub={setSelectedClub}
+        onClearClub={() => setSelectedClub("all")}
+        onClearVenue={() => setSelectedVenue("all")}
+        onSelectDay={setSelectedDay}
+        onSelectMode={setSelectedMode}
+        onChangeSearch={setSearchQuery}
+        onResetFilters={resetAllFilters}
+        onSelectEvent={(ev) => onSelectEvent?.(ev)}
+      />
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {CLUB_NAMES.map((club) => {
-            const meta = CLUB_META[club];
-            const clubEvents = eventsData.filter(
-              (ev) => (ev.club ?? "").toLowerCase() === club.toLowerCase()
-            );
-            return (
-              <button
-                key={club}
-                type="button"
-                onClick={() => onOpenEventsWithFilter({ club })}
-                className="hud-panel flex h-full flex-col justify-between rounded-xl p-5 text-left hover:border-[#C99A3E]/55"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5">
-                      <ClubIcon icon={meta.icon} />
-                    </span>
-                    <span className="rounded-md border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-[#CBD5E1]">
-                      {clubEvents.length} {clubEvents.length === 1 ? "Event" : "Events"}
-                    </span>
-                  </div>
-                  <h2 className="font-display mt-3 text-base font-bold text-white">{club}</h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">{meta.tagline}</p>
-                </div>
-
-                <div className="mt-4 border-t border-white/10 pt-3">
-                  {clubEvents.length > 0 ? (
-                    <p className="line-clamp-1 text-[11px] text-[#CBD5E1]">
-                      {clubEvents.map((e) => e.title).join(" · ")}
-                    </p>
-                  ) : null}
-                  <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#C99A3E]">
-                    <span>View {club} Events</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+      <div className="relative z-10 bg-[#070311]">
+        <PageFooter
+          participant={participant}
+          onNavigatePage={onNavigatePage}
+          onOpenLogin={onOpenLogin}
+        />
       </div>
-      <PageFooter participant={participant} onNavigatePage={onNavigatePage} onOpenLogin={onOpenLogin} />
     </main>
   );
 }
-
 /* =====================================================================
    2-DAY SCHEDULE PAGE
    ===================================================================== */
@@ -679,7 +995,7 @@ export function SchedulePage({
                     : "border border-white/15 bg-white/5 text-[#CBD5E1] hover:text-white"
                 }`}
               >
-                Day {d} · {d === 1 ? "23 Jan 2027" : "24 Jan 2027"}
+                Day {d} Ã‚Â· {d === 1 ? "23 Jan 2027" : "24 Jan 2027"}
               </button>
             ))}
           </div>
@@ -717,7 +1033,7 @@ export function SchedulePage({
                       onClick={() => onSelectEvent(linkedEvent)}
                       className="text-xs font-semibold text-[#C99A3E] hover:underline"
                     >
-                      Details →
+                      Details Ã¢â€ â€™
                     </button>
                   ) : null}
                 </div>
@@ -764,7 +1080,7 @@ export function VenuesPage({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold tracking-wider text-[#60A5FA] uppercase">
-              Venue Directory · {siteConfig.venue}
+              Venue Directory Ã‚Â· {siteConfig.venue}
             </p>
             <h1 className="font-display mt-1 text-2xl font-bold text-white sm:text-4xl">
               Campus Venues
@@ -800,7 +1116,7 @@ export function VenuesPage({
                 <h2 className="font-display mt-2.5 text-sm font-bold text-white">{v.name}</h2>
               </div>
               <p className="mt-2.5 line-clamp-2 border-t border-white/10 pt-2 text-[11px] text-[#94A3B8]">
-                {v.events.map((e) => e.title).join(" · ")}
+                {v.events.map((e) => e.title).join(" Ã‚Â· ")}
               </p>
             </button>
           ))}
@@ -889,7 +1205,7 @@ export function RegisterPage({
               sign in using your Participant ID and Date of Birth / Mobile Number.
             </p>
             <ul className="space-y-2 text-sm text-[#CBD5E1]">
-              <li>1. Click “Open Registration Form” below (opens in a new tab).</li>
+              <li>1. Click Ã¢â‚¬Å“Open Registration FormÃ¢â‚¬Â below (opens in a new tab).</li>
               <li>2. Select your events and submit your details and payment verification.</li>
               <li>3. Once issued your Participant ID, log in via Participant Login to view your pass.</li>
             </ul>
@@ -919,7 +1235,7 @@ export function RegisterPage({
             {qrUrl ? (
               <img
                 src={qrUrl}
-                alt="Scan to register for TRACES’27"
+                alt="Scan to register for TRACESÃ¢â‚¬â„¢27"
                 className="h-44 w-44 object-contain"
               />
             ) : (

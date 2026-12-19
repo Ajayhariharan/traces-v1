@@ -1,0 +1,467 @@
+/* ==========================================================================
+   TRACES'27 — Thor / Asgardian Interactive Split Archive (Strictly .thor-events)
+   Master–Detail showcase: browse events on the left, live spotlight stage on the right.
+   ========================================================================== */
+
+.thor-events {
+  --ev-primary: #ffd166;
+  --ev-secondary: #38bdf8;
+  --ev-bg: #05070f;
+  --ev-bg-alt: #080d1d;
+  --ev-surface: rgba(11, 17, 34, 0.86);
+  --ev-surface-strong: #0c1328;
+  --ev-surface-hover: rgba(18, 30, 58, 0.94);
+  --ev-border: rgba(148, 163, 184, 0.18);
+  --ev-text: #f8fafc;
+  --ev-text-secondary: #cbd5e1;
+  --ev-text-muted: #94a3b8;
+  --ev-glow: rgba(56, 189, 248, 0.22);
+  --ev-gold-glow: rgba(255, 209, 102, 0.18);
+  --ev-grid-line: rgba(56, 189, 248, 0.055);
+  --ev-halftone: rgba(255, 209, 102, 0.06);
+
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--ev-bg);
+  color: var(--ev-text);
+  overflow-x: hidden;
+}
+
+[data-theme="light"] .thor-events {
+  --ev-primary: #b45309;
+  --ev-secondary: #0284c7;
+  --ev-bg: #f4f6fb;
+  --ev-bg-alt: #e9eef7;
+  --ev-surface: rgba(255, 255, 255, 0.95);
+  --ev-surface-strong: #ffffff;
+  --ev-surface-hover: #f8fafc;
+  --ev-border: rgba(15, 23, 42, 0.14);
+  --ev-text: #0f172a;
+  --ev-text-secondary: #334155;
+  --ev-text-muted: #475569;
+  --ev-glow: rgba(2, 132, 199, 0.14);
+  --ev-gold-glow: rgba(180, 83, 9, 0.1);
+  --ev-grid-line: rgba(15, 23, 42, 0.045);
+  --ev-halftone: rgba(180, 83, 9, 0.07);
+}
+
+/* Layered storm backdrop */
+.thor-events__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.thor-events__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, var(--ev-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ev-grid-line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, #000 35%, transparent 100%);
+}
+
+.thor-events__halftone {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--ev-halftone) 1.2px, transparent 1.2px);
+  background-size: 16px 16px;
+  opacity: 0.85;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent 55%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent 55%);
+}
+
+.thor-events__orb-left {
+  position: absolute;
+  top: -120px;
+  left: -140px;
+  width: 520px;
+  height: 520px;
+  border-radius: 9999px;
+  filter: blur(95px);
+  background: radial-gradient(circle, var(--ev-glow) 0%, transparent 70%);
+}
+
+.thor-events__orb-right {
+  position: absolute;
+  top: 140px;
+  right: -140px;
+  width: 480px;
+  height: 480px;
+  border-radius: 9999px;
+  filter: blur(95px);
+  background: radial-gradient(circle, var(--ev-gold-glow) 0%, transparent 70%);
+}
+
+/* Header */
+.thor-events__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ev-primary);
+}
+
+.thor-events__diamond {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background-color: var(--ev-primary);
+}
+
+.thor-events__title {
+  color: var(--ev-text);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  text-shadow: 3px 3px 0 rgba(56, 189, 248, 0.18);
+}
+
+.thor-events__search {
+  width: 100%;
+  height: 42px;
+  padding: 0 1rem 0 2.6rem;
+  background-color: var(--ev-surface);
+  border: 1.5px solid var(--ev-border);
+  color: var(--ev-text);
+  font-size: 0.85rem;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  backdrop-filter: blur(8px);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.thor-events__search::placeholder {
+  color: var(--ev-text-muted);
+}
+
+.thor-events__search:focus {
+  outline: none;
+  border-color: var(--ev-secondary);
+  box-shadow: 0 0 0 2px var(--ev-glow);
+}
+
+/* Cluster Tab Rail */
+.thor-events__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.thor-events__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.4rem 0.9rem;
+  border: 1.5px solid var(--ev-border);
+  background-color: var(--ev-surface);
+  color: var(--ev-text-secondary);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  backdrop-filter: blur(8px);
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.thor-events__tab:hover {
+  border-color: var(--ev-secondary);
+  color: var(--ev-text);
+  transform: translateY(-1px);
+}
+
+.thor-events__tab--active {
+  background-color: var(--ev-primary);
+  border-color: var(--ev-primary);
+  color: #060914;
+}
+
+[data-theme="light"] .thor-events__tab--active {
+  color: #ffffff;
+}
+
+.thor-events__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--ev-border);
+  background: transparent;
+  color: var(--ev-text-secondary);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.thor-events__chip--active-day {
+  background-color: var(--ev-secondary);
+  border-color: var(--ev-secondary);
+  color: #05070f;
+}
+
+.thor-events__chip--active-mode {
+  background-color: var(--ev-primary);
+  border-color: var(--ev-primary);
+  color: #05070f;
+}
+
+[data-theme="light"] .thor-events__chip--active-day,
+[data-theme="light"] .thor-events__chip--active-mode {
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   SPLIT ARCHIVE: Left Selector Spine + Right Sticky Spotlight Stage
+   ========================================================================== */
+.thor-archive {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .thor-archive {
+    grid-template-columns: minmax(300px, 0.42fr) minmax(0, 0.58fr);
+    gap: 2rem;
+  }
+}
+
+/* Left Column: Minimal Selector Rail */
+.thor-archive__rail {
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--ev-border);
+  background-color: var(--ev-surface);
+  backdrop-filter: blur(8px);
+}
+
+@media (min-width: 1024px) {
+  .thor-archive__rail {
+    max-height: 70vh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ev-border) transparent;
+  }
+}
+
+.thor-archive__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.9rem 1rem 0.9rem 1.15rem;
+  text-align: left;
+  border-bottom: 1px solid var(--ev-border);
+  border-left: 3px solid transparent;
+  background: transparent;
+  transition:
+    background-color 140ms ease,
+    border-left-color 140ms ease,
+    padding-left 140ms ease;
+}
+
+.thor-archive__item:last-child {
+  border-bottom: none;
+}
+
+.thor-archive__item:hover {
+  background-color: var(--ev-surface-hover);
+}
+
+.thor-archive__item--active {
+  background-color: var(--ev-surface-hover);
+  border-left-color: var(--ev-primary);
+  padding-left: 1.35rem;
+}
+
+.thor-archive__item-num {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ev-text-muted);
+  min-width: 24px;
+}
+
+.thor-archive__item--active .thor-archive__item-num {
+  color: var(--ev-primary);
+}
+
+/* Right Column: Sticky Editorial Spotlight Stage */
+.thor-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 1.75rem;
+  background-color: var(--ev-surface-strong);
+  border: 1.5px solid var(--ev-border);
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.55);
+  clip-path: polygon(
+    20px 0,
+    100% 0,
+    100% calc(100% - 20px),
+    calc(100% - 20px) 100%,
+    0 100%,
+    0 20px
+  );
+  transition: border-color 180ms ease;
+}
+
+@media (min-width: 640px) {
+  .thor-stage {
+    padding: 2.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .thor-stage {
+    position: sticky;
+    top: 6.5rem;
+  }
+}
+
+.thor-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--ev-secondary), var(--ev-primary), var(--ev-secondary));
+  pointer-events: none;
+}
+
+/* Giant watermarked issue number for magazine drama */
+.thor-stage__watermark {
+  position: absolute;
+  top: -0.5rem;
+  right: 1rem;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: clamp(5rem, 11vw, 9.5rem);
+  font-weight: 800;
+  line-height: 0.9;
+  color: var(--ev-secondary);
+  opacity: 0.08;
+  pointer-events: none;
+  user-select: none;
+}
+
+.thor-stage__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--ev-primary);
+  color: var(--ev-primary);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+.thor-stage__stat {
+  border: 1px solid var(--ev-border);
+  background-color: var(--ev-bg-alt);
+  padding: 0.75rem 0.85rem;
+}
+
+.thor-stage__stat-label {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ev-text-muted);
+}
+
+.thor-stage__btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 42px;
+  padding: 0.6rem 1.3rem;
+  background-color: var(--ev-primary);
+  color: #05070f;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+[data-theme="light"] .thor-stage__btn-primary {
+  color: #ffffff;
+}
+
+.thor-stage__btn-primary:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.thor-stage__btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0.6rem 1.1rem;
+  border: 1.5px solid var(--ev-border);
+  background: transparent;
+  color: var(--ev-text);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.thor-stage__btn-secondary:hover {
+  border-color: var(--ev-secondary);
+  color: var(--ev-secondary);
+}
+
+.thor-stage__nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  width: 36px;
+  border: 1px solid var(--ev-border);
+  background: transparent;
+  color: var(--ev-text-secondary);
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.thor-stage__nav-btn:hover {
+  border-color: var(--ev-primary);
+  color: var(--ev-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thor-archive__item,
+  .thor-stage__btn-primary,
+  .thor-events__tab {
+    transition: none !important;
+    transform: none !important;
+  }
+}

@@ -1,0 +1,261 @@
+/* ==========================================================================
+   TRACES'27 — Miniature Flying Thor Cursor Icon
+   Strictly scoped to .thor-cursor-* — does NOT touch lightning trail or canvas.
+   ========================================================================== */
+
+@keyframes thor-idle-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -1.8px, 0) rotate(-1.6deg);
+  }
+}
+
+@keyframes thor-cape-flutter {
+  0%,
+  100% {
+    transform: rotate(0deg) scaleX(1);
+  }
+  50% {
+    transform: rotate(4.5deg) scaleX(1.05);
+  }
+}
+
+@keyframes thor-cape-fly {
+  0%,
+  100% {
+    transform: rotate(-3deg) scaleX(1.06);
+  }
+  50% {
+    transform: rotate(6deg) scaleX(0.96);
+  }
+}
+
+@keyframes thor-hair-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes thor-eye-pulse {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 4-phase Hammer Strike: anticipation -> downward strike -> impact -> recovery (270ms) */
+@keyframes thor-hammer-strike {
+  0% {
+    transform: rotate(-38deg);
+  }
+  15% {
+    transform: rotate(-56deg);
+  }
+  42% {
+    transform: rotate(22deg);
+  }
+  54% {
+    transform: rotate(16deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes thor-body-strike {
+  0% {
+    transform: rotate(-8deg) scale(1);
+  }
+  15% {
+    transform: rotate(-16deg) scale(1.02);
+  }
+  42% {
+    transform: rotate(12deg) scale(0.97);
+  }
+  54% {
+    transform: rotate(9deg) scale(0.95);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes thor-cape-strike {
+  0% {
+    transform: rotate(-8deg);
+  }
+  42% {
+    transform: rotate(18deg) scaleX(1.1);
+  }
+  100% {
+    transform: rotate(0deg) scaleX(1);
+  }
+}
+
+/* Outer position wrapper controlled directly by existing CustomCursor coordinates */
+.thor-cursor-anchor {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  z-index: 2147483647 !important;
+  opacity: 0;
+  mix-blend-mode: normal !important;
+  will-change: transform, opacity;
+  transition: opacity 150ms ease;
+}
+
+/* Hotspot alignment: Mjölnir leading striking head sits RIGHT at (0, 0) pointer coordinate */
+.thor-cursor-icon {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  /* Offset so the leading hammer head inside the 64x64 viewBox (around x=52, y=26) hits (0,0) */
+  left: -39px;
+  top: -19px;
+  pointer-events: none;
+  user-select: none;
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+}
+
+@media (max-width: 1279px) {
+  .thor-cursor-icon {
+    width: 44px;
+    height: 44px;
+    left: -36px;
+    top: -17px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .thor-cursor-icon {
+    width: 52px;
+    height: 52px;
+    left: -42px;
+    top: -21px;
+  }
+}
+
+/* Direction wrapper (mirror left/right + clamped vertical tilt around the hammer hotspot) */
+.thor-cursor-direction {
+  width: 100%;
+  height: 100%;
+  transform-origin: 81% 40%;
+  will-change: transform;
+  transition: transform 95ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.thor-cursor-body {
+  width: 100%;
+  height: 100%;
+  transform-origin: 55% 48%;
+  will-change: transform;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.thor-cursor-cape {
+  transform-origin: 48% 36%;
+  animation: thor-cape-flutter 2.4s ease-in-out infinite;
+}
+
+.thor-cursor-hair {
+  transform-origin: 58% 28%;
+  animation: thor-hair-wave 2.2s ease-in-out infinite;
+}
+
+.thor-cursor-eyes {
+  animation: thor-eye-pulse 2.2s ease-in-out infinite;
+}
+
+.thor-cursor-arm {
+  transform-origin: 60% 42%;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---- STATES ---- */
+
+/* IDLE: gentle breathing float */
+.thor-cursor-anchor.thor-cursor-idle .thor-cursor-body {
+  animation: thor-idle-bob 2.8s ease-in-out infinite;
+}
+
+/* FLYING: forward lean & faster billowing cape */
+.thor-cursor-anchor.thor-cursor-flying .thor-cursor-cape {
+  animation: thor-cape-fly 0.48s ease-in-out infinite;
+}
+
+.thor-cursor-anchor.thor-cursor-flying .thor-cursor-body {
+  transform: rotate(3deg);
+}
+
+/* HOVER: straighten up & raise Mjölnir prepared to strike */
+.thor-cursor-anchor.thor-cursor-hover .thor-cursor-body {
+  transform: scale(1.07) rotate(-6deg);
+}
+
+.thor-cursor-anchor.thor-cursor-hover .thor-cursor-arm {
+  transform: rotate(-36deg);
+}
+
+.thor-cursor-anchor.thor-cursor-hover .thor-cursor-cape {
+  animation: thor-cape-flutter 0.9s ease-in-out infinite;
+}
+
+/* STRIKING: fast 270ms hammer strike directly onto the clicked hotspot */
+.thor-cursor-anchor.thor-cursor-striking .thor-cursor-body {
+  animation: thor-body-strike 270ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.thor-cursor-anchor.thor-cursor-striking .thor-cursor-arm {
+  animation: thor-hammer-strike 270ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.thor-cursor-anchor.thor-cursor-striking .thor-cursor-cape {
+  animation: thor-cape-strike 270ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Allow native text cursor inside inputs/textareas without Thor blocking typing */
+html.thor-cursor-text-mode,
+html.thor-cursor-text-mode input,
+html.thor-cursor-text-mode textarea,
+html.thor-cursor-text-mode [contenteditable="true"] {
+  cursor: text !important;
+}
+
+.thor-cursor-anchor.thor-cursor-hidden-text {
+  opacity: 0 !important;
+}
+
+/* Hide on touch devices */
+@media (hover: none), (pointer: coarse) {
+  .thor-cursor-anchor {
+    display: none !important;
+  }
+}
+
+/* Respect prefers-reduced-motion: static crisp Thor cursor, no rapid animations */
+@media (prefers-reduced-motion: reduce) {
+  .thor-cursor-body,
+  .thor-cursor-cape,
+  .thor-cursor-hair,
+  .thor-cursor-eyes,
+  .thor-cursor-arm,
+  .thor-cursor-direction {
+    animation: none !important;
+    transition: none !important;
+  }
+}

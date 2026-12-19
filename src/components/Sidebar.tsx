@@ -80,7 +80,7 @@ export function Sidebar({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`absolute inset-0 bg-black/55 transition-opacity duration-300 ease-out ${
+        className={`absolute inset-0 bg-[#05030C]/72 backdrop-blur-[3px] transition-opacity duration-300 ease-out ${
           open ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -88,55 +88,78 @@ export function Sidebar({
       <aside
         id="traces-navigation-sidebar"
         aria-label="Navigation sidebar"
-        style={{ filter: "drop-shadow(-10px 0 28px rgba(15, 23, 42, 0.32))" }}
-        className={`fixed top-0 right-0 bottom-0 h-[100dvh] w-[356px] max-w-[92vw] transition-transform duration-300 ease-out ${
+        style={{ filter: "drop-shadow(-14px 0 36px rgba(56, 189, 248, 0.22))" }}
+        className={`fixed top-0 right-0 bottom-0 h-[100dvh] w-[364px] max-w-[92vw] transition-transform duration-300 ease-out ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        {/* Left-pointing chevron silhouette matching the sidebar shape design */}
+        {/* Left-pointing chevron silhouette with Thor / Odinforce energy border */}
         <svg
           aria-hidden="true"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
+          <defs>
+            <linearGradient id="thor-sidebar-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#0C071E" />
+              <stop offset="52%" stopColor="#070514" />
+              <stop offset="100%" stopColor="#0E0B22" />
+            </linearGradient>
+            <linearGradient id="thor-sidebar-edge" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFD166" />
+              <stop offset="50%" stopColor="#38BDF8" />
+              <stop offset="100%" stopColor="#FFD166" />
+            </linearGradient>
+          </defs>
           <path
             d="M 14.5 0 L 100 0 L 100 100 L 18 100 Q 14.5 100 13.6 97 L 1.2 51 Q 0.4 48.5 1.2 46 L 14.5 0 Z"
-            fill="var(--bg-sidebar)"
+            fill="url(#thor-sidebar-bg)"
           />
           <path
             d="M 14.5 0 L 1.2 46 Q 0.4 48.5 1.2 51 L 13.6 97 Q 14.5 100 18 100 L 100 100"
             fill="none"
-            stroke="var(--border-color)"
-            strokeWidth="1"
+            stroke="url(#thor-sidebar-edge)"
+            strokeWidth="1.8"
             vectorEffect="non-scaling-stroke"
           />
         </svg>
 
         <div className="relative flex h-full w-full flex-col pr-5 pl-[16%] sm:pr-6 sm:pl-16">
           <div
-            style={{ borderColor: "var(--border-color)" }}
+            style={{ borderColor: "rgba(255, 209, 102, 0.22)" }}
             className="flex h-16 shrink-0 items-center justify-between border-b"
           >
             <div className="flex items-center gap-2.5">
               <img
                 src={siteConfig.logos.tracesTriangle}
                 alt={BRAND.name}
-                className="h-7 w-7 object-contain"
+                className="h-7 w-7 object-contain drop-shadow-[0_0_8px_rgba(255,209,102,0.4)]"
               />
-              <span className="font-display text-sm font-bold text-white">{BRAND.name}</span>
+              <div className="leading-none">
+                <span
+                  style={{ fontFamily: "'Cinzel', Georgia, serif" }}
+                  className="block text-sm font-bold tracking-[0.14em] text-[#FFD166]"
+                >
+                  {BRAND.name}
+                </span>
+                <span className="font-mono-hud mt-0.5 block text-[9px] font-semibold tracking-[0.18em] text-[#38BDF8] uppercase">
+                  Odinforce Nav
+                </span>
+              </div>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close navigation sidebar"
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:border-[#C99A3E]"
+              style={{ clipPath: "polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%)" }}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-[#FFD166]/35 bg-white/5 text-[#FFD166] transition-colors hover:border-[#38BDF8] hover:bg-[#38BDF8]/15 hover:text-[#38BDF8]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <nav className="no-scrollbar flex flex-1 flex-col gap-1 overflow-y-auto py-4">
+          <nav className="no-scrollbar flex flex-1 flex-col gap-1.5 overflow-y-auto py-4">
             {participant ? (
               <button
                 type="button"
@@ -144,18 +167,19 @@ export function Sidebar({
                   onNavigatePage("dashboard");
                   onClose();
                 }}
-                className={`mb-2 flex h-10 w-full shrink-0 items-center gap-3 rounded-lg border px-3 text-left text-sm font-semibold ${
+                style={{ clipPath: "polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)" }}
+                className={`mb-2 flex h-10 w-full shrink-0 cursor-pointer items-center gap-3 border px-3.5 text-left text-xs font-bold tracking-[0.06em] uppercase transition-all ${
                   activePage === "dashboard"
-                    ? "border-[#2DD4BF]/60 bg-[#2DD4BF]/15 text-[#2DD4BF]"
-                    : "border-white/15 bg-white/5 text-white hover:border-[#2DD4BF]/50"
+                    ? "border-[#38BDF8] bg-[#38BDF8]/20 text-[#E0F2FE] shadow-[0_0_16px_rgba(56,189,248,0.28)]"
+                    : "border-[#38BDF8]/35 bg-white/5 text-[#CBD5E1] hover:border-[#38BDF8] hover:text-white"
                 }`}
               >
-                <LayoutDashboard className="h-4 w-4 shrink-0 text-[#2DD4BF]" />
+                <LayoutDashboard className="h-4 w-4 shrink-0 text-[#38BDF8]" />
                 <span className="truncate">My Home ({participant.participantId})</span>
               </button>
             ) : null}
 
-            {SIDEBAR_ITEMS.map((item) => {
+            {SIDEBAR_ITEMS.map((item, idx) => {
               const Icon = item.icon;
               const isActive = activePage === item.page;
               return (
@@ -166,34 +190,56 @@ export function Sidebar({
                     onNavigatePage(item.page);
                     onClose();
                   }}
-                  className={`flex h-10 w-full shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm font-medium ${
+                  style={{ clipPath: "polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%)" }}
+                  className={`group flex h-10 w-full shrink-0 cursor-pointer items-center justify-between gap-2 border-l-2 px-3 text-left text-xs font-bold tracking-[0.08em] uppercase transition-all duration-150 ${
                     isActive
-                      ? "border-l-2 border-[#C99A3E] bg-[#9E1B32]/20 font-semibold text-[#C99A3E]"
-                      : "text-[#CBD5E1] hover:bg-white/5 hover:text-white"
+                      ? "border-l-[#FFD166] bg-gradient-to-r from-[#FFD166]/22 via-[#38BDF8]/12 to-transparent text-[#FFD166] shadow-[inset_0_0_14px_rgba(255,209,102,0.12)]"
+                      : "border-l-transparent text-[#CBD5E1] hover:translate-x-1 hover:border-l-[#38BDF8] hover:bg-[#38BDF8]/10 hover:text-white"
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0 opacity-80" />
-                  <span className="truncate">{item.label}</span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 transition-colors ${
+                        isActive
+                          ? "text-[#FFD166]"
+                          : "text-[#38BDF8]/80 group-hover:text-[#38BDF8]"
+                      }`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  <span
+                    className={`font-mono-hud text-[10px] font-bold ${
+                      isActive
+                        ? "text-[#FFD166]"
+                        : "text-[#64748B] group-hover:text-[#38BDF8]"
+                    }`}
+                  >
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
                 </button>
               );
             })}
           </nav>
 
-          <div style={{ borderColor: "var(--border-color)" }} className="space-y-2 border-t py-4">
+          <div
+            style={{ borderColor: "rgba(255, 209, 102, 0.22)" }}
+            className="space-y-2 border-t py-4"
+          >
             <button
               type="button"
               onClick={onToggleTheme}
               aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 text-xs font-semibold text-white hover:border-[#C99A3E]"
+              style={{ clipPath: "polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)" }}
+              className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 border border-[#FFD166]/30 bg-white/5 text-xs font-bold tracking-[0.08em] text-[#E2E8F0] uppercase transition-colors hover:border-[#38BDF8] hover:bg-[#38BDF8]/12 hover:text-white"
             >
               {theme === "dark" ? (
                 <>
-                  <Sun className="h-4 w-4 text-[#C99A3E]" aria-hidden="true" />
+                  <Sun className="h-4 w-4 text-[#FFD166]" aria-hidden="true" />
                   <span>Light Mode</span>
                 </>
               ) : (
                 <>
-                  <Moon className="h-4 w-4 text-[#60A5FA]" aria-hidden="true" />
+                  <Moon className="h-4 w-4 text-[#38BDF8]" aria-hidden="true" />
                   <span>Dark Mode</span>
                 </>
               )}
@@ -204,7 +250,8 @@ export function Sidebar({
               target="_blank"
               rel="noopener noreferrer"
               onClick={onClose}
-              className="glow-btn-assemble flex h-10 w-full items-center justify-center gap-2 rounded-lg text-xs font-semibold text-white"
+              style={{ clipPath: "polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)" }}
+              className="flex h-10 w-full items-center justify-center gap-2 bg-[#FFD166] text-xs font-extrabold tracking-[0.08em] text-[#070414] uppercase shadow-[0_0_20px_rgba(255,209,102,0.3)] transition-all hover:brightness-110"
             >
               <span>Register for {BRAND.name}</span>
               <ExternalLink className="h-3.5 w-3.5" />
@@ -217,7 +264,8 @@ export function Sidebar({
                   onSignOut();
                   onClose();
                 }}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#9E1B32]/55 bg-[#9E1B32]/15 text-xs font-semibold text-[#FCA5A5] hover:bg-[#9E1B32]/25"
+                style={{ clipPath: "polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)" }}
+                className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 border border-[#FF682E]/55 bg-[#FF682E]/15 text-xs font-bold tracking-[0.08em] text-[#FED7AA] uppercase transition-colors hover:bg-[#FF682E]/25"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>Sign Out</span>
@@ -229,9 +277,10 @@ export function Sidebar({
                   onClose();
                   onOpenLogin();
                 }}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 text-xs font-semibold text-white hover:border-[#C99A3E]"
+                style={{ clipPath: "polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)" }}
+                className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 border border-[#38BDF8]/45 bg-[#38BDF8]/10 text-xs font-bold tracking-[0.08em] text-[#E0F2FE] uppercase transition-colors hover:border-[#38BDF8] hover:bg-[#38BDF8]/20"
               >
-                <LogIn className="h-3.5 w-3.5 text-[#60A5FA]" />
+                <LogIn className="h-3.5 w-3.5 text-[#38BDF8]" />
                 <span>Participant Login</span>
               </button>
             )}

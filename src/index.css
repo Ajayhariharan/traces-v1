@@ -1,4 +1,16 @@
 @import "tailwindcss";
+@import "./styles/odinforce-intro.css";
+@import "./styles/thor-home.css";
+@import "./styles/thor-events.css";
+@import "./styles/yggdrasil.css";
+@import "./styles/odin-sight.css";
+@import "./styles/thor-cursor.css";
+
+html[data-intro-active="true"],
+html[data-intro-active="true"] body {
+  background-color: #000000 !important;
+  overflow: hidden !important;
+}
 
 :root,
 [data-theme="dark"] {
@@ -193,6 +205,30 @@ body::-webkit-scrollbar {
   border-color: #e2e8f0 !important;
 }
 
+/* Keep the Thor-themed navigation sidebar high-contrast in both themes */
+[data-theme="light"] #traces-navigation-sidebar .text-\[\#CBD5E1\],
+[data-theme="light"] #traces-navigation-sidebar .text-\[\#E2E8F0\],
+[data-theme="light"] #traces-navigation-sidebar .text-\[\#E0F2FE\] {
+  color: #e2e8f0 !important;
+}
+
+[data-theme="light"] #traces-navigation-sidebar .text-white,
+[data-theme="light"] #traces-navigation-sidebar button:hover {
+  color: #ffffff !important;
+}
+
+[data-theme="light"] #traces-navigation-sidebar .text-\[\#FFD166\] {
+  color: #ffd166 !important;
+}
+
+[data-theme="light"] #traces-navigation-sidebar .text-\[\#38BDF8\] {
+  color: #38bdf8 !important;
+}
+
+[data-theme="light"] #traces-navigation-sidebar .text-\[\#070414\] {
+  color: #070414 !important;
+}
+
 /* Remove all motion utilities globally */
 .sidebar-item::after {
   content: none;
@@ -371,7 +407,7 @@ body::-webkit-scrollbar {
   height: 0;
 }
 
-/* Interactive GPU Fluid Theme-Inversion Canvas (ported from aj portfolio) */
+/* Interactive GPU Thor / Odinforce Lightning Fluid Canvas */
 #hero-fluid-interactive-canvas {
   position: fixed;
   top: 0;
@@ -380,11 +416,16 @@ body::-webkit-scrollbar {
   height: 100vh;
   pointer-events: none !important;
   z-index: 2147483645 !important;
-  mix-blend-mode: difference;
+  mix-blend-mode: screen;
   transition: opacity 0.3s ease;
 }
 
-/* Custom concentric cursor (ported from aj portfolio) */
+[data-theme="light"] #hero-fluid-interactive-canvas {
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+}
+
+/* Custom Thor / Odinforce concentric lightning cursor */
 @media (hover: hover) and (pointer: fine) {
   html,
   body,
@@ -407,14 +448,16 @@ body::-webkit-scrollbar {
     left: 0 !important;
     width: 8px !important;
     height: 8px !important;
-    background-color: #ffffff !important;
+    background-color: #f0f9ff !important;
     border-radius: 50% !important;
     pointer-events: none !important;
     z-index: 2147483647 !important;
     opacity: 0;
     transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
-    mix-blend-mode: difference !important;
-    box-shadow: 0 0 6px rgba(255, 255, 255, 0.9) !important;
+    mix-blend-mode: normal !important;
+    box-shadow:
+      0 0 8px rgba(56, 189, 248, 0.95),
+      0 0 18px rgba(56, 189, 248, 0.65) !important;
     transition: transform 0.04s ease-out, opacity 0.15s ease;
   }
 
@@ -424,14 +467,16 @@ body::-webkit-scrollbar {
     left: 0 !important;
     width: 36px !important;
     height: 36px !important;
-    border: 1.5px solid #ffffff !important;
+    border: 1.5px solid #ffd166 !important;
     border-radius: 50% !important;
     pointer-events: none !important;
     z-index: 2147483646 !important;
     opacity: 0;
     transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
-    mix-blend-mode: difference !important;
-    box-shadow: 0 0 8px rgba(255, 255, 255, 0.4) !important;
+    mix-blend-mode: normal !important;
+    box-shadow:
+      0 0 10px rgba(255, 209, 102, 0.45),
+      inset 0 0 8px rgba(56, 189, 248, 0.35) !important;
     transition:
       width 0.25s ease,
       height 0.25s ease,
@@ -445,6 +490,10 @@ body::-webkit-scrollbar {
     width: 52px !important;
     height: 52px !important;
     border-width: 2px !important;
-    box-shadow: 0 0 16px rgba(255, 255, 255, 0.75) !important;
+    border-color: #38bdf8 !important;
+    box-shadow:
+      0 0 18px rgba(56, 189, 248, 0.8),
+      0 0 28px rgba(255, 209, 102, 0.45),
+      inset 0 0 10px rgba(56, 189, 248, 0.35) !important;
   }
 }
