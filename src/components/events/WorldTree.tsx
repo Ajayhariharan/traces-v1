@@ -6,7 +6,7 @@ interface WorldTreeProps {
 }
 
 /**
- * Massive organic SVG World Tree spanning all Nine Realms (9 Shristhi Clubs).
+ * Massive organic SVG World Tree spanning all Nine Realms (9 Shrishti Clubs).
  * 1440 x 5400 viewBox with twisted bark trunk, secondary limbs, roots,
  * and animated Odinforce golden + electric-blue energy channels.
  */

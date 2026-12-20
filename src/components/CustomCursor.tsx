@@ -28,8 +28,8 @@ interface ArcBolt {
   width: number;
 }
 
-const MAX_SPARKS = 110;
-const MAX_ARCS = 20;
+const MAX_SPARKS = 0;
+const MAX_ARCS = 40;
 
 function buildLightningPoints(
   x1: number,
@@ -151,45 +151,27 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
       dotDirty = false;
     }
 
-    const emitSparks = (x: number, y: number, dx: number, dy: number, speed: number) => {
+    const emitSparks = (x: number, y: number, _dx: number, _dy: number, speed: number) => {
       if (reducedMotion) return;
 
-      const count = Math.min(isHovering ? 7 : 5, Math.max(2, Math.floor(speed / 6)));
-      for (let i = 0; i < count; i++) {
-        if (sparks.length >= MAX_SPARKS) sparks.shift();
-        const angle = Math.atan2(dy, dx) + Math.PI + (Math.random() - 0.5) * 2.4;
-        const mag = 1.1 + Math.random() * Math.min(5.2, speed * 0.15 + 1.6);
-        const r = Math.random();
-        const color = r < 0.48 ? "#38bdf8" : r < 0.8 ? "#ffd166" : "#f0f9ff";
-        const maxLife = 0.24 + Math.random() * 0.26;
-        sparks.push({
-          x: x + (Math.random() - 0.5) * 6,
-          y: y + (Math.random() - 0.5) * 6,
-          vx: Math.cos(angle) * mag,
-          vy: Math.sin(angle) * mag,
+      // Emit sweeping, crackling lightning trails behind Thor (sparkles removed)
+      if (speed > 3.5) {
+        if (arcs.length >= MAX_ARCS) arcs.shift();
+        const isGold = Math.random() < 0.28;
+        const maxLife = 0.42 + Math.random() * 0.14;
+        arcs.push({
+          points: buildLightningPoints(prevEmitX, prevEmitY, x, y, 6, Math.min(20, speed * 0.45 + 7)),
           life: maxLife,
           maxLife,
-          size: 1.3 + Math.random() * 1.8,
-          color,
-        });
-      }
-
-      // Emit crackling branching lightning arcs along the cursor path
-      if (speed > 4 && Math.random() < (isHovering ? 0.85 : 0.72)) {
-        if (arcs.length >= MAX_ARCS) arcs.shift();
-        const isGold = Math.random() < 0.3;
-        arcs.push({
-          points: buildLightningPoints(prevEmitX, prevEmitY, x, y, 6, Math.min(22, speed * 0.55 + 7)),
-          life: 0.14 + Math.random() * 0.09,
-          maxLife: 0.19,
           color: isGold ? "#ffd166" : "#38bdf8",
           width: isGold ? 1.8 : 2.1,
         });
 
-        // Side fork bolts radiating off the cursor
-        if (Math.random() < 0.5 && arcs.length < MAX_ARCS) {
+        // Side fork bolts radiating off the trail
+        if (Math.random() < 0.26 && arcs.length < MAX_ARCS) {
           const forkAngle = Math.random() * Math.PI * 2;
-          const forkLen = 18 + Math.random() * 34;
+          const forkLen = 22 + Math.random() * 44;
+          const forkLife = 0.24 + Math.random() * 0.12;
           arcs.push({
             points: buildLightningPoints(
               x,
@@ -197,11 +179,11 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
               x + Math.cos(forkAngle) * forkLen,
               y + Math.sin(forkAngle) * forkLen,
               4,
-              11
+              12
             ),
-            life: 0.11 + Math.random() * 0.07,
-            maxLife: 0.16,
-            color: Math.random() < 0.25 ? "#ffd166" : "#38bdf8",
+            life: forkLife,
+            maxLife: forkLife,
+            color: Math.random() < 0.28 ? "#ffd166" : "#38bdf8",
             width: 1.25,
           });
         }

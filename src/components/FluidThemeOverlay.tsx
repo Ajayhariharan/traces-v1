@@ -5,14 +5,14 @@ import * as THREE from "three";
 const SETTINGS = {
   simResolution: 128,
   dyeResolution: 256,
-  velocityDissipation: 0.955,
-  dyeDissipation: 0.972,
+  velocityDissipation: 0.95,
+  dyeDissipation: 0.96,
   pressureIterations: 8,
-  curlStrength: 0.0,
-  splatRadius: 0.00015,
-  splatForce: 5500,
-  revealSize: 3.8,
-  edgeSoftness: 0.45,
+  curlStrength: 1.8,
+  splatRadius: 0.000095,
+  splatForce: 2600,
+  revealSize: 2.85,
+  edgeSoftness: 0.46,
   edgeWidth: 0.02,
 } as const;
 
@@ -363,9 +363,10 @@ export function FluidThemeOverlay() {
       renderer.render(quadScene, quadCamera);
     };
 
-    const mouse = { x: 0.5, y: 0.5 };
-    const prevMouse = { x: 0.5, y: 0.5 };
-    let mouseHasMoved = false;
+    const targetMouse = { x: 0.5, y: 0.5 };
+    const trailMouse = { x: 0.5, y: 0.5 };
+    const prevTrail = { x: 0.5, y: 0.5 };
+    let pointerActive = false;
     let activeFrames = 0;
     let isClean = true;
     let animId: number | null = null;
@@ -382,7 +383,7 @@ export function FluidThemeOverlay() {
     };
 
     const step = () => {
-      if (activeFrames <= 0 && !mouseHasMoved) {
+      if (activeFrames <= 0 && !pointerActive) {
         if (!isClean) {
           renderer.setRenderTarget(null);
           renderer.clear();
@@ -395,34 +396,55 @@ export function FluidThemeOverlay() {
       activeFrames--;
       const aspect = width / height;
 
-      if (mouseHasMoved) {
-        const dx = mouse.x - prevMouse.x;
-        const dy = mouse.y - prevMouse.y;
-        const distSq = dx * dx + dy * dy;
+      // Advance lagged emitter behind the live pointer so fluid strictly trails behind the cursor
+      const dxLag = targetMouse.x - trailMouse.x;
+      const dyLag = targetMouse.y - trailMouse.y;
+      const lagDist = Math.hypot(dxLag, dyLag);
 
-        if (distSq > 0.000001) {
-          splatMat.uniforms.uTarget.value = velocity.read.texture;
-          splatMat.uniforms.uAspectRatio.value = aspect;
-          (splatMat.uniforms.uPoint.value as THREE.Vector2).set(mouse.x, mouse.y);
-          (splatMat.uniforms.uColor.value as THREE.Vector3).set(
-            dx * SETTINGS.splatForce,
-            dy * SETTINGS.splatForce,
-            0.0
-          );
-          splatMat.uniforms.uRadius.value = SETTINGS.splatRadius;
-          renderPass(splatMat, velocity.write);
-          velocity.swap();
+      if (pointerActive || lagDist > 0.0006) {
+        prevTrail.x = trailMouse.x;
+        prevTrail.y = trailMouse.y;
 
-          splatMat.uniforms.uTarget.value = dye.read.texture;
-          (splatMat.uniforms.uColor.value as THREE.Vector3).set(1.0, 1.0, 1.0);
-          splatMat.uniforms.uRadius.value = SETTINGS.splatRadius;
-          renderPass(splatMat, dye.write);
-          dye.swap();
+        // Keep emitter trailing slightly behind the cursor head
+        trailMouse.x += dxLag * 0.34;
+        trailMouse.y += dyLag * 0.34;
+
+        const segX = trailMouse.x - prevTrail.x;
+        const segY = trailMouse.y - prevTrail.y;
+        const segDist = Math.hypot(segX, segY);
+
+        if (segDist > 0.0004) {
+          const steps = Math.min(5, Math.max(1, Math.ceil(segDist / 0.007)));
+          // Reverse velocity slightly so fluid wakes backward behind the cursor instead of shooting ahead
+          const wakeVx = (-segX * SETTINGS.splatForce) / steps;
+          const wakeVy = (-segY * SETTINGS.splatForce) / steps;
+
+          for (let s = 1; s <= steps; s++) {
+            const t = s / steps;
+            const px = prevTrail.x + segX * t;
+            const py = prevTrail.y + segY * t;
+
+            splatMat.uniforms.uTarget.value = velocity.read.texture;
+            splatMat.uniforms.uAspectRatio.value = aspect;
+            (splatMat.uniforms.uPoint.value as THREE.Vector2).set(px, py);
+            (splatMat.uniforms.uColor.value as THREE.Vector3).set(wakeVx, wakeVy, 0.0);
+            splatMat.uniforms.uRadius.value = SETTINGS.splatRadius;
+            renderPass(splatMat, velocity.write);
+            velocity.swap();
+
+            splatMat.uniforms.uTarget.value = dye.read.texture;
+            (splatMat.uniforms.uColor.value as THREE.Vector3).set(1.0, 1.0, 1.0);
+            splatMat.uniforms.uRadius.value = SETTINGS.splatRadius;
+            renderPass(splatMat, dye.write);
+            dye.swap();
+          }
+
+          activeFrames = Math.max(activeFrames, 65);
         }
 
-        prevMouse.x = mouse.x;
-        prevMouse.y = mouse.y;
-        mouseHasMoved = false;
+        if (lagDist <= 0.0008) {
+          pointerActive = false;
+        }
       }
 
       if (SETTINGS.curlStrength > 0) {
@@ -486,7 +508,7 @@ export function FluidThemeOverlay() {
         return;
       }
       step();
-      if (activeFrames > 0 || mouseHasMoved || !isClean) {
+      if (activeFrames > 0 || pointerActive || !isClean) {
         animId = window.requestAnimationFrame(animate);
       } else {
         animId = null;
@@ -507,14 +529,16 @@ export function FluidThemeOverlay() {
       if (width <= 0 || height <= 0) return;
       const nx = clientX / width;
       const ny = 1.0 - clientY / height;
-      if (!mouseHasMoved && isClean) {
-        prevMouse.x = nx;
-        prevMouse.y = ny;
+      if (isClean && !pointerActive) {
+        trailMouse.x = nx;
+        trailMouse.y = ny;
+        prevTrail.x = nx;
+        prevTrail.y = ny;
       }
-      mouse.x = nx;
-      mouse.y = ny;
-      mouseHasMoved = true;
-      activeFrames = 60;
+      targetMouse.x = nx;
+      targetMouse.y = ny;
+      pointerActive = true;
+      activeFrames = 65;
       isClean = false;
       wakeUp();
     };

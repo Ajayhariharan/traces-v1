@@ -85,7 +85,7 @@ export function HighlightsCarousel({
       eyebrow: `${REGISTRATION_FEE_DISPLAY} · All Events`,
       title: `Permanent ${BRAND.name} ID & Personal Pass`,
       description:
-        "Register online, receive your permanent TB/TG/TU or TRACES27 Participant ID, and view your registered events and QR pass inside My Home.",
+        "Register online, receive your permanent TB/TG/TU or TRACES27 Participant ID, and view your registered events and QR pass inside Profile.",
       ctaLabel: "Open Registration Form",
       externalUrl: siteConfig.urls.registration,
     },
@@ -100,7 +100,7 @@ export function HighlightsCarousel({
     <div role="region" aria-roledescription="carousel" aria-label="Festival highlights" className="w-full">
       <div className="hud-panel rounded-2xl p-6 text-left sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono-hud text-xs font-semibold tracking-wider text-[#C99A3E] uppercase">
+          <span className="font-mono-hud text-xs font-semibold tracking-wider text-[#38BDF8] uppercase">
             {current.eyebrow}
           </span>
           <span className="font-mono-hud text-xs text-[#94A3B8]">
@@ -115,7 +115,7 @@ export function HighlightsCarousel({
           {current.description}
         </p>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-4">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-sky-300/20 pt-4">
           {current.externalUrl ? (
             <a
               href={current.externalUrl}
@@ -133,7 +133,7 @@ export function HighlightsCarousel({
                 if (current.categorySlug) onFilterCategory(current.categorySlug);
                 else onNavigatePage(current.page ?? "events");
               }}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-5 text-xs font-semibold text-white hover:border-[#C99A3E]"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-sky-300/20 bg-white/5 px-5 text-xs font-semibold text-white hover:border-[#38BDF8]"
             >
               <span>{current.ctaLabel}</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -145,7 +145,7 @@ export function HighlightsCarousel({
               type="button"
               onClick={goPrev}
               aria-label="Previous highlight"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:border-[#C99A3E]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-300/20 bg-white/5 text-white hover:border-[#38BDF8]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -153,7 +153,7 @@ export function HighlightsCarousel({
               type="button"
               onClick={goNext}
               aria-label="Next highlight"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:border-[#C99A3E]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-300/20 bg-white/5 text-white hover:border-[#38BDF8]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -172,8 +172,8 @@ export function HighlightsCarousel({
             onClick={() => setIndex(idx)}
             className={`rounded-full px-3 py-1 text-xs font-medium ${
               idx === index
-                ? "bg-[#9E1B32] text-white"
-                : "border border-white/15 bg-white/5 text-[#94A3B8] hover:text-white"
+                ? "bg-[#BE185D] text-white"
+                : "border border-sky-300/20 bg-white/5 text-[#94A3B8] hover:text-white"
             }`}
           >
             {idx + 1}. {s.title.split(" ")[0]}

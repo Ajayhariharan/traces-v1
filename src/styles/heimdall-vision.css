@@ -4,30 +4,27 @@
    ========================================================================== */
 
 .heimdall-page {
-  --hv-bg: #070311;
-  --hv-obsidian: #0b0914;
-  --hv-violet: #160b29;
-  --hv-panel: rgba(10, 8, 20, 0.88);
-  --hv-panel-solid: #110f1e;
-  --hv-gold: #ffd166;
-  --hv-gold-dim: #b98b3d;
-  --hv-gold-bright: #fff1ba;
-  --hv-blue: #00d4ff;
-  --hv-cyan: #4de8ff;
-  --hv-purple: #a855f7;
-  --hv-emerald: #34d399;
-  --hv-text: #f8fafc;
-  --hv-text-secondary: #c4c8d8;
-  --hv-text-muted: #94a3b8;
-  --hv-border: rgba(255, 209, 102, 0.25);
+  --hv-bg: #060b0d;
+  --hv-obsidian: #0a1214;
+  --hv-violet: #0f1e1f;
+  --hv-panel: rgba(12, 22, 24, 0.88);
+  --hv-panel-solid: #0f1b1d;
+  --hv-gold: #d4b074;
+  --hv-gold-dim: #8c6b45;
+  --hv-gold-bright: #f2e6cf;
+  --hv-blue: #6ee7b7;
+  --hv-cyan: #a1d0b5;
+  --hv-purple: #6b8e7e;
+  --hv-emerald: #6ee7b7;
+  --hv-text: #f2ece1;
+  --hv-text-secondary: #cfd9d2;
+  --hv-text-muted: #8fa39a;
+  --hv-border: rgba(201, 166, 107, 0.28);
 
   position: relative;
   min-height: 100vh;
   width: 100%;
-  background:
-    radial-gradient(ellipse 85% 55% at 50% 0%, rgba(96, 37, 165, 0.22), transparent 65%),
-    radial-gradient(ellipse 65% 50% at 85% 35%, rgba(0, 212, 255, 0.08), transparent 60%),
-    linear-gradient(180deg, #070311 0%, #0b0914 45%, #120926 80%, #070311 100%);
+  background: transparent;
   color: var(--hv-text);
   overflow-x: clip;
   font-family: "Plus Jakarta Sans", "Noto Sans Tamil", system-ui, sans-serif;

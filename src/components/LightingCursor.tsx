@@ -165,7 +165,7 @@ export function LightingCursor({
         }
 
         // Outer ambient lighting halo
-        const haloRadius = (isDark ? 92 : 44) * hoverBoost;
+        const haloRadius = (isDark ? 64 : 32) * hoverBoost;
         const halo = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, haloRadius);
         if (isDark) {
           halo.addColorStop(0, "rgba(255, 252, 232, 0.95)");
@@ -186,7 +186,7 @@ export function LightingCursor({
         ctx.fill();
 
         // Crisp bright core
-        const coreRadius = (isDark ? 11 : 7) * hoverBoost;
+        const coreRadius = (isDark ? 7.5 : 5) * hoverBoost;
         const core = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, coreRadius);
         core.addColorStop(0, "rgba(255, 255, 248, 1)");
         core.addColorStop(0.55, isDark ? "rgba(255, 240, 175, 0.82)" : "rgba(254, 240, 138, 0.9)");

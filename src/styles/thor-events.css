@@ -4,26 +4,26 @@
    ========================================================================== */
 
 .thor-events {
-  --ev-primary: #ffd166;
-  --ev-secondary: #38bdf8;
-  --ev-bg: #05070f;
-  --ev-bg-alt: #080d1d;
-  --ev-surface: rgba(11, 17, 34, 0.86);
-  --ev-surface-strong: #0c1328;
-  --ev-surface-hover: rgba(18, 30, 58, 0.94);
-  --ev-border: rgba(148, 163, 184, 0.18);
-  --ev-text: #f8fafc;
-  --ev-text-secondary: #cbd5e1;
-  --ev-text-muted: #94a3b8;
-  --ev-glow: rgba(56, 189, 248, 0.22);
-  --ev-gold-glow: rgba(255, 209, 102, 0.18);
-  --ev-grid-line: rgba(56, 189, 248, 0.055);
-  --ev-halftone: rgba(255, 209, 102, 0.06);
+  --ev-primary: #d4b074;
+  --ev-secondary: #6ee7b7;
+  --ev-bg: #070c0d;
+  --ev-bg-alt: #0c1517;
+  --ev-surface: rgba(14, 24, 26, 0.88);
+  --ev-surface-strong: #101b1d;
+  --ev-surface-hover: rgba(20, 34, 36, 0.94);
+  --ev-border: rgba(161, 208, 181, 0.2);
+  --ev-text: #f2ece1;
+  --ev-text-secondary: #cfd9d2;
+  --ev-text-muted: #8fa39a;
+  --ev-glow: rgba(110, 231, 183, 0.12);
+  --ev-gold-glow: rgba(201, 166, 107, 0.14);
+  --ev-grid-line: rgba(161, 208, 181, 0.032);
+  --ev-halftone: rgba(201, 166, 107, 0.045);
 
   position: relative;
   min-height: 100vh;
   width: 100%;
-  background-color: var(--ev-bg);
+  background: transparent;
   color: var(--ev-text);
   overflow-x: hidden;
 }
@@ -237,124 +237,173 @@
 
 @media (min-width: 1024px) {
   .thor-archive {
-    grid-template-columns: minmax(300px, 0.42fr) minmax(0, 0.58fr);
-    gap: 2rem;
+    grid-template-columns: minmax(280px, 0.27fr) minmax(0, 0.73fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: stretch;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
   }
 }
 
-/* Left Column: Minimal Selector Rail */
+/* Left Column: Stacked Ancient Parchment Scroll Rail */
 .thor-archive__rail {
   display: flex;
   flex-direction: column;
-  border: 1.5px solid var(--ev-border);
-  background-color: var(--ev-surface);
-  backdrop-filter: blur(8px);
+  gap: 0.45rem;
+  border: none;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0.25rem;
 }
 
 @media (min-width: 1024px) {
   .thor-archive__rail {
-    max-height: 70vh;
+    height: 100%;
+    min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: var(--ev-border) transparent;
+    scrollbar-color: rgba(196, 164, 118, 0.35) transparent;
   }
 }
 
 .thor-archive__item {
+  --ev-text-muted: #4b3928;
+  --ev-primary: #7c4a1d;
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.9rem;
+  gap: 0.7rem;
   width: 100%;
-  padding: 0.9rem 1rem 0.9rem 1.15rem;
+  min-height: 76px;
+  padding: 0.25rem 0.5rem;
   text-align: left;
-  border-bottom: 1px solid var(--ev-border);
-  border-left: 3px solid transparent;
+  color: #1c140d;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 16px 28px;
+  border-image-source: url("/brand/mission-scroll.png");
+  border-image-slice: 88 90 88 90 fill;
+  border-image-repeat: stretch;
   background: transparent;
+  filter: brightness(0.8) saturate(0.92) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
   transition:
-    background-color 140ms ease,
-    border-left-color 140ms ease,
-    padding-left 140ms ease;
-}
-
-.thor-archive__item:last-child {
-  border-bottom: none;
+    filter 170ms ease,
+    transform 170ms ease;
 }
 
 .thor-archive__item:hover {
-  background-color: var(--ev-surface-hover);
+  filter: brightness(0.94) saturate(1) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.62));
+  transform: translateX(4px);
 }
 
 .thor-archive__item--active {
-  background-color: var(--ev-surface-hover);
-  border-left-color: var(--ev-primary);
-  padding-left: 1.35rem;
+  --ev-text-muted: #46362c;
+  --ev-primary: #0e5c4a;
+  color: #16110e;
+  filter: brightness(1) saturate(1) drop-shadow(0 10px 22px rgba(0, 0, 0, 0.72));
+  transform: translateX(6px);
+}
+
+.thor-archive__item--active:hover {
+  filter: brightness(1.03) saturate(1) drop-shadow(0 10px 22px rgba(0, 0, 0, 0.72));
 }
 
 .thor-archive__item-num {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--ev-text-muted);
+  font-weight: 800;
+  color: #4f3d33;
   min-width: 24px;
 }
 
 .thor-archive__item--active .thor-archive__item-num {
-  color: var(--ev-primary);
+  color: #0e5c4a;
 }
 
-/* Right Column: Sticky Editorial Spotlight Stage */
-.thor-stage {
+/* Outer 9-slice Scroll Frame (keeps top/bottom wooden rollers pinned while inner dossier scrolls) */
+.thor-stage-shell {
   position: relative;
-  overflow: hidden;
-  padding: 1.75rem;
-  background-color: var(--ev-surface-strong);
-  border: 1.5px solid var(--ev-border);
-  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.55);
-  clip-path: polygon(
-    20px 0,
-    100% 0,
-    100% calc(100% - 20px),
-    calc(100% - 20px) 100%,
-    0 100%,
-    0 20px
-  );
-  transition: border-color 180ms ease;
+  display: flex;
+  flex-direction: column;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 34px 26px;
+  border-image-source: url("/brand/dossier-scroll.png");
+  border-image-slice: 111 87 111 87 fill;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.72));
 }
 
 @media (min-width: 640px) {
-  .thor-stage {
-    padding: 2.25rem;
+  .thor-stage-shell {
+    border-width: 44px 36px;
   }
 }
 
 @media (min-width: 1024px) {
+  .thor-stage-shell {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    align-self: stretch;
+    box-sizing: border-box;
+    border-width: 38px 36px;
+  }
+}
+
+/* Right Column: Scrollable Dossier Content sitting cleanly inside the unfurled parchment scroll */
+.thor-stage {
+  --ev-primary: #573f32;
+  --ev-secondary: #0b4f40;
+  --ev-border: rgba(58, 42, 34, 0.3);
+  --ev-text: #16100c;
+  --ev-text-secondary: #2a1f19;
+  --ev-text-muted: #4a3930;
+
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(78, 59, 49, 0.55) transparent;
+  padding: 0.75rem 0.65rem 1.5rem;
+  color: #16100c;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+@media (min-width: 1024px) {
   .thor-stage {
-    position: sticky;
-    top: 6.5rem;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  .thor-stage {
+    padding: 0.85rem 1.25rem 1.75rem;
   }
 }
 
 .thor-stage::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 4px;
-  background: linear-gradient(90deg, var(--ev-secondary), var(--ev-primary), var(--ev-secondary));
-  pointer-events: none;
+  content: none;
 }
 
-/* Giant watermarked issue number for magazine drama */
+/* Giant watermarked issue number etched in sepia ink */
 .thor-stage__watermark {
   position: absolute;
-  top: -0.5rem;
-  right: 1rem;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: clamp(5rem, 11vw, 9.5rem);
+  top: 0;
+  right: 0.75rem;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(4.5rem, 10vw, 8.5rem);
   font-weight: 800;
   line-height: 0.9;
-  color: var(--ev-secondary);
-  opacity: 0.08;
+  color: #3c2b22;
+  opacity: 0.1;
   pointer-events: none;
   user-select: none;
 }
@@ -363,21 +412,24 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.25rem 0.7rem;
-  border: 1px solid var(--ev-primary);
-  color: var(--ev-primary);
+  padding: 0.28rem 0.78rem;
+  border: 1.5px solid #0b4f40;
+  background: rgba(11, 79, 64, 0.12);
+  color: #083d32;
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  border-radius: 2px;
 }
 
 .thor-stage__stat {
-  border: 1px solid var(--ev-border);
-  background-color: var(--ev-bg-alt);
+  border: 1px solid rgba(58, 42, 34, 0.32);
+  background: rgba(235, 223, 212, 0.42);
+  border-radius: 3px;
   padding: 0.75rem 0.85rem;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 242, 0.35);
 }
 
 .thor-stage__stat-label {
@@ -386,7 +438,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ev-text-muted);
+  color: #4f3d33;
 }
 
 .thor-stage__btn-primary {
@@ -395,20 +447,18 @@
   justify-content: center;
   gap: 0.45rem;
   min-height: 42px;
-  padding: 0.6rem 1.3rem;
-  background-color: var(--ev-primary);
-  color: #05070f;
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  padding: 0.6rem 1.35rem;
+  background: linear-gradient(135deg, #0b4f40 0%, #116f59 100%);
+  color: #f7efe0;
+  border: 1px solid #083b2f;
+  font-family: "Cinzel", Georgia, serif;
   font-size: 0.78rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  border-radius: 3px;
+  box-shadow: 0 4px 12px rgba(11, 79, 64, 0.35);
   transition: transform 140ms ease, filter 140ms ease;
-}
-
-[data-theme="light"] .thor-stage__btn-primary {
-  color: #ffffff;
 }
 
 .thor-stage__btn-primary:hover {
@@ -422,22 +472,22 @@
   justify-content: center;
   gap: 0.4rem;
   min-height: 42px;
-  padding: 0.6rem 1.1rem;
-  border: 1.5px solid var(--ev-border);
-  background: transparent;
-  color: var(--ev-text);
+  padding: 0.6rem 1.15rem;
+  border: 1.5px solid #7c5b37;
+  background: rgba(255, 248, 234, 0.65);
+  color: #2b2016;
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
-  transition: border-color 140ms ease, color 140ms ease;
+  border-radius: 3px;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .thor-stage__btn-secondary:hover {
-  border-color: var(--ev-secondary);
-  color: var(--ev-secondary);
+  background: rgba(255, 250, 240, 0.92);
+  border-color: #0e5c4a;
 }
 
 .thor-stage__nav-btn {
@@ -446,15 +496,16 @@
   justify-content: center;
   height: 36px;
   width: 36px;
-  border: 1px solid var(--ev-border);
-  background: transparent;
-  color: var(--ev-text-secondary);
-  transition: border-color 140ms ease, color 140ms ease;
+  border: 1.5px solid rgba(92, 62, 30, 0.35);
+  background: rgba(255, 248, 234, 0.65);
+  color: #2b2016;
+  border-radius: 3px;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .thor-stage__nav-btn:hover {
-  border-color: var(--ev-primary);
-  color: var(--ev-primary);
+  background: #f8f1e3;
+  border-color: #0e5c4a;
 }
 
 @media (prefers-reduced-motion: reduce) {

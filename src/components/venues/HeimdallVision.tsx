@@ -85,14 +85,24 @@ export function HeimdallVision({
       .sort((a, b) => b.events.length - a.events.length || a.name.localeCompare(b.name));
   }, [allEvents]);
 
-  // Honor shared URL /venues?venue=<slug> on load (opens venue details modal, NOT 360° tour)
+  // Honor shared URLs on load:
+  // - /venues?view=360 opens the 360° tour directly (muted)
+  // - /venues?venue=<slug> opens that venue's details modal
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("view") === "360" && phase === "directory") {
+      setModalVenueName(null);
+      setViewerLoaded(false);
+      setIsViewerMounted(true);
+      setPhase("exploring");
+      return;
+    }
     const sharedSlug = params.get("venue");
     if (sharedSlug) {
       const match = allVenues.find((v) => v.id === sharedSlug);
       if (match) setModalVenueName(match.name);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allVenues]);
 
   const filteredVenues = useMemo(() => {
@@ -203,7 +213,7 @@ export function HeimdallVision({
         : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.25 }
     );
 
-    // 6-phase cinematic Bifrost transportation timeline (~3.3s total)
+    // 6-phase cinematic Bifrost strike & transportation timeline (~3.3s total)
     setPhase("awakening");
     timersRef.current.push(
       window.setTimeout(() => setPhase("summoning"), 340),
@@ -319,15 +329,7 @@ export function HeimdallVision({
         {/* Header with prominent Heimdall's Eye activation control */}
         <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="hv-font-mono text-[11px] font-bold tracking-[0.22em] text-[#38DFFF] uppercase">
-              Venue Directory · {siteConfig.venue} · {allVenues.length} Venues · {allEvents.length}{" "}
-              Competitions
-            </p>
-            <h1 className="hv-title mt-1.5 text-3xl sm:text-5xl">Campus Venues</h1>
-            <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#C4C8D8] sm:text-sm">
-              Browse every hall and competition below, or summon Heimdall’s Vision to enter the
-              full-viewport 360° campus tour.
-            </p>
+       
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -350,16 +352,7 @@ export function HeimdallVision({
               </div>
             </button>
 
-            <a
-              href={visitData.googleMapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hv-pill hv-pill--cyan min-h-[46px] px-4"
-            >
-              <MapPin className="h-4 w-4" />
-              <span>Google Maps Directions</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+ 
           </div>
         </header>
 
@@ -640,9 +633,6 @@ export function HeimdallVision({
                   <p className="hv-font-sub text-xs font-bold tracking-[0.18em] text-[#FFD166] uppercase">
                     Heimdall’s Vision
                   </p>
-                  <p className="hv-font-mono text-[9px] text-[#94A3B8] uppercase">
-                    TCE · 360° Campus Explorer · by {TOUR_PROVIDER_NAME}
-                  </p>
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -698,7 +688,7 @@ export function HeimdallVision({
 
                 <iframe
                   title="Thiagarajar College of Engineering 360° Campus Tour"
-                  src={CAMPUS_TOUR_EMBED_URL}
+                  src={`${CAMPUS_TOUR_EMBED_URL}?mute=1&sound=off&audio=0`}
                   width="100%"
                   height="100%"
                   allow="fullscreen; gyroscope; accelerometer"

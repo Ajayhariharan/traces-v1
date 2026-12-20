@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, MapPin, Search, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, MapPin, X } from "lucide-react";
 import { getRealmByClub, YGGDRASIL_REALMS, type RealmVisualConfig } from "@/config/realmVisuals";
 import type { EventItem } from "@/data/events";
 import { WorldTree } from "../WorldTree";
@@ -19,6 +19,7 @@ interface OdinSightProps {
   selectedMode: "all" | "solo" | "team";
   selectedVenue: string;
   searchQuery: string;
+  embedded?: boolean;
   onTravelToRealm: (realmId: string, clubName: string, openEvent?: EventItem) => void;
   onResetFilters: () => void;
 }
@@ -42,10 +43,11 @@ export function OdinSight({
   selectedMode,
   selectedVenue,
   searchQuery,
+  embedded = false,
   onTravelToRealm,
   onResetFilters,
 }: OdinSightProps) {
-  const [phase, setPhase] = useState<OdinSightPhase>("inactive");
+  const [phase, setPhase] = useState<OdinSightPhase>(embedded ? "overview" : "inactive");
   const [hoveredRealmId, setHoveredRealmId] = useState<string | null>(null);
   const [mobilePreviewRealmId, setMobilePreviewRealmId] = useState<string | null>(null);
   const [previousRealmId, setPreviousRealmId] = useState<string>(currentRealmId);
@@ -145,6 +147,7 @@ export function OdinSight({
   }, [phase, clearAllTimers, currentRealmId]);
 
   const closeOdinSight = useCallback(() => {
+    if (embedded) return;
     if (phase === "inactive" || phase === "returning") return;
     clearAllTimers();
     setHoveredRealmId(null);
@@ -172,6 +175,12 @@ export function OdinSight({
 
   const travelTo = useCallback(
     (realm: RealmVisualConfig, eventToOpen?: EventItem) => {
+      if (embedded) {
+        setHoveredRealmId(null);
+        setMobilePreviewRealmId(null);
+        onTravelToRealm(realm.id, realm.clubName, eventToOpen);
+        return;
+      }
       if (phase === "travelling") return;
       clearAllTimers();
       setHoveredRealmId(null);
@@ -280,6 +289,7 @@ export function OdinSight({
 
   const overlayClasses = [
     "odin-sight-overlay",
+    embedded ? "odin-sight-overlay--embedded" : "",
     phase === "overview" ? "odin-sight-overlay--visible" : "",
     phase === "travelling" ? "odin-sight-overlay--travelling" : "",
     phase === "returning" ? "odin-sight-overlay--returning" : "",
@@ -289,7 +299,8 @@ export function OdinSight({
 
   return (
     <>
-      {/* Floating Eye of Odin Activation Button */}
+      {/* Floating Eye of Odin Activation Button (hidden in embedded full-page mode) */}
+      {!embedded ? (
       <button
         ref={fabRef}
         type="button"
@@ -315,6 +326,7 @@ export function OdinSight({
           </p>
         </div>
       </button>
+      ) : null}
 
       {/* Expanding golden divine pulse wave */}
       {pulseOrigin ? (
@@ -333,41 +345,18 @@ export function OdinSight({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Odin's Sight — Overview of all 9 Shristhi club realms"
+          aria-label="Odin's Sight — Overview of all 9 Shrishti club realms"
           className={overlayClasses}
         >
-          {/* Top Header */}
+          {/* Top Header (hidden in embedded mode because the main header shows Nine Realms of Shrishti) */}
+          {!embedded ? (
           <div className="odin-sight-header">
-            <div className="hidden w-48 lg:block">
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#FFD166]/80" />
-                <input
-                  type="text"
-                  value={overviewSearch}
-                  onChange={(e) => setOverviewSearch(e.target.value)}
-                  placeholder="Seek a competition..."
-                  aria-label="Seek a competition inside Odin's Sight"
-                  className="odin-search-input"
-                />
-                {overviewSearch ? (
-                  <button
-                    type="button"
-                    onClick={() => setOverviewSearch("")}
-                    aria-label="Clear overview search"
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-[#94A3B8] hover:text-white"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                ) : null}
-              </div>
-            </div>
-
             <div className="flex-1 text-center">
-              <h2 className="odin-sight-title text-xl sm:text-3xl">ODIN’S SIGHT</h2>
+              <h2 className="odin-sight-title text-2xl sm:text-4xl">YGGDRASIL</h2>
               <p className="yg-font-mono mt-0.5 text-[10px] tracking-[0.2em] text-[#CBD5E1] uppercase sm:text-[11px]">
-                All realms stand revealed ·{" "}
+                The Nine Realms of Shrishti ·{" "}
                 <strong className="text-[#FFD166]">
-                  {YGGDRASIL_REALMS.length} Clubs · {eligibleEvents.length} Competitions
+                  {YGGDRASIL_REALMS.length} Clubs · {eligibleEvents.length} Missions
                 </strong>
               </p>
             </div>
@@ -382,31 +371,9 @@ export function OdinSight({
               <span>Return</span>
             </button>
           </div>
-
-          {/* Mobile Search Bar */}
-          <div className="relative z-20 px-4 pb-1 lg:hidden">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#FFD166]/80" />
-              <input
-                type="text"
-                value={overviewSearch}
-                onChange={(e) => setOverviewSearch(e.target.value)}
-                placeholder="Seek a competition..."
-                aria-label="Seek a competition"
-                className="odin-search-input"
-              />
-              {overviewSearch ? (
-                <button
-                  type="button"
-                  onClick={() => setOverviewSearch("")}
-                  aria-label="Clear search"
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-[#94A3B8]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              ) : null}
-            </div>
-          </div>
+          ) : (
+            <div className="h-14 shrink-0 sm:h-16" aria-hidden="true" />
+          )}
 
           {/* Central Yggdrasil Overview Stage */}
           <div className="odin-map-stage">
@@ -479,11 +446,7 @@ export function OdinSight({
                         <p className="yg-font-mono text-[9px] text-[#CBD5E1] uppercase">
                           {realm.realmName} · {String(realmEvents.length).padStart(2, "0")}
                         </p>
-                        {isHere ? (
-                          <p className="yg-font-mono mt-0.5 flex items-center gap-0.5 text-[9px] font-bold text-[#FFD166]">
-                            <MapPin className="h-2.5 w-2.5" /> YOU ARE HERE
-                          </p>
-                        ) : null}
+                  
                       </div>
                     </button>
 
@@ -552,18 +515,6 @@ export function OdinSight({
                           </ul>
                         )}
 
-                        <button
-                          type="button"
-                          onClick={() => travelTo(realm)}
-                          style={{
-                            borderColor: realm.primaryColor,
-                            color: realm.primaryColor,
-                          }}
-                          className="yg-font-mono mt-3 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded border bg-white/5 py-1.5 text-[10px] font-bold tracking-[0.12em] uppercase hover:bg-white/10"
-                        >
-                          <span>Enter Realm</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
                       </div>
                     ) : null}
                   </div>
@@ -621,11 +572,7 @@ export function OdinSight({
                       <p className="yg-font-mono text-[10px] text-[#CBD5E1] uppercase">
                         {realm.realmName} · {realmEvents.length} Events
                       </p>
-                      {isHere ? (
-                        <p className="yg-font-mono text-[9px] font-bold text-[#FFD166]">
-                          ● You are here
-                        </p>
-                      ) : null}
+        
                     </div>
                   </button>
                 );
@@ -633,10 +580,6 @@ export function OdinSight({
             </div>
           </div>
 
-          {/* Bottom Instruction */}
-          <p className="yg-font-mono relative z-20 pb-[calc(0.85rem+env(safe-area-inset-bottom,0px))] text-center text-[10px] tracking-[0.2em] text-[#94A3B8] uppercase">
-            Select a club realm to travel · Press <span className="text-[#FFD166]">Esc</span> to return
-          </p>
 
           {/* Mobile Tap-to-Preview Bottom Sheet */}
           {activeMobileRealm ? (
@@ -662,7 +605,7 @@ export function OdinSight({
                     </p>
                     <p className="yg-font-mono text-[10px] text-[#CBD5E1] uppercase">
                       {activeMobileRealm.realmName} ·{" "}
-                      {(eventsByRealm[activeMobileRealm.id] ?? []).length} Competitions
+                      {(eventsByRealm[activeMobileRealm.id] ?? []).length} Missions
                     </p>
                   </div>
                   <button

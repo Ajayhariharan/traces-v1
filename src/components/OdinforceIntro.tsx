@@ -6,180 +6,79 @@ export interface OdinforceIntroProps {
   onComplete: () => void;
 }
 
-type IntroPhase = "loading" | "playing" | "finishing" | "exiting" | "completed";
+const PRELOAD_ASSETS = [
+  "/brand/background.jpg",
+  "/brand/sbg.jpg",
+  "/brand/mountain.png",
+  "/brand/stone.png",
+  "/brand/tr.png",
+  "/brand/ces.png",
+  "/brand/traces-triangle.png",
+  "/brand/traces-logo.png",
+  "/brand/tce-top-banner.png",
+  "/brand/shrishti-logo.png",
+  "/brand/runestone-card.png",
+  "/brand/mission-scroll.png",
+  "/brand/dossier-scroll.png",
+  "/brand/login-runestone.png",
+  "/brand/cart-tablet.png",
+  "/brand/profile-celtic-frame.png",
+  "/brand/team-bg.jpg",
+  "/brand/team-arch-frame.png",
+  "/brand/temple-door.jpg",
+  "/brand/temple-door-frame.png",
+  "/brand/temple-door-left.png",
+  "/brand/temple-door-right.png",
+  "/brand/tce-mythic-building.jpg",
+  "/brand/tce-mythic-building-fg.png",
+  "/brand/relics/compass.png",
+  "/brand/relics/crystal.png",
+  "/brand/relics/key.png",
+  "/brand/relics/medallion.png",
+  "/brand/relics/scroll.png",
+  "/brand/relics/tablet.png",
+  "/assets/yggdrasil/realms/asgard.jpg",
+  "/assets/yggdrasil/realms/alfheim.jpg",
+  "/assets/yggdrasil/realms/muspelheim.jpg",
+  "/assets/yggdrasil/realms/vanaheim.jpg",
+  "/assets/yggdrasil/realms/midgard.jpg",
+  "/assets/yggdrasil/realms/niflheim.jpg",
+  "/assets/yggdrasil/realms/jotunheim.jpg",
+  "/assets/yggdrasil/realms/svartalfheim.jpg",
+  "/assets/yggdrasil/realms/helheim.jpg",
+];
 
-const FINAL_HOLD_MS = 280;
-const EXIT_FADE_MS = 920;
-const SKIP_FADE_MS = 320;
-const SKIP_REVEAL_MS = 800;
-const STARTUP_WATCHDOG_MS = 3000;
-const STALL_WATCHDOG_MS = 2500;
+const EXIT_FADE_MS = 450;
+const MAX_PRELOAD_WAIT_MS = 12000;
 
+/**
+ * Minimal obsidian preloader & Start gate.
+ * Preloads all site assets & lets the Welcome page mount underneath before revealing it on Start.
+ */
 export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps) {
-  const [phase, setPhase] = useState<IntroPhase>("loading");
-  const [showSkip, setShowSkip] = useState(false);
-  const [wasSkipped, setWasSkipped] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [exiting, setExiting] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const doneRef = useRef(false);
   const onExitStartRef = useRef(onExitStart);
   onExitStartRef.current = onExitStart;
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
-  const hasStartedRef = useRef(false);
-  const isExitingRef = useRef(false);
-  const hasCompletedRef = useRef(false);
-  const lastProgressTimeRef = useRef(0);
-
-  const timersRef = useRef<number[]>([]);
-  const startupTimerRef = useRef<number | null>(null);
-  const stallTimerRef = useRef<number | null>(null);
-  const skipTimerRef = useRef<number | null>(null);
-
-  const videoSrc = `${import.meta.env.BASE_URL}animation/TRACES27-Odinforce.mp4`;
-
-  const clearTimer = (ref: { current: number | null }) => {
-    if (ref.current !== null) {
-      window.clearTimeout(ref.current);
-      ref.current = null;
-    }
-  };
-
-  const clearAllTimers = useCallback(() => {
-    clearTimer(startupTimerRef);
-    clearTimer(stallTimerRef);
-    clearTimer(skipTimerRef);
-    for (const id of timersRef.current) {
-      window.clearTimeout(id);
-    }
-    timersRef.current = [];
-  }, []);
-
-  const releaseVideo = useCallback(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    try {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-    } catch {
-      // Ignore cleanup errors on detached media elements
-    }
-  }, []);
-
-  const finishOnce = useCallback(() => {
-    if (hasCompletedRef.current) return;
-    hasCompletedRef.current = true;
-    clearAllTimers();
-    releaseVideo();
-    document.documentElement.removeAttribute("data-intro-active");
-    setPhase("completed");
-    onCompleteRef.current();
-  }, [clearAllTimers, releaseVideo]);
-
-  const beginExit = useCallback(
-    (skipped: boolean) => {
-      if (hasCompletedRef.current || isExitingRef.current) return;
-      isExitingRef.current = true;
-      clearTimer(startupTimerRef);
-      clearTimer(stallTimerRef);
-      clearTimer(skipTimerRef);
-      onExitStartRef.current?.();
-
-      if (skipped) {
-        setWasSkipped(true);
-        const video = videoRef.current;
-        if (video) {
-          try {
-            video.pause();
-          } catch {
-            // Ignore
-          }
-        }
-        setPhase("exiting");
-        const id = window.setTimeout(finishOnce, SKIP_FADE_MS);
-        timersRef.current.push(id);
-        return;
-      }
-
-      setPhase("exiting");
-      const id = window.setTimeout(finishOnce, EXIT_FADE_MS);
-      timersRef.current.push(id);
-    },
-    [finishOnce]
-  );
-
-  const armStallWatchdog = useCallback(() => {
-    clearTimer(stallTimerRef);
-    if (!hasStartedRef.current || isExitingRef.current || hasCompletedRef.current) return;
-    stallTimerRef.current = window.setTimeout(() => {
-      const video = videoRef.current;
-      if (!video || video.ended || isExitingRef.current) return;
-      const progressed = Math.abs(video.currentTime - lastProgressTimeRef.current) > 0.01;
-      if (!progressed) {
-        if (import.meta.env.DEV) {
-          console.warn("[OdinforceIntro] Playback stalled; revealing homepage.");
-        }
-        beginExit(true);
-      }
-    }, STALL_WATCHDOG_MS);
-  }, [beginExit]);
-
-  const handleVideoEnded = useCallback(() => {
-    if (hasCompletedRef.current || isExitingRef.current) return;
-    clearTimer(startupTimerRef);
-    clearTimer(stallTimerRef);
-    setPhase("finishing");
-    const holdId = window.setTimeout(() => beginExit(false), FINAL_HOLD_MS);
-    timersRef.current.push(holdId);
-  }, [beginExit]);
-
-  const handleVideoPlaying = useCallback(() => {
-    if (hasCompletedRef.current || isExitingRef.current) return;
-    hasStartedRef.current = true;
-    clearTimer(startupTimerRef);
-    const video = videoRef.current;
-    if (video) {
-      lastProgressTimeRef.current = video.currentTime;
-    }
-    setPhase("playing");
-    armStallWatchdog();
-  }, [armStallWatchdog]);
-
-  const handleTimeUpdate = useCallback(() => {
-    const video = videoRef.current;
-    if (!video || isExitingRef.current || hasCompletedRef.current) return;
-    if (video.currentTime > lastProgressTimeRef.current) {
-      lastProgressTimeRef.current = video.currentTime;
-      armStallWatchdog();
-    }
-  }, [armStallWatchdog]);
-
-  const handleVideoError = useCallback(() => {
-    if (hasCompletedRef.current) return;
-    if (import.meta.env.DEV) {
-      console.warn("[OdinforceIntro] Video failed to load or decode; bypassing intro.");
-    }
-    finishOnce();
-  }, [finishOnce]);
-
-  const handleSkip = useCallback(() => {
-    beginExit(true);
-  }, [beginExit]);
+  const handleStart = useCallback(() => {
+    if (doneRef.current || exiting) return;
+    setExiting(true);
+    onExitStartRef.current?.();
+    window.setTimeout(() => {
+      if (doneRef.current) return;
+      doneRef.current = true;
+      document.documentElement.removeAttribute("data-intro-active");
+      onCompleteRef.current();
+    }, EXIT_FADE_MS);
+  }, [exiting]);
 
   useEffect(() => {
-    // Respect prefers-reduced-motion immediately
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      finishOnce();
-      return;
-    }
-
-    // Reset per-mount guards so React StrictMode dev remounts cleanly
-    hasStartedRef.current = false;
-    isExitingRef.current = false;
-    hasCompletedRef.current = false;
-    lastProgressTimeRef.current = 0;
-
     const html = document.documentElement;
     const body = document.body;
     const prevHtmlOverflow = html.style.overflow;
@@ -189,110 +88,106 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
     html.style.overflow = "hidden";
     body.style.overflow = "hidden";
 
-    // Reveal the subtle Skip button after 800ms
-    skipTimerRef.current = window.setTimeout(() => {
-      if (!isExitingRef.current && !hasCompletedRef.current) {
-        setShowSkip(true);
-      }
-    }, SKIP_REVEAL_MS);
+    let cancelled = false;
+    let loaded = 0;
+    const total = PRELOAD_ASSETS.length;
 
-    // Startup watchdog: bypass intro if video cannot start within 3 seconds
-    startupTimerRef.current = window.setTimeout(() => {
-      if (!hasStartedRef.current && !isExitingRef.current && !hasCompletedRef.current) {
-        if (import.meta.env.DEV) {
-          console.warn("[OdinforceIntro] Video did not start within 3s; bypassing intro.");
-        }
-        finishOnce();
-      }
-    }, STARTUP_WATCHDOG_MS);
-
-    // Escape key skips the intro
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        beginExit(true);
-      }
+    const markReady = () => {
+      if (cancelled) return;
+      setProgress(100);
+      setReady(true);
     };
-    window.addEventListener("keydown", onKeyDown);
 
-    // Ensure video is muted before triggering playback at 1.0x
-    const video = videoRef.current;
-    if (video) {
-      video.defaultMuted = true;
-      video.muted = true;
-      video.playbackRate = 1.0;
-      const playPromise = video.play();
-      if (playPromise !== undefined) {
-        playPromise.catch((err) => {
-          if (hasCompletedRef.current || isExitingRef.current) return;
-          if (import.meta.env.DEV) {
-            console.warn("[OdinforceIntro] Autoplay prevented or interrupted:", err);
-          }
-          finishOnce();
-        });
-      }
-    }
+    const tick = () => {
+      if (cancelled) return;
+      loaded += 1;
+      const pct = Math.min(100, Math.round((loaded / total) * 100));
+      setProgress(pct);
+      if (loaded >= total) markReady();
+    };
+
+    // Preload all site images & realm assets into browser cache
+    const imgs: HTMLImageElement[] = PRELOAD_ASSETS.map((src) => {
+      const img = new Image();
+      img.onload = tick;
+      img.onerror = tick;
+      img.src = src;
+      return img;
+    });
+
+    // Wait for window fonts/load safety net (never hangs past MAX_PRELOAD_WAIT_MS)
+    const fallbackTimer = window.setTimeout(markReady, MAX_PRELOAD_WAIT_MS);
 
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      clearAllTimers();
+      cancelled = true;
+      window.clearTimeout(fallbackTimer);
+      imgs.forEach((img) => {
+        img.onload = null;
+        img.onerror = null;
+      });
       html.style.overflow = prevHtmlOverflow;
       body.style.overflow = prevBodyOverflow;
       html.removeAttribute("data-intro-active");
     };
-  }, [beginExit, clearAllTimers, finishOnce]);
+  }, []);
 
-  if (phase === "completed") return null;
-
-  const rootClasses = [
-    "odinforce-intro",
-    phase === "playing" ? "odinforce-intro--playing" : "",
-    phase === "finishing" ? "odinforce-intro--finishing" : "",
-    phase === "exiting" ? "odinforce-intro--exiting" : "",
-    wasSkipped ? "odinforce-intro--skipped" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  useEffect(() => {
+    if (!ready || exiting) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleStart();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready, exiting, handleStart]);
 
   return (
     <div
-      className={rootClasses}
       role="presentation"
-      aria-label="TRACES’27 opening animation"
+      aria-label="TRACES’27 loading screen"
+      style={{
+        backgroundColor: "#0e0d0a",
+        backgroundImage: "url('/brand/start-mandala-bg.jpg')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+      }}
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center transition-opacity duration-[450ms] ${
+        exiting ? "pointer-events-none opacity-0" : "opacity-100"
+      }`}
     >
-      <div className="odinforce-intro__atmosphere" aria-hidden="true" />
-
-      <video
-        ref={videoRef}
-        src={videoSrc}
-        autoPlay
-        muted
-        playsInline
-        preload="auto"
-        controls={false}
-        loop={false}
-        disablePictureInPicture
-        aria-hidden="true"
-        className="odinforce-intro__video"
-        onPlaying={handleVideoPlaying}
-        onTimeUpdate={handleTimeUpdate}
-        onWaiting={armStallWatchdog}
-        onStalled={armStallWatchdog}
-        onEnded={handleVideoEnded}
-        onError={handleVideoError}
-      />
-
-      <button
-        type="button"
-        onClick={handleSkip}
-        className={`odinforce-intro__skip ${
-          showSkip && phase !== "exiting" ? "odinforce-intro__skip--visible" : ""
-        }`}
-        aria-label="Skip opening animation"
-      >
-        <span>Skip Intro</span>
-        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
+      {ready ? (
+        <button
+          type="button"
+          onClick={handleStart}
+          className="group inline-flex cursor-pointer items-center gap-3 rounded-full border border-[#D4B074]/75 bg-[#12100b]/85 px-10 py-3.5 font-display text-sm font-bold tracking-[0.28em] text-[#F7EEDB] uppercase shadow-[0_0_32px_rgba(212,176,116,0.22),0_12px_32px_rgba(0,0,0,0.8)] backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[#F5D98E] hover:bg-[#D4B074]/20 hover:shadow-[0_0_44px_rgba(212,176,116,0.45)] active:scale-95"
+        >
+          <span>Start</span>
+          <ArrowRight
+            className="h-4 w-4 text-[#D4B074] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#FFF3CC]"
+            aria-hidden="true"
+          />
+        </button>
+      ) : (
+        <div className="flex w-[190px] flex-col items-center gap-3 sm:w-[220px]">
+          <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-[#D4B074]/20">
+            <div
+              className="h-full rounded-full transition-[width] duration-200 ease-out"
+              style={{
+                width: `${progress}%`,
+                backgroundImage:
+                  "linear-gradient(90deg, #8D6A35 0%, #D4B074 55%, #FFF3CC 100%)",
+                boxShadow: "0 0 12px rgba(212, 176, 116, 0.75)",
+              }}
+            />
+          </div>
+          <span className="font-mono-hud text-[11px] font-semibold tracking-[0.24em] text-[#E6CFA0]">
+            {progress}%
+          </span>
+        </div>
+      )}
     </div>
   );
 }

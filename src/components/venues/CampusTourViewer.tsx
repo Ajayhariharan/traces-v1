@@ -131,7 +131,7 @@ export function CampusTourViewer({ selectedVenueName }: CampusTourViewerProps) {
 
         <iframe
           title="Thiagarajar College of Engineering 360° Campus Tour"
-          src={CAMPUS_TOUR_EMBED_URL}
+          src={`${CAMPUS_TOUR_EMBED_URL}?mute=1&sound=off&audio=0`}
           width="100%"
           height="100%"
           allow="fullscreen; gyroscope; accelerometer"

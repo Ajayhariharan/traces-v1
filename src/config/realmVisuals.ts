@@ -2,7 +2,7 @@ import type { ClubName } from "@/data/team";
 
 export interface RealmVisualConfig {
   id: string;
-  /** Exact Shristhi Club name matching eventsData[].club */
+  /** Exact Shrishti Club name matching eventsData[].club */
   clubName: ClubName;
   realmName: string;
   subtitle: string;
@@ -114,7 +114,7 @@ export const YGGDRASIL_REALMS: RealmVisualConfig[] = [
     secondaryColor: "#FFD166",
     glowRgba: "rgba(0, 207, 255, 0.32)",
     ambientTint: "rgba(0, 207, 255, 0.09)",
-    imagePath: null,
+    imagePath: "assets/yggdrasil/realms/midgard.jpg",
     xPercent: 50,
     yPercent: 51,
     revealSide: "right",
@@ -218,7 +218,7 @@ export const FALLBACK_REALM: RealmVisualConfig = {
   branchPath: "",
   floatDurationSec: 7,
   floatDelaySec: 0,
-  atmosphereLabel: "Shristhi Club Realm",
+  atmosphereLabel: "Shrishti Club Realm",
 };
 
 export function getRealmByClub(club?: string | null): RealmVisualConfig {

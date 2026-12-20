@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import {
   Calendar,
   Clock,
-  ExternalLink,
   FileText,
   MapPin,
   Phone,
@@ -39,184 +38,196 @@ export function EventModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="event-details-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-6"
+      className="fixed inset-0 z-[160] flex items-center justify-center bg-black/72 p-3 backdrop-blur-[2px] sm:p-6"
       onClick={onClose}
     >
       <div
-        className="hud-panel relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl p-6 shadow-2xl sm:p-8"
         onClick={(e) => e.stopPropagation()}
+        style={{
+          borderStyle: "solid",
+          borderColor: "transparent",
+          borderWidth: "58px 42px",
+          borderImageSource: 'url("/brand/dossier-scroll.png")',
+          borderImageSlice: "130 95 130 95 fill",
+          borderImageRepeat: "stretch",
+        }}
+        className="relative flex max-h-[88dvh] w-full max-w-3xl flex-col text-[#1c1612] drop-shadow-[0_32px_68px_rgba(0,0,0,0.92)]"
       >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close event details"
-          className="absolute top-5 right-5 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:border-[#C99A3E]"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        <div className="pr-12">
-          <span className="inline-flex rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-[#C99A3E]">
-            {category?.name ?? "Competition"} {event.club ? `· ${event.club} Club` : ""}
-          </span>
-          <h2
-            id="event-details-title"
-            className="font-display mt-3 text-2xl font-bold text-white sm:text-3xl"
+        {/* Fixed Header inside top parchment area */}
+        <div className="flex items-start justify-between gap-3 border-b border-[#5e493e]/30 px-2 pt-3 pb-3 sm:px-4 sm:pt-4">
+          <div className="min-w-0">
+            <span className="inline-flex rounded border border-[#0b4f40]/35 bg-[#0b4f40]/12 px-2.5 py-0.5 font-mono-hud text-[10px] font-bold tracking-[0.14em] text-[#0b4f40] uppercase">
+              {category?.name ?? "Mission"} {event.club ? `· ${event.club} Club` : ""}
+            </span>
+            <h2
+              id="event-details-title"
+              className="font-display mt-2 text-2xl font-extrabold text-[#16100c] sm:text-3xl"
+            >
+              {event.title}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close event details"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#5e493e]/40 bg-[#f2e8dc]/75 text-[#1c1612] transition hover:bg-[#f2e8dc]"
           >
-            {event.title}
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1]">{event.description}</p>
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border border-white/10 bg-[#080B12]/70 p-3">
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">
-              <Calendar className="h-3.5 w-3.5 text-[#60A5FA]" /> Schedule
-            </p>
-            <p className="mt-1 text-xs font-semibold text-white">
-              Day {event.day} · {event.timeDisplay ?? "TBA"}
-            </p>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-[#080B12]/70 p-3">
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">
-              <MapPin className="h-3.5 w-3.5 text-[#C99A3E]" /> Venue
-            </p>
-            <p className="mt-1 text-xs font-semibold text-white">{event.venue ?? "TCE Campus"}</p>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-[#080B12]/70 p-3">
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">
-              {event.mode === "solo" ? (
-                <User className="h-3.5 w-3.5 text-[#C99A3E]" />
-              ) : (
-                <Users className="h-3.5 w-3.5 text-[#C99A3E]" />
-              )}
-              Format
-            </p>
-            <p className="mt-1 text-xs font-semibold text-white">
-              {event.mode === "solo"
-                ? "Individual"
-                : `${event.teamSize.min}–${event.teamSize.max} members`}
-            </p>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-[#080B12]/70 p-3">
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">
-              <Clock className="h-3.5 w-3.5 text-[#60A5FA]" /> Duration
-            </p>
-            <p className="mt-1 text-xs font-semibold text-white">{event.duration ?? "See rulebook"}</p>
-          </div>
-        </div>
+        {/* Internally Scrollable Parchment Body with slim custom antique-bronze scrollbar */}
+        <div className="parchment-scroll flex-1 overflow-y-auto px-2 py-4 sm:px-4">
+          <p className="text-sm leading-relaxed font-medium text-[#3b2e26]">
+            {event.description}
+          </p>
 
-        <div className="mt-6 space-y-2">
-          <h3 className="text-xs font-bold tracking-wider text-[#C99A3E] uppercase">
-            Rules &amp; Guidelines
-          </h3>
-          <ul className="space-y-2 rounded-xl border border-white/10 bg-[#080B12]/70 p-4 text-sm text-[#CBD5E1]">
-            {event.rules.map((rule, i) => (
-              <li key={i} className="flex gap-2.5">
-                <span className="font-mono-hud text-xs font-semibold text-[#60A5FA]">
-                  {String(i + 1).padStart(2, "0")}.
-                </span>
-                <span>{rule}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {event.judgingCriteria && event.judgingCriteria.length > 0 ? (
-          <div className="mt-5 space-y-2">
-            <h3 className="text-xs font-bold tracking-wider text-[#60A5FA] uppercase">
-              Judging Criteria
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {event.judgingCriteria.map((c, idx) => (
-                <span
-                  key={idx}
-                  className="rounded-md border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-[#CBD5E1]"
-                >
-                  {c}
-                </span>
-              ))}
+          <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded border border-[#5e493e]/28 bg-[#f2e8dc]/55 p-3">
+              <p className="flex items-center gap-1.5 font-mono-hud text-[10px] font-bold tracking-[0.12em] text-[#5e493e] uppercase">
+                <Calendar className="h-3.5 w-3.5 text-[#0b4f40]" /> Schedule
+              </p>
+              <p className="mt-1 text-xs font-bold text-[#16100c]">
+                Day {event.day} · {event.timeDisplay ?? "TBA"}
+              </p>
+            </div>
+            <div className="rounded border border-[#5e493e]/28 bg-[#f2e8dc]/55 p-3">
+              <p className="flex items-center gap-1.5 font-mono-hud text-[10px] font-bold tracking-[0.12em] text-[#5e493e] uppercase">
+                <MapPin className="h-3.5 w-3.5 text-[#7c5c3e]" /> Venue
+              </p>
+              <p className="mt-1 text-xs font-bold text-[#16100c]">
+                {event.venue ?? "TCE Campus"}
+              </p>
+            </div>
+            <div className="rounded border border-[#5e493e]/28 bg-[#f2e8dc]/55 p-3">
+              <p className="flex items-center gap-1.5 font-mono-hud text-[10px] font-bold tracking-[0.12em] text-[#5e493e] uppercase">
+                {event.mode === "solo" ? (
+                  <User className="h-3.5 w-3.5 text-[#0b4f40]" />
+                ) : (
+                  <Users className="h-3.5 w-3.5 text-[#0b4f40]" />
+                )}
+                Format
+              </p>
+              <p className="mt-1 text-xs font-bold text-[#16100c]">
+                {event.mode === "solo"
+                  ? "Individual"
+                  : `${event.teamSize.min}–${event.teamSize.max} members`}
+              </p>
+            </div>
+            <div className="rounded border border-[#5e493e]/28 bg-[#f2e8dc]/55 p-3">
+              <p className="flex items-center gap-1.5 font-mono-hud text-[10px] font-bold tracking-[0.12em] text-[#5e493e] uppercase">
+                <Clock className="h-3.5 w-3.5 text-[#7c5c3e]" /> Duration
+              </p>
+              <p className="mt-1 text-xs font-bold text-[#16100c]">
+                {event.duration ?? "See rulebook"}
+              </p>
             </div>
           </div>
-        ) : null}
 
-        {event.disqualification && event.disqualification.length > 0 ? (
-          <div className="mt-5 rounded-xl border border-[#9E1B32]/45 bg-[#9E1B32]/10 p-4 text-xs text-[#FCA5A5]">
-            <p className="flex items-center gap-1.5 font-semibold uppercase">
-              <ShieldAlert className="h-4 w-4" /> Disqualification Rules
-            </p>
-            <ul className="mt-1.5 list-disc space-y-1 pl-5">
-              {event.disqualification.map((d, i) => (
-                <li key={i}>{d}</li>
+          <div className="mt-5 space-y-2">
+            <h3 className="font-mono-hud text-[11px] font-extrabold tracking-[0.16em] text-[#0b4f40] uppercase">
+              Rules &amp; Guidelines
+            </h3>
+            <ul className="space-y-2 rounded border border-[#5e493e]/28 bg-[#f2e8dc]/45 p-4 text-sm text-[#2c211a]">
+              {event.rules.map((rule, i) => (
+                <li key={i} className="flex gap-2.5">
+                  <span className="font-mono-hud text-xs font-extrabold text-[#0b4f40]">
+                    {String(i + 1).padStart(2, "0")}.
+                  </span>
+                  <span>{rule}</span>
+                </li>
               ))}
             </ul>
           </div>
-        ) : null}
 
-        {event.coordinators.length > 0 ? (
-          <div className="mt-6 space-y-2">
-            <h3 className="text-xs font-bold tracking-wider text-[#CBD5E1] uppercase">
-              Event Coordinators
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {event.coordinators.map((coord, idx) => (
-                <div
-                  key={`${coord.name}-${idx}`}
-                  className="flex items-center gap-3 rounded-lg border border-white/10 bg-[#080B12]/70 p-3"
-                >
-                  {coord.photoUrl ? (
-                    <img
-                      src={coord.photoUrl}
-                      alt={coord.name}
-                      className="h-10 w-10 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-xs font-bold text-[#C99A3E]">
-                      {coord.name.slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">{coord.name}</p>
-                    {coord.phone ? (
-                      <a
-                        href={`tel:${coord.phone.replace(/\s+/g, "")}`}
-                        className="inline-flex items-center gap-1 font-mono-hud text-xs text-[#C99A3E] hover:underline"
-                      >
-                        <Phone className="h-3 w-3" /> {coord.phone}
-                      </a>
-                    ) : (
-                      <p className="text-[11px] text-[#94A3B8]">
-                        {coord.role ?? "Coordinator"}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ))}
+          {event.judgingCriteria && event.judgingCriteria.length > 0 ? (
+            <div className="mt-5 space-y-2">
+              <h3 className="font-mono-hud text-[11px] font-extrabold tracking-[0.16em] text-[#5e493e] uppercase">
+                Judging Criteria
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {event.judgingCriteria.map((c, idx) => (
+                  <span
+                    key={idx}
+                    className="rounded border border-[#5e493e]/30 bg-[#f2e8dc]/65 px-3 py-1 text-xs font-semibold text-[#2c211a]"
+                  >
+                    {c}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-white/10 pt-5">
-          <a
-            href={siteConfig.urls.registration}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="glow-btn-assemble inline-flex h-10 items-center gap-2 rounded-lg px-5 text-xs font-semibold text-white"
-          >
-            <span>Register for TRACES’27</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          {event.disqualification && event.disqualification.length > 0 ? (
+            <div className="mt-5 rounded border border-[#8b2635]/40 bg-[#8b2635]/10 p-4 text-xs text-[#641b25]">
+              <p className="flex items-center gap-1.5 font-extrabold uppercase">
+                <ShieldAlert className="h-4 w-4" /> Disqualification Rules
+              </p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5">
+                {event.disqualification.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {event.coordinators.length > 0 ? (
+            <div className="mt-5 space-y-2">
+              <h3 className="font-mono-hud text-[11px] font-extrabold tracking-[0.16em] text-[#5e493e] uppercase">
+                Mission Coordinators
+              </h3>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {event.coordinators.map((coord, idx) => (
+                  <div
+                    key={`${coord.name}-${idx}`}
+                    className="flex items-center gap-3 rounded border border-[#5e493e]/28 bg-[#f2e8dc]/55 p-2.5"
+                  >
+                    {coord.photoUrl ? (
+                      <img
+                        src={coord.photoUrl}
+                        alt={coord.name}
+                        className="h-10 w-10 rounded-full border border-[#5e493e]/40 object-cover object-top"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#5e493e]/40 bg-[#e6d7c4] text-xs font-bold text-[#0b4f40]">
+                        {coord.name.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-[#16100c]">
+                        {coord.name}
+                      </p>
+                      {coord.phone ? (
+                        <a
+                          href={`tel:${coord.phone.replace(/\s+/g, "")}`}
+                          className="inline-flex items-center gap-1 font-mono-hud text-xs font-semibold text-[#0b4f40] hover:underline"
+                        >
+                          <Phone className="h-3 w-3" /> {coord.phone}
+                        </a>
+                      ) : (
+                        <p className="text-[11px] font-medium text-[#5e493e]">
+                          {coord.role ?? "Coordinator"}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {event.rulebooks && event.rulebooks[0] ? (
-            <a
-              href={event.rulebooks[0].url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-5 text-xs font-semibold text-white hover:border-[#C99A3E]"
-            >
-              <FileText className="h-4 w-4" />
-              <span>Download Rulebook PDF</span>
-            </a>
+            <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[#5e493e]/28 pt-4 pb-1">
+              <a
+                href={event.rulebooks[0].url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center gap-2 rounded border border-[#5e493e]/45 bg-[#f2e8dc]/75 px-5 text-xs font-bold text-[#1c1612] transition hover:border-[#0b4f40] hover:bg-[#f7efe6]"
+              >
+                <FileText className="h-4 w-4 text-[#0b4f40]" />
+                <span>Download Rulebook PDF</span>
+              </a>
+            </div>
           ) : null}
         </div>
       </div>
