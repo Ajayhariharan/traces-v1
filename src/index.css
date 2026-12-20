@@ -9,6 +9,7 @@
 @import "./styles/awakening-hero.css";
 @import "./styles/asgard-ascension.css";
 @import "./styles/mobile-responsive.css";
+@import "./styles/worthiness-test.css";
 
 html[data-intro-active="true"],
 html[data-intro-active="true"] body {
