@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, BadgeCheck, KeyRound, LogIn, ShieldCheck, X } from "lucide-react";
+import { AlertCircle, BadgeCheck, KeyRound, LogIn, ShieldCheck, User, X } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
+import {
+  type AdminRole,
+  type AdminSession,
+  verifyAdminPasscode,
+} from "@/lib/scoresStore";
 
 export interface TeamMemberSummary {
   participantId: string;
@@ -27,17 +32,32 @@ export interface LoggedInParticipant {
 
 export function LoginModal({
   open,
+  initialMode = "participant",
   onClose,
   onAuthenticated,
+  onAdminAuthenticated,
 }: {
   open: boolean;
+  initialMode?: "participant" | "admin";
   onClose: () => void;
   onAuthenticated: (p: LoggedInParticipant) => void;
+  onAdminAuthenticated?: (admin: AdminSession) => void;
 }) {
+  const [mode, setMode] = useState<"participant" | "admin">(initialMode);
   const [participantId, setParticipantId] = useState("");
   const [secret, setSecret] = useState("");
+  const [adminRole, setAdminRole] = useState<AdminRole>("Faculty");
+  const [adminName, setAdminName] = useState("");
+  const [adminPasscode, setAdminPasscode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setMode(initialMode);
+      setError(null);
+    }
+  }, [open, initialMode]);
 
   useEffect(() => {
     if (!open) return;
@@ -50,7 +70,7 @@ export function LoginModal({
 
   if (!open) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmitParticipant = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
@@ -82,6 +102,30 @@ export function LoginModal({
     }
   };
 
+  const handleSubmitAdmin = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const trimmedName = adminName.trim();
+    if (!trimmedName) {
+      setError("Please enter your name.");
+      return;
+    }
+    if (!verifyAdminPasscode(adminRole, adminPasscode)) {
+      setError(
+        `Invalid ${adminRole} passcode.`
+      );
+      return;
+    }
+    const session: AdminSession = {
+      name: trimmedName,
+      role: adminRole,
+      loggedInAt: new Date().toISOString(),
+    };
+    setAdminName("");
+    setAdminPasscode("");
+    onAdminAuthenticated?.(session);
+  };
+
   return (
     <div
       role="dialog"
@@ -106,21 +150,25 @@ export function LoginModal({
           className="pointer-events-none absolute inset-[14%_18%] rounded-sm bg-[#060c0e]/45"
         />
 
-        <div className="relative z-10 px-[21%] py-[19%] sm:px-[22%] sm:py-[18%]">
+        <div className="relative z-10 px-[21%] py-[18%] sm:px-[22%] sm:py-[17%]">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/80">
-                <ShieldCheck className="h-4.5 w-4.5 text-[#6EE7B7]" />
+                <ShieldCheck
+                  className={`h-4.5 w-4.5 ${
+                    mode === "admin" ? "text-[#D4B074]" : "text-[#6EE7B7]"
+                  }`}
+                />
               </span>
               <div>
                 <p className="font-mono-hud text-[9.5px] font-semibold tracking-wider text-[#D4B074] uppercase">
-                  {BRAND.name} Portal
+                  {BRAND.name} {mode === "admin" ? "Admin" : "Portal"}
                 </p>
                 <h2
                   id="participant-access-title"
                   className="font-display text-base font-bold text-[#F2ECE1] sm:text-lg"
                 >
-                  Participant Sign In
+                  {mode === "admin" ? "Admin Sign In" : "Participant Sign In"}
                 </h2>
               </div>
             </div>
@@ -135,72 +183,196 @@ export function LoginModal({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="asm-pid"
-                className="block text-[11.5px] font-semibold text-[#E2E8F0]"
-              >
-                Participant ID
-              </label>
-              <div className="relative">
-                <BadgeCheck className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6EE7B7]" />
-                <input
-                  id="asm-pid"
-                  type="text"
-                  required
-                  autoComplete="username"
-                  value={participantId}
-                  onChange={(e) => setParticipantId(e.target.value)}
-                  placeholder="e.g. TRACES27DA0001"
-                  className="h-10 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-sm text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="asm-secret"
-                className="block text-[11.5px] font-semibold text-[#E2E8F0]"
-              >
-                Date of Birth or Mobile Number
-              </label>
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#D4B074]" />
-                <input
-                  id="asm-secret"
-                  type="text"
-                  required
-                  autoComplete="current-password"
-                  value={secret}
-                  onChange={(e) => setSecret(e.target.value)}
-                  placeholder="YYYY-MM-DD / 10-digit Mobile"
-                  className="h-10 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-sm text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {error ? (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-lg border border-amber-400/45 bg-amber-900/35 px-3 py-2 text-xs font-medium text-amber-200"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            ) : null}
-
+          {/* Participant / Admin Switch Toggle */}
+          <div
+            role="tablist"
+            aria-label="Login mode"
+            className="mt-4 grid grid-cols-2 gap-1 rounded-lg border border-[#A1D0B5]/28 bg-[#071011]/85 p-1"
+          >
             <button
-              type="submit"
-              disabled={loading}
-              className="glow-btn-assemble mt-2 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg text-xs font-semibold tracking-wider uppercase disabled:opacity-60"
+              type="button"
+              role="tab"
+              aria-selected={mode === "participant"}
+              onClick={() => {
+                setMode("participant");
+                setError(null);
+              }}
+              className={`cursor-pointer rounded-md py-1.5 font-mono-hud text-[10.5px] font-bold tracking-wider uppercase transition ${
+                mode === "participant"
+                  ? "bg-[#0f6b56]/75 text-[#BFF0D5]"
+                  : "text-[#8FA39A] hover:text-white"
+              }`}
             >
-              <LogIn className="h-4 w-4" />
-              <span>{loading ? "Signing In..." : "Sign In"}</span>
+              Participant
             </button>
-          </form>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "admin"}
+              onClick={() => {
+                setMode("admin");
+                setError(null);
+              }}
+              className={`cursor-pointer rounded-md py-1.5 font-mono-hud text-[10.5px] font-bold tracking-wider uppercase transition ${
+                mode === "admin"
+                  ? "bg-[#D4B074]/25 text-[#F1D38D] ring-1 ring-[#D4B074]/50"
+                  : "text-[#8FA39A] hover:text-white"
+              }`}
+            >
+              Admin
+            </button>
+          </div>
 
-          <div className="mt-5 flex items-center justify-end border-t border-[#A1D0B5]/25 pt-3.5 text-[10.5px]">
+          {mode === "participant" ? (
+            <form onSubmit={handleSubmitParticipant} className="mt-4 space-y-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="asm-pid"
+                  className="block text-[11.5px] font-semibold text-[#E2E8F0]"
+                >
+                  Participant ID
+                </label>
+                <div className="relative">
+                  <BadgeCheck className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6EE7B7]" />
+                  <input
+                    id="asm-pid"
+                    type="text"
+                    required
+                    autoComplete="username"
+                    value={participantId}
+                    onChange={(e) => setParticipantId(e.target.value)}
+                    placeholder="e.g. TRACES27DA0001"
+                    className="h-10 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-sm text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="asm-secret"
+                  className="block text-[11.5px] font-semibold text-[#E2E8F0]"
+                >
+                  Date of Birth or Mobile Number
+                </label>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#D4B074]" />
+                  <input
+                    id="asm-secret"
+                    type="text"
+                    required
+                    autoComplete="current-password"
+                    value={secret}
+                    onChange={(e) => setSecret(e.target.value)}
+                    placeholder="YYYY-MM-DD / 10-digit Mobile"
+                    className="h-10 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-sm text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {error ? (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-amber-400/45 bg-amber-900/35 px-3 py-2 text-xs font-medium text-amber-200"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="glow-btn-assemble mt-1 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg text-xs font-semibold tracking-wider uppercase disabled:opacity-60"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>{loading ? "Signing In..." : "Sign In"}</span>
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmitAdmin} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                {(["Faculty", "Coordinator"] as const).map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => {
+                      setAdminRole(role);
+                      setError(null);
+                    }}
+                    className={`cursor-pointer rounded-lg border py-1.5 font-mono-hud text-[10.5px] font-bold uppercase transition ${
+                      adminRole === role
+                        ? "border-[#D4B074] bg-[#D4B074]/18 text-[#F1D38D]"
+                        : "border-[#A1D0B5]/25 bg-[#071011]/70 text-[#8FA39A] hover:text-white"
+                    }`}
+                  >
+                    {role}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="adm-name"
+                  className="block text-[11px] font-semibold text-[#E2E8F0]"
+                >
+                  {adminRole} Name
+                </label>
+                <div className="relative">
+                  <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6EE7B7]" />
+                  <input
+                    id="adm-name"
+                    type="text"
+                    required
+                    value={adminName}
+                    onChange={(e) => setAdminName(e.target.value)}
+                    placeholder={`Enter ${adminRole.toLowerCase()} name`}
+                    className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-xs text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#D4B074] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="adm-code"
+                  className="block text-[11px] font-semibold text-[#E2E8F0]"
+                >
+                  Access Passcode
+                </label>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#D4B074]" />
+                  <input
+                    id="adm-code"
+                    type="password"
+                    required
+                    value={adminPasscode}
+                    onChange={(e) => setAdminPasscode(e.target.value)}
+                    placeholder="Enter access passcode"
+                    className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-xs text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#D4B074] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {error ? (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-amber-400/45 bg-amber-900/35 px-3 py-2 text-xs font-medium text-amber-200"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              ) : null}
+
+              <button
+                type="submit"
+                className="mt-1 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#D4B074]/70 bg-[#D4B074]/22 text-xs font-bold tracking-wider text-[#FFF3CC] uppercase transition hover:bg-[#D4B074]/35"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>Enter Admin Portal</span>
+              </button>
+            </form>
+          )}
+
+          <div className="mt-4 flex items-center justify-end border-t border-[#A1D0B5]/25 pt-3 text-[10.5px]">
             <a
               href={siteConfig.urls.registration}
               target="_blank"

@@ -923,7 +923,6 @@ export function Home({
           </h1>
           <p className="mt-2.5 max-w-3xl text-[11px] leading-relaxed text-[#E2E8F0] drop-shadow-[0_1px_6px_rgba(0,0,0,0.92)] sm:text-xs md:text-[12px] lg:text-[13.5px] xl:text-[14.5px]">
             {siteConfig.subtitle} · {siteConfig.tagline}.
-            <span className="ml-1.5 italic text-[#6EE7B7]">“{siteConfig.motto}”</span>
           </p>
 
           {/* Key Details */}

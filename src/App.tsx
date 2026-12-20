@@ -9,6 +9,7 @@ import { OdinforceIntro } from "@/components/OdinforceIntro";
 import { HelplineButton } from "@/components/HelplineButton";
 import { LoginModal, type LoggedInParticipant } from "@/components/LoginModal";
 import { Navbar } from "@/components/Navbar";
+import { ScrollProgressBar } from "@/components/ScrollProgressBar";
 import { Sidebar } from "@/components/Sidebar";
 import type { EventItem } from "@/data/events";
 import {
@@ -18,6 +19,12 @@ import {
   readStoredMissionSlugs,
   seedRegisteredMissionSlugs,
 } from "@/lib/missionSchedule";
+import {
+  type AdminSession,
+  readAdminSession,
+  writeAdminSession,
+} from "@/lib/scoresStore";
+import { AdminPage } from "@/pages/AdminPage";
 import { CartPage } from "@/pages/CartPage";
 import { Dashboard } from "@/pages/Dashboard";
 import { ResultsPage } from "@/pages/ResultsPage";
@@ -54,6 +61,7 @@ const PAGE_TITLES: Partial<Record<PageRoute, string>> = {
   results: "Results",
   register: "Registration",
   dashboard: "Profile",
+  admin: "Admin Portal",
 };
 
 function readStoredParticipant(): LoggedInParticipant | null {
@@ -79,6 +87,8 @@ export default function App() {
   const [introExiting, setIntroExiting] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [loginMode, setLoginMode] = useState<"participant" | "admin">("participant");
+  const [adminSession, setAdminSession] = useState<AdminSession | null>(() => readAdminSession());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventPreset, setEventPreset] = useState<EventFilterPreset>({});
   const [participant, setParticipant] = useState<LoggedInParticipant | null>(() =>
@@ -247,10 +257,44 @@ export default function App() {
   const handleOpenLoginOrDashboard = useCallback(() => {
     if (participant) {
       navigateTo("dashboard");
+    } else if (adminSession) {
+      navigateTo("admin");
     } else {
+      setLoginMode("participant");
       setLoginOpen(true);
     }
-  }, [participant, navigateTo]);
+  }, [participant, adminSession, navigateTo]);
+
+  useEffect(() => {
+    const syncAdmin = () => setAdminSession(readAdminSession());
+    window.addEventListener("storage", syncAdmin);
+    return () => window.removeEventListener("storage", syncAdmin);
+  }, []);
+
+  const handleSwitchToAdmin = useCallback(() => {
+    if (adminSession) {
+      navigateTo("admin");
+    } else {
+      setLoginMode("admin");
+      setLoginOpen(true);
+    }
+  }, [adminSession, navigateTo]);
+
+  const handleAdminAuthenticated = useCallback(
+    (session: AdminSession) => {
+      setAdminSession(session);
+      writeAdminSession(session);
+      setLoginOpen(false);
+      navigateTo("admin");
+    },
+    [navigateTo]
+  );
+
+  const handleAdminSignOut = useCallback(() => {
+    setAdminSession(null);
+    writeAdminSession(null);
+    navigateTo("home");
+  }, [navigateTo]);
 
   const renderPage = () => {
     switch (page) {
@@ -337,6 +381,23 @@ export default function App() {
         );
       case "results":
         return <ResultsPage />;
+      case "admin":
+        if (adminSession) {
+          return (
+            <AdminPage
+              admin={adminSession}
+              onNavigatePage={navigateTo}
+              onSignOut={handleAdminSignOut}
+            />
+          );
+        }
+        return (
+          <Home
+            participant={participant}
+            onOpenLogin={handleSwitchToAdmin}
+            onNavigatePage={navigateTo}
+          />
+        );
       case "dashboard":
         if (participant) {
           return (
@@ -348,6 +409,16 @@ export default function App() {
               onSelectEvent={setSelectedEvent}
               onBackHome={() => navigateTo("events")}
               onSignOut={handleSignOut}
+              onSwitchToAdmin={handleSwitchToAdmin}
+            />
+          );
+        }
+        if (adminSession) {
+          return (
+            <AdminPage
+              admin={adminSession}
+              onNavigatePage={navigateTo}
+              onSignOut={handleAdminSignOut}
             />
           );
         }
@@ -456,16 +527,21 @@ export default function App() {
       {/* Event Details Modal */}
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
 
-      {/* Participant Sign In Modal */}
+      {/* Participant / Admin Sign In Modal */}
       <LoginModal
         open={loginOpen}
+        initialMode={loginMode}
         onClose={() => setLoginOpen(false)}
         onAuthenticated={handleAuthenticated}
+        onAdminAuthenticated={handleAdminAuthenticated}
       />
 
       {/* Thor lightning + trailing sparks cursor (desktop fine pointer) & touch ripple (mobile) */}
       {showIntro ? null : <CustomCursor pointerRef={pointerRef} />}
       {showIntro ? null : <TouchRipple />}
+
+      {/* Minimal floating right-edge portfolio scrollbar */}
+      {showIntro ? null : <ScrollProgressBar />}
       </div>
     </>
   );
