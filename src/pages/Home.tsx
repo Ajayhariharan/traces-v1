@@ -5,10 +5,16 @@ import Lenis from "lenis";
 import { ArrowRight, Calendar, ChevronDown, ExternalLink, Instagram, LogIn, Mail, MapPin, Phone } from "lucide-react";
 import { Countdown } from "@/components/Countdown";
 import type { LoggedInParticipant } from "@/components/LoginModal";
-import { OrbitingRelics } from "@/components/OrbitingRelics";
 import { SkyAtmosphere } from "@/components/SkyAtmosphere";
-import { StoneSparkles } from "@/components/StoneSparkles";
 import { TracesLogoAssembly } from "@/components/TracesLogoAssembly";
+import { AwakeningFxCanvas, type FxController } from "@/components/home/awakening/AwakeningFxCanvas";
+import { PedestalEnergySvg } from "@/components/home/awakening/PedestalEnergySvg";
+import { AsgardEnergySvg, type AsgardEnergyRefs } from "@/components/home/asgard/AsgardEnergySvg";
+import {
+  AsgardParticlesCanvas,
+  type AsgardParticlesController,
+} from "@/components/home/asgard/AsgardParticlesCanvas";
+import { AsgardTitleOverlay, type AsgardTitleRefs } from "@/components/home/asgard/AsgardTitleOverlay";
 import { BRAND } from "@/config/brand";
 import { REGISTRATION_FEE_DISPLAY } from "@/config/pricing";
 import { isRegistrationClosed, siteConfig } from "@/config/site";
@@ -129,9 +135,21 @@ export function Home({
   const skyParallaxRef = useRef<HTMLDivElement | null>(null);
   const mountainParallaxRef = useRef<HTMLDivElement | null>(null);
   const stoneParallaxRef = useRef<HTMLDivElement | null>(null);
-  const sparklesParallaxRef = useRef<HTMLDivElement | null>(null);
   const fadeBottomRef = useRef<HTMLDivElement | null>(null);
   const sec1CueRef = useRef<HTMLButtonElement | null>(null);
+
+  // Awakening of Mjölnir (100% scroll-driven intro before Section 1 dispersion)
+  const awakeningMaskRef = useRef<HTMLDivElement | null>(null);
+  const awakeningShockwaveRef = useRef<HTMLDivElement | null>(null);
+  const awakeningShadowRef = useRef<HTMLDivElement | null>(null);
+  const awakeningMjolnirRef = useRef<HTMLDivElement | null>(null);
+  const awakeningTitleRef = useRef<HTMLDivElement | null>(null);
+  const awakeningPedestalFxRef = useRef<HTMLDivElement | null>(null);
+  const awakeningCracksRef = useRef<SVGPathElement[]>([]);
+  const awakeningHandprintRef = useRef<SVGGElement | null>(null);
+  const awakeningHintRef = useRef<HTMLDivElement | null>(null);
+  const awakeningFxRef = useRef<FxController | null>(null);
+  const awakeningImpactFiredRef = useRef(false);
 
   const sec2LayerRef = useRef<HTMLDivElement | null>(null);
   const sec2BgRef = useRef<HTMLDivElement | null>(null);
@@ -145,14 +163,37 @@ export function Home({
   const doorSeamRef = useRef<HTMLDivElement | null>(null);
   const doorCaptionRef = useRef<HTMLDivElement | null>(null);
   const buildingBgRef = useRef<HTMLDivElement | null>(null);
-  const tceFestTextRef = useRef<HTMLDivElement | null>(null);
+  const asgardCamRef = useRef<HTMLDivElement | null>(null);
+  const asgardDimRef = useRef<HTMLDivElement | null>(null);
+  const asgardEnergyRef = useRef<AsgardEnergyRefs>({
+    terraceLeft: [],
+    terraceRight: [],
+    climbLeft: [],
+    climbRight: [],
+    domeGlow: null,
+    sphere: null,
+    beam: null,
+    shock: null,
+  });
+  const asgardTitleRef = useRef<AsgardTitleRefs>({
+    itsGroup: null,
+    itsLetters: [],
+    festGroup: null,
+    festLetters: [],
+    tceGroup: null,
+    tceOutline: null,
+    tceFill: null,
+    assembledWrap: null,
+    shineOverlay: null,
+  });
+  const asgardParticlesRef = useRef<AsgardParticlesController | null>(null);
   const portalStageRef = useRef<HTMLDivElement | null>(null);
   const innerLeafLeftRef = useRef<HTMLImageElement | null>(null);
   const innerLeafRightRef = useRef<HTMLImageElement | null>(null);
 
-  const relicScatterRef = useRef(0);
   const lenisRef = useRef<Lenis | null>(null);
   const pinTriggerRef = useRef<ScrollTrigger | null>(null);
+  const INTRO_OFFSET = 18;
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -196,6 +237,31 @@ export function Home({
       const aPx = stage.querySelector(".hero-px-a");
       const cesPx = stage.querySelector(".hero-px-ces");
 
+      // ---- Initial state for Awakening of Mjölnir (100% pure black until user scrolls) ----
+      gsap.set(awakeningMaskRef.current, { opacity: 1, "--illu-r": "0%" });
+      gsap.set(awakeningShockwaveRef.current, { opacity: 0, scale: 0.15 });
+      gsap.set(awakeningShadowRef.current, { opacity: 0 });
+      gsap.set(awakeningMjolnirRef.current, {
+        xPercent: -46,
+        yPercent: -74,
+        x: "48vw",
+        y: "-56vh",
+        scale: 0.55,
+        rotation: 34,
+        autoAlpha: 0,
+      });
+      gsap.set(awakeningTitleRef.current, { yPercent: 62, opacity: 0 });
+      gsap.set(awakeningPedestalFxRef.current, { opacity: 1, yPercent: 0, scale: 1 });
+      gsap.set(awakeningHandprintRef.current, { opacity: 0 });
+      awakeningCracksRef.current.forEach((el) => {
+        if (!el) return;
+        const len = el.getTotalLength?.() || 180;
+        gsap.set(el, { strokeDasharray: len, strokeDashoffset: len, opacity: 0 });
+      });
+      gsap.set(fadeBottomRef.current, { opacity: 0 });
+      gsap.set(sec1CueRef.current, { opacity: 0, y: 0 });
+      gsap.set(awakeningHintRef.current, { opacity: 1, y: 0 });
+
       gsap.set(sec2BgRef.current, { opacity: 0, scale: 1.1 });
       gsap.set(sec2CardRef.current, { opacity: 0, y: 80, scale: 0.9 });
       gsap.set(sec2ActionsRef.current, { opacity: 0, y: 115, scale: 0.92 });
@@ -207,207 +273,588 @@ export function Home({
       gsap.set(doorRightRef.current, { xPercent: 104, opacity: 1 });
       gsap.set(doorSeamRef.current, { opacity: 0 });
       gsap.set(doorCaptionRef.current, { opacity: 0, x: -24 });
-      gsap.set(buildingBgRef.current, { opacity: 0, scale: 1.12 });
-      gsap.set(tceFestTextRef.current, { yPercent: 95, opacity: 0 });
+      gsap.set(buildingBgRef.current, { opacity: 0, scale: 1.06 });
+      gsap.set(asgardCamRef.current, { scale: 1.06, yPercent: 0 });
+      gsap.set(asgardDimRef.current, { opacity: 0.28 });
+
+      // Init Asgard SVG stroke-dash paths for scroll-drawn golden energy
+      const initDrawPaths = (paths: SVGPathElement[]) => {
+        paths.forEach((el) => {
+          if (!el) return;
+          const len = el.getTotalLength?.() || 600;
+          gsap.set(el, { strokeDasharray: len, strokeDashoffset: len, opacity: 0 });
+        });
+      };
+      initDrawPaths(asgardEnergyRef.current.terraceLeft);
+      initDrawPaths(asgardEnergyRef.current.terraceRight);
+      initDrawPaths(asgardEnergyRef.current.climbLeft);
+      initDrawPaths(asgardEnergyRef.current.climbRight);
+      gsap.set(asgardEnergyRef.current.domeGlow, { opacity: 0 });
+      gsap.set(asgardEnergyRef.current.sphere, { opacity: 0, scale: 0.4 });
+      gsap.set(asgardEnergyRef.current.beam, { opacity: 0, scaleY: 0.1 });
+      gsap.set(asgardEnergyRef.current.shock, { opacity: 0, scale: 0.4 });
+
+      // Init Asgard Title three independent word groups
+      gsap.set(asgardTitleRef.current.itsGroup, {
+        yPercent: 145,
+        xPercent: 0,
+        scale: 0.88,
+        rotationX: 16,
+        opacity: 0,
+      });
+      gsap.set(asgardTitleRef.current.festGroup, {
+        yPercent: 145,
+        xPercent: 0,
+        scale: 0.88,
+        rotationX: 16,
+        opacity: 0,
+      });
+      gsap.set(asgardTitleRef.current.tceGroup, { scale: 0.82, opacity: 0 });
+      gsap.set(asgardTitleRef.current.tceOutline, { opacity: 0 });
+      gsap.set(asgardTitleRef.current.tceFill, { clipPath: "inset(100% 0% 0% 0%)" });
+      gsap.set(asgardTitleRef.current.assembledWrap, { opacity: 0, scale: 0.96 });
+      gsap.set(asgardTitleRef.current.shineOverlay, {
+        backgroundPosition: "160% 0%",
+        opacity: 0,
+      });
+
       gsap.set(portalStageRef.current, { opacity: 0, scale: 1 });
       gsap.set(innerLeafLeftRef.current, { xPercent: 0 });
       gsap.set(innerLeafRightRef.current, { xPercent: 0 });
+
+      let tlRef: gsap.core.Timeline | null = null;
 
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: stage,
           start: "top top",
-          end: "+=480%",
+          end: () =>
+            "+=" + Math.round(window.innerHeight * (window.innerWidth < 768 ? 7.2 : 8.6)),
           pin: true,
-          scrub: 0.45,
+          scrub: true,
           anticipatePin: 1,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
+            const totalDur = tlRef?.duration() || INTRO_OFFSET + 25.1;
+            const t = self.progress * totalDur;
+            const awakenP = gsap.utils.clamp(0, 1, t / INTRO_OFFSET);
+
             if (sec2LayerRef.current) {
               sec2LayerRef.current.style.pointerEvents =
-                self.progress > 0.24 && self.progress < 0.44 ? "auto" : "none";
+                t > INTRO_OFFSET + 19.6 ? "auto" : "none";
             }
             if (sec1CueRef.current) {
               sec1CueRef.current.style.pointerEvents =
-                self.progress < 0.08 ? "auto" : "none";
+                t >= 16.56 && t < INTRO_OFFSET + 2.0 ? "auto" : "none";
+            }
+
+            // Drive deterministic golden particles for THE ASCENSION OF ASGARD (t = 27.2 -> 34.2)
+            const asgardP = gsap.utils.clamp(0, 1, (t - (INTRO_OFFSET + 9.2)) / 7.0);
+            asgardParticlesRef.current?.setProgress(asgardP);
+
+            // Drive procedural lightning canvas strictly from scroll progress
+            const fx = awakeningFxRef.current;
+            if (!fx) return;
+
+            if (awakenP <= 0.005) {
+              awakeningImpactFiredRef.current = false;
+              fx.setPhase("off");
+            } else if (awakenP < 0.05) {
+              awakeningImpactFiredRef.current = false;
+              fx.setPhase("charge");
+            } else if (awakenP < 0.28) {
+              awakeningImpactFiredRef.current = false;
+              const rect = awakeningMjolnirRef.current?.getBoundingClientRect();
+              if (rect) {
+                fx.setPhase(
+                  "flight",
+                  rect.left + rect.width * 0.46,
+                  rect.top + rect.height * 0.62
+                );
+              } else {
+                fx.setPhase("flight");
+              }
+            } else if (awakenP < 0.65) {
+              if (!awakeningImpactFiredRef.current) {
+                awakeningImpactFiredRef.current = true;
+                const rect = awakeningShadowRef.current?.getBoundingClientRect();
+                const ix = rect ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5;
+                const iy = rect ? rect.top + rect.height * 0.5 : window.innerHeight * 0.61;
+                fx.triggerImpact(ix, iy);
+              } else {
+                fx.setPhase("done");
+              }
+            } else {
+              fx.setPhase("done");
             }
           },
         },
       });
 
+      tlRef = tl;
       pinTriggerRef.current = tl.scrollTrigger ?? null;
 
-      // Phase 1: Every layer in Section 1 moves in 3D parallax & disperses
+      // ================================================================
+      // PHASE 0 (t = 0 -> 18): THE AWAKENING OF MJÖLNIR (100% scroll-driven)
+      //  0% -  5% (0.00 ->  0.90): Pitch black; top-right storm charge
+      //  5% - 28% (0.90 ->  5.04): Mjölnir descends diagonally to pedestal
+      // 28% - 32% (5.04 ->  5.76): Impact burst, shockwave, local contact glow
+      // 32% - 38% (5.76 ->  6.84): Impact hold — mountains remain pitch dark
+      // 38% - 65% (6.84 -> 11.70): Expanding radial illumination reveals valley
+      // 65% - 70% (11.70 -> 12.60): Full valley visible; title still hidden
+      // 70% - 92% (12.60 -> 16.56): TRACES logo rises from behind mountain ridge
+      // 92% - 100%(16.56 -> 18.00): Final resting hero + scroll cue fades in
+      // ================================================================
+      tl.to(
+        awakeningHintRef.current,
+        { opacity: 0, y: -16, duration: 0.85, ease: "none" },
+        0
+      )
+        .to(
+          awakeningMjolnirRef.current,
+          { autoAlpha: 1, duration: 0.36, ease: "none" },
+          0.9
+        )
+        .to(
+          awakeningMjolnirRef.current,
+          { x: 0, y: 0, scale: 1, rotation: 0, duration: 4.14, ease: "power1.in" },
+          0.9
+        )
+        .to(
+          awakeningShockwaveRef.current,
+          { scale: 3.4, opacity: 0.95, duration: 0.36, ease: "power2.out" },
+          5.04
+        )
+        .to(
+          awakeningShockwaveRef.current,
+          { opacity: 0, duration: 0.36, ease: "none" },
+          5.4
+        )
+        .to(
+          awakeningShadowRef.current,
+          { opacity: 0.95, duration: 0.5, ease: "none" },
+          5.04
+        )
+        .to(
+          awakeningMaskRef.current,
+          { "--illu-r": "16%", duration: 0.72, ease: "none" },
+          5.04
+        )
+        // Impact hold: t = 5.76 -> 6.84 (only pedestal contact area lit)
+        .to({}, { duration: 1.08 }, 5.76)
+        // Expanding radial illumination from pedestal through mountains & sky
+        .to(
+          awakeningMaskRef.current,
+          { "--illu-r": "135%", duration: 4.86, ease: "power1.inOut" },
+          6.84
+        )
+        .to(
+          awakeningCracksRef.current,
+          { strokeDashoffset: 0, opacity: 0.9, duration: 3.2, stagger: 0.25, ease: "none" },
+          6.84
+        )
+        .to(
+          awakeningHandprintRef.current,
+          { opacity: 0.95, duration: 2.2, ease: "none" },
+          8.4
+        )
+        // Full valley illuminated briefly before logo rises: t = 11.7 -> 12.6
+        .to(
+          fadeBottomRef.current,
+          { opacity: 1, duration: 2.4, ease: "none" },
+          11.2
+        )
+        // TRACES logo rises from behind transparent mountain.png ridge
+        .to(
+          awakeningTitleRef.current,
+          { yPercent: 0, opacity: 1, duration: 3.96, ease: "power2.out" },
+          12.6
+        )
+        // Final resting state
+        .to(
+          awakeningMaskRef.current,
+          { opacity: 0, duration: 1.2, ease: "none" },
+          16.56
+        )
+        .to(
+          awakeningCracksRef.current,
+          { opacity: 0.36, duration: 1.2, ease: "none" },
+          16.56
+        )
+        .to(
+          awakeningHandprintRef.current,
+          { opacity: 0.85, duration: 1.2, ease: "none" },
+          16.56
+        )
+        .to(
+          sec1CueRef.current,
+          { opacity: 1, duration: 1.2, ease: "none" },
+          16.56
+        );
+
+      // Phase 1: Every layer in Section 1 moves in 3D parallax & disperses (shifted by +INTRO_OFFSET)
       tl.to(
         sec1CueRef.current,
         { y: -22, opacity: 0, duration: 1.4, ease: "power1.out" },
-        0
+        INTRO_OFFSET + 0
       )
         .to(
           fadeBottomRef.current,
           { opacity: 0, duration: 2.0, ease: "power1.out" },
-          0
+          INTRO_OFFSET + 0
         )
         .to(
           skyParallaxRef.current,
           { yPercent: -6, scale: 1.16, opacity: 0.16, duration: 6.5, ease: "power1.inOut" },
-          0
+          INTRO_OFFSET + 0
         )
         .to(
           trPx,
           { xPercent: -28, yPercent: -120, rotation: -6, opacity: 0, duration: 4.8, ease: "power1.inOut" },
-          0
+          INTRO_OFFSET + 0
         )
         .to(
           aPx,
           { yPercent: -175, scale: 1.24, opacity: 0, duration: 5.0, ease: "power1.inOut" },
-          0
+          INTRO_OFFSET + 0
         )
         .to(
           cesPx,
           { xPercent: 28, yPercent: -120, rotation: 6, opacity: 0, duration: 4.8, ease: "power1.inOut" },
-          0
-        )
-        .to(
-          sparklesParallaxRef.current,
-          { yPercent: -48, scale: 1.22, opacity: 0, duration: 4.4, ease: "power1.inOut" },
-          0
+          INTRO_OFFSET + 0
         )
         .to(
           stoneParallaxRef.current,
           { yPercent: 78, scale: 1.38, opacity: 0, duration: 5.2, ease: "power1.inOut" },
-          0
+          INTRO_OFFSET + 0
+        )
+        .to(
+          awakeningMjolnirRef.current,
+          { y: "42vh", scale: 1.28, autoAlpha: 0, duration: 5.2, ease: "power1.inOut" },
+          INTRO_OFFSET + 0
+        )
+        .to(
+          awakeningShadowRef.current,
+          { opacity: 0, duration: 2.0, ease: "power1.out" },
+          INTRO_OFFSET + 0
+        )
+        .to(
+          awakeningPedestalFxRef.current,
+          { yPercent: 78, scale: 1.38, opacity: 0, duration: 5.2, ease: "power1.inOut" },
+          INTRO_OFFSET + 0
         )
         .to(
           mountainParallaxRef.current,
           { yPercent: 48, scale: 1.26, opacity: 0, duration: 5.6, ease: "power1.inOut" },
-          0.35
-        )
-        .to(
-          relicScatterRef,
-          { current: 1, duration: 5.4, ease: "power1.inOut" },
-          0
+          INTRO_OFFSET + 0.35
         );
 
-      // Phase 2: Section 2 emerges from depth in staggered parallax inside the pinned viewport
+      // Phase 2 (Reordered): Dark mythic temple doors slide in from FULL LEFT (-104%) and FULL RIGHT (+104%) after the hero disperses
       tl.to(
-        sec2BgRef.current,
-        { opacity: 1, scale: 1, duration: 4.8, ease: "power1.out" },
-        2.3
+        doorLeftRef.current,
+        { xPercent: 0, duration: 5.2, ease: "power2.inOut" },
+        INTRO_OFFSET + 1.6
       )
-        .to(
-          sec2CardRef.current,
-          { y: 0, scale: 1, opacity: 1, duration: 4.2, ease: "power2.out" },
-          3.2
-        )
-        .to(
-          sec2ActionsRef.current,
-          { y: 0, scale: 1, opacity: 1, duration: 4.1, ease: "power2.out" },
-          3.9
-        )
-        .to(
-          sec2CountdownRef.current,
-          { y: 0, scale: 1, opacity: 1, duration: 4.1, ease: "power2.out" },
-          4.5
-        )
-        .to(
-          sec2CueRef.current,
-          { y: 0, opacity: 1, duration: 3.0, ease: "power2.out" },
-          6.0
-        )
-        // Hold cleanly on Section 2 so visitors can interact before the doors close
-        .to({}, { duration: 1.6 }, 9.0)
-        // Phase 3: Dark mythic temple doors slide in seamlessly from FULL LEFT (-104%) and FULL RIGHT (+104%) OVER Section 2
-        .to(
-          sec2CueRef.current,
-          { opacity: 0, y: 18, duration: 1.2, ease: "power1.in" },
-          10.2
-        )
-        .to(
-          doorLeftRef.current,
-          { xPercent: 0, duration: 5.2, ease: "power2.inOut" },
-          10.6
-        )
         .to(
           doorRightRef.current,
           { xPercent: 0, duration: 5.2, ease: "power2.inOut" },
-          10.6
+          INTRO_OFFSET + 1.6
         )
         .to(
           doorSeamRef.current,
           { opacity: 1, duration: 1.4, ease: "power2.out" },
-          14.8
+          INTRO_OFFSET + 5.8
         )
         .to(
           doorCaptionRef.current,
           { opacity: 1, x: 0, duration: 1.5, ease: "power2.out" },
-          15.0
+          INTRO_OFFSET + 6.0
         )
         // Cross-dissolve silently into the identical unified portal frame behind (zero visible cut!)
-        .set(buildingBgRef.current, { opacity: 1 }, 15.9)
-        .set(portalStageRef.current, { opacity: 1 }, 15.9)
+        .set(buildingBgRef.current, { opacity: 1 }, INTRO_OFFSET + 6.9)
+        .set(portalStageRef.current, { opacity: 1 }, INTRO_OFFSET + 6.9)
         .to(
           doorLeftRef.current,
           { opacity: 0, duration: 0.9, ease: "power1.inOut" },
-          16.0
+          INTRO_OFFSET + 7.0
         )
         .to(
           doorRightRef.current,
           { opacity: 0, duration: 0.9, ease: "power1.inOut" },
-          16.0
+          INTRO_OFFSET + 7.0
         )
         // Smoothly fade seam glow & caption right as the inner doors start opening
         .to(
           doorSeamRef.current,
           { opacity: 0, duration: 1.3, ease: "power2.inOut" },
-          16.9
+          INTRO_OFFSET + 7.9
         )
         .to(
           doorCaptionRef.current,
           { opacity: 0, x: -18, duration: 1.2, ease: "power2.inOut" },
-          16.9
+          INTRO_OFFSET + 7.9
         )
-        .set(doorCloseLayerRef.current, { opacity: 0 }, 18.3)
-        // Phase 4: Slide ONLY the inner carved double doors left & right while zooming IN into the mythic TCE building!
+        .set(doorCloseLayerRef.current, { opacity: 0 }, INTRO_OFFSET + 9.3)
+        // Phase 3 (Connected): Slide ONLY the inner carved double doors left & right while zooming IN into the mythic TCE building!
         .to(
           innerLeafLeftRef.current,
           { xPercent: -102, duration: 4.0, ease: "power2.inOut" },
-          17.5
+          INTRO_OFFSET + 8.5
         )
         .to(
           innerLeafRightRef.current,
           { xPercent: 102, duration: 4.0, ease: "power2.inOut" },
-          17.5
+          INTRO_OFFSET + 8.5
         )
         .to(
           portalStageRef.current,
           { scale: 3.35, duration: 5.0, ease: "power2.inOut" },
-          19.0
+          INTRO_OFFSET + 10.0
         )
         .to(
           portalStageRef.current,
           { opacity: 0, duration: 1.5, ease: "power1.inOut" },
-          22.5
+          INTRO_OFFSET + 13.5
         )
         .to(
           buildingBgRef.current,
-          { scale: 1, duration: 5.0, ease: "power2.out" },
-          19.0
+          { scale: 1, duration: 4.5, ease: "power2.out" },
+          INTRO_OFFSET + 9.2
+        );
+
+      // ====================================================================
+      // THE ASCENSION OF ASGARD — Normalised 0 -> 1 child timeline
+      // Mounted at INTRO_OFFSET + 9.2 with duration 7.0 (ends at +16.2 right
+      // before Festival Information & Countdown enters).
+      // ====================================================================
+      const ascensionTimeline = gsap.timeline({ defaults: { ease: "none" } });
+      ascensionTimeline
+        .addLabel("awakening", 0)
+        .addLabel("goldenRise", 0.15)
+        .addLabel("convergence", 0.45)
+        .addLabel("birthOfTCE", 0.65)
+        .addLabel("finalAscension", 0.82)
+        .addLabel("complete", 1);
+
+      // Phase 01 (0.00 -> 0.15): The Awakening — golden energy flows along terrace edges
+      ascensionTimeline
+        .to(asgardDimRef.current, { opacity: 0.08, duration: 0.15 }, 0)
+        .to(
+          asgardEnergyRef.current.terraceLeft,
+          { strokeDashoffset: 0, opacity: 1, duration: 0.13, ease: "power1.inOut" },
+          0.02
         )
         .to(
-          tceFestTextRef.current,
-          { yPercent: 0, opacity: 1, duration: 5.2, ease: "power2.out" },
-          19.2
+          asgardEnergyRef.current.terraceRight,
+          { strokeDashoffset: 0, opacity: 1, duration: 0.13, ease: "power1.inOut" },
+          0.02
         )
-        // Hold cleanly on the full mythic night TCE building before unpinning into Highlights
-        .to({}, { duration: 1.6 }, 24.0);
+        // Phase 02 (0.15 -> 0.45): The Golden Rise — IT'S & FEST emerge from terrace mask
+        .to(
+          asgardTitleRef.current.itsGroup,
+          { opacity: 1, duration: 0.04 },
+          0.15
+        )
+        .to(
+          asgardTitleRef.current.itsGroup,
+          { yPercent: 0, scale: 1, rotationX: 0, duration: 0.27, ease: "power2.inOut" },
+          0.15
+        )
+        .fromTo(
+          asgardTitleRef.current.itsLetters,
+          { y: 18 },
+          { y: 0, duration: 0.16, stagger: 0.015, ease: "power2.out" },
+          0.18
+        )
+        .to(
+          asgardTitleRef.current.festGroup,
+          { opacity: 1, duration: 0.04 },
+          0.17
+        )
+        .to(
+          asgardTitleRef.current.festGroup,
+          { yPercent: 0, scale: 1, rotationX: 0, duration: 0.27, ease: "power2.inOut" },
+          0.17
+        )
+        .fromTo(
+          asgardTitleRef.current.festLetters,
+          { y: 18 },
+          { y: 0, duration: 0.16, stagger: 0.015, ease: "power2.out" },
+          0.20
+        )
+        // Phase 03 (0.45 -> 0.65): The Convergence — camera pullback opens sky + energy climbs dome
+        .to(
+          asgardCamRef.current,
+          { scale: 1.0, yPercent: 18, duration: 0.20, ease: "power2.inOut" },
+          0.45
+        )
+        .to(
+          asgardEnergyRef.current.climbLeft,
+          { strokeDashoffset: 0, opacity: 1, duration: 0.18, ease: "power1.inOut" },
+          0.45
+        )
+        .to(
+          asgardEnergyRef.current.climbRight,
+          { strokeDashoffset: 0, opacity: 1, duration: 0.18, ease: "power1.inOut" },
+          0.45
+        )
+        .to(
+          asgardEnergyRef.current.domeGlow,
+          { opacity: 0.85, duration: 0.16, ease: "power1.out" },
+          0.49
+        )
+        .to(
+          asgardEnergyRef.current.sphere,
+          { opacity: 1, scale: 1, duration: 0.08, ease: "power2.out" },
+          0.58
+        )
+        // Phase 04 (0.65 -> 0.82): The Birth of TCE — beam upward + outline -> fill above dome
+        .to(
+          asgardEnergyRef.current.beam,
+          { opacity: 0.92, scaleY: 1, duration: 0.08, ease: "power2.out" },
+          0.65
+        )
+        .to(
+          asgardEnergyRef.current.shock,
+          { opacity: 0.9, scale: 4.8, duration: 0.10, ease: "power2.out" },
+          0.65
+        )
+        .to(
+          asgardEnergyRef.current.shock,
+          { opacity: 0, duration: 0.06 },
+          0.72
+        )
+        .to(
+          asgardTitleRef.current.tceGroup,
+          { opacity: 1, scale: 1, duration: 0.14, ease: "power2.out" },
+          0.67
+        )
+        .to(
+          asgardTitleRef.current.tceOutline,
+          { opacity: 1, duration: 0.06, ease: "none" },
+          0.67
+        )
+        .to(
+          asgardTitleRef.current.tceFill,
+          { clipPath: "inset(0% 0% 0% 0%)", duration: 0.11, ease: "power2.inOut" },
+          0.71
+        )
+        .to(
+          asgardTitleRef.current.tceOutline,
+          { opacity: 0.14, duration: 0.06 },
+          0.76
+        )
+        .to(
+          asgardEnergyRef.current.beam,
+          { opacity: 0, duration: 0.09, ease: "power1.inOut" },
+          0.77
+        )
+        // Phase 05 (0.82 -> 1.00): The Final Ascension — assemble cleanly above dome + shine sweep
+        .to(
+          asgardTitleRef.current.itsGroup,
+          { yPercent: -145, xPercent: 18, opacity: 0, duration: 0.09, ease: "power2.inOut" },
+          0.82
+        )
+        .to(
+          asgardTitleRef.current.festGroup,
+          { yPercent: -145, xPercent: -18, opacity: 0, duration: 0.09, ease: "power2.inOut" },
+          0.82
+        )
+        .to(
+          asgardTitleRef.current.tceGroup,
+          { opacity: 0, duration: 0.05 },
+          0.86
+        )
+        .to(
+          asgardTitleRef.current.assembledWrap,
+          { opacity: 1, scale: 1, duration: 0.07, ease: "power2.out" },
+          0.85
+        )
+        // Single continuous diagonal metallic light sweep across assembled title
+        .to(
+          asgardTitleRef.current.shineOverlay,
+          { opacity: 0.95, duration: 0.015 },
+          0.89
+        )
+        .to(
+          asgardTitleRef.current.shineOverlay,
+          { backgroundPosition: "-60% 0%", duration: 0.075, ease: "power1.inOut" },
+          0.89
+        )
+        .to(
+          asgardTitleRef.current.shineOverlay,
+          { opacity: 0, duration: 0.02 },
+          0.955
+        )
+        // Settle divine energy into subtle architectural rim glow
+        .to(
+          [
+            ...asgardEnergyRef.current.terraceLeft,
+            ...asgardEnergyRef.current.terraceRight,
+            ...asgardEnergyRef.current.climbLeft,
+            ...asgardEnergyRef.current.climbRight,
+          ],
+          { opacity: 0, duration: 0.10 },
+          0.86
+        )
+        .to(
+          asgardEnergyRef.current.sphere,
+          { opacity: 0, scale: 0.6, duration: 0.09 },
+          0.85
+        )
+        .to(
+          asgardEnergyRef.current.domeGlow,
+          { opacity: 0.22, duration: 0.10 },
+          0.87
+        )
+        // Stable readable final hold (0.95 -> 1.00)
+        .to({}, { duration: 0.05 }, 0.95);
+
+      // Fit normalised 0..1 timeline smoothly into the existing 7.0 unit window
+      ascensionTimeline.duration(7.0);
+      tl.add(ascensionTimeline, INTRO_OFFSET + 9.2);
+
+      // Phase 4 (Reordered): Festival Information & Countdown emerges over the TCE building before the Footer
+      tl.to(
+          buildingBgRef.current,
+          { opacity: 0.2, scale: 1.08, duration: 4.8, ease: "power1.inOut" },
+          INTRO_OFFSET + 16.2
+        )
+        .to(
+          sec2BgRef.current,
+          { opacity: 1, scale: 1, duration: 4.8, ease: "power1.out" },
+          INTRO_OFFSET + 16.2
+        )
+        .to(
+          sec2CardRef.current,
+          { y: 0, scale: 1, opacity: 1, duration: 4.2, ease: "power2.out" },
+          INTRO_OFFSET + 17.1
+        )
+        .to(
+          sec2ActionsRef.current,
+          { y: 0, scale: 1, opacity: 1, duration: 4.1, ease: "power2.out" },
+          INTRO_OFFSET + 17.8
+        )
+        .to(
+          sec2CountdownRef.current,
+          { y: 0, scale: 1, opacity: 1, duration: 4.1, ease: "power2.out" },
+          INTRO_OFFSET + 18.4
+        )
+        .to(
+          sec2CueRef.current,
+          { y: 0, opacity: 1, duration: 3.0, ease: "power2.out" },
+          INTRO_OFFSET + 19.9
+        )
+        // Hold cleanly on Festival Information & Countdown before unpinning into the Footer
+        .to({}, { duration: 2.2 }, INTRO_OFFSET + 22.9);
     }, pinStageRef);
 
     ScrollTrigger.refresh();
 
     return () => {
       pinTriggerRef.current = null;
-      relicScatterRef.current = 0;
+      awakeningImpactFiredRef.current = false;
+      awakeningFxRef.current?.clear();
       ctx.revert();
       gsap.ticker.remove(tickerFn);
       lenis.off("scroll", onLenisScroll);
@@ -419,7 +866,9 @@ export function Home({
   const handleEnterSecondSection = () => {
     const trig = pinTriggerRef.current;
     if (trig) {
-      const targetY = trig.start + (trig.end - trig.start) * 0.37;
+      const totalDur = INTRO_OFFSET + 25.1;
+      const templeGateP = (INTRO_OFFSET + 6.8) / totalDur;
+      const targetY = trig.start + (trig.end - trig.start) * templeGateP;
       if (lenisRef.current) {
         lenisRef.current.scrollTo(targetY, { duration: 1.35 });
       } else {
@@ -582,14 +1031,15 @@ export function Home({
             <SkyAtmosphere />
           </div>
 
-          {/* Logo Layer: Animated TRACES Logo nestled slightly behind mountain ridge */}
+          {/* Logo Layer: Original TRACES Logo rises from behind transparent mountain ridge */}
           <div
+            ref={awakeningTitleRef}
             style={{
               bottom: "45.8%",
               width: "min(64%, 92vw)",
-              filter: "brightness(0.76) saturate(0.78) contrast(0.95)",
+              filter: "brightness(0.86) saturate(0.92) contrast(1.02)",
             }}
-            className="absolute left-1/2 z-10 -translate-x-1/2"
+            className="absolute left-1/2 z-10 -translate-x-1/2 will-change-transform"
           >
             <TracesLogoAssembly fillContainer />
           </div>
@@ -616,14 +1066,54 @@ export function Home({
             />
           </div>
 
-          {/* Orbiting Relics Layer (z-24 behind / z-26 in front of stone, radially dispersing on scroll) */}
-          <OrbitingRelics scatterRef={relicScatterRef} />
+          {/* Contact shadow sitting directly on top slab of /brand/stone.png */}
+          <div
+            ref={awakeningShadowRef}
+            aria-hidden="true"
+            className="awakening-contact-shadow"
+          />
 
-          {/* Live Magical Sparkles rising off the stone top */}
-          <div ref={sparklesParallaxRef} className="pointer-events-none absolute inset-0 z-[27]">
-            <StoneSparkles />
+          {/* Engraved pedestal crack energy & TRACES handprint glow */}
+          <div ref={awakeningPedestalFxRef} className="awakening-pedestal-fx">
+            <PedestalEnergySvg
+              cracksRef={awakeningCracksRef}
+              handprintRef={awakeningHandprintRef}
+            />
+          </div>
+
+          {/* Perspective elliptical impact shockwave */}
+          <div
+            ref={awakeningShockwaveRef}
+            aria-hidden="true"
+            className="awakening-shockwave"
+          />
+
+          {/* Scroll-controlled pure black veil with radial illumination expanding from pedestal */}
+          {!reducedMotion ? (
+            <div
+              ref={awakeningMaskRef}
+              aria-hidden="true"
+              className="awakening-dark-mask"
+            />
+          ) : null}
+
+          {/* Photorealistic Mjölnir resting flush on the upper slab of /brand/stone.png */}
+          <div
+            ref={awakeningMjolnirRef}
+            aria-hidden="true"
+            className="awakening-mjolnir-wrap"
+          >
+            <img
+              src="/assets/home/awakening/mjolnir.jpg"
+              alt=""
+              draggable={false}
+              className="awakening-mjolnir-img"
+            />
           </div>
         </div>
+
+        {/* Dedicated procedural lightning & impact fragment canvas for Awakening */}
+        {!reducedMotion ? <AwakeningFxCanvas controllerRef={awakeningFxRef} /> : null}
 
         {/* Bottom edge gradient on initial scene */}
         <div
@@ -633,13 +1123,36 @@ export function Home({
           className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-28"
         />
 
+        {/* Subtle Scroll Cue shown on the initial black screen before scrolling begins */}
+        {!reducedMotion ? (
+          <div
+            ref={awakeningHintRef}
+            aria-live="polite"
+            className="pointer-events-none absolute inset-x-0 top-1/2 z-[34] flex -translate-y-1/2 flex-col items-center justify-center px-6 text-center select-none will-change-transform"
+          >
+            <div className="awakening-scroll-hint flex flex-col items-center gap-3">
+              <p className="font-mono-hud text-[11px] font-medium tracking-[0.34em] text-[#9BE8FF] uppercase drop-shadow-[0_0_16px_rgba(0,191,255,0.55)] sm:text-xs">
+                Scroll down to see the magic
+              </p>
+              <span
+                aria-hidden="true"
+                className="h-px w-20 bg-gradient-to-r from-transparent via-[#7DEBFF]/70 to-transparent"
+              />
+              <ChevronDown
+                className="awakening-scroll-hint-chevron h-5 w-5 text-[#7DEBFF]/90 drop-shadow-[0_0_10px_rgba(0,191,255,0.75)]"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
+        ) : null}
+
         {/* Subtle Scroll Cue on Section 1 */}
         {!reducedMotion ? (
           <button
             ref={sec1CueRef}
             type="button"
             onClick={handleEnterSecondSection}
-            aria-label="Scroll to reveal festival details"
+            aria-label="Scroll to enter the temple gate"
             className="absolute bottom-6 left-1/2 z-30 inline-flex -translate-x-1/2 cursor-pointer flex-col items-center gap-0.5 text-[11px] font-medium tracking-[0.22em] text-[#CBD5E1]/80 uppercase transition-colors hover:text-[#67E8F9]"
           >
             <span>Scroll</span>
@@ -647,11 +1160,11 @@ export function Home({
           </button>
         ) : null}
 
-        {/* Section 2 Overlaid Inside Pinned Viewport (emerges as Section 1 clears) */}
+        {/* Festival Information & Countdown (relocated after IT'S TCE FEST, directly above Footer) */}
         {!reducedMotion ? (
           <div
             ref={sec2LayerRef}
-            className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center px-4 pt-20 pb-20 sm:px-8 sm:pt-24"
+            className="pointer-events-none absolute inset-0 z-[60] flex flex-col items-center justify-center px-4 pt-20 pb-20 sm:px-8 sm:pt-24"
           >
             <div
               ref={sec2BgRef}
@@ -686,94 +1199,100 @@ export function Home({
           </div>
         ) : null}
 
-        {/* Phase 4 Background: Mythic Night TCE Building with blinking stars, drifting clouds & "IT'S TCE FEST" behind the roofline */}
+        {/* THE ASCENSION OF ASGARD — Mythic Night TCE Building, golden energy streams & sky-assembled "IT'S TCE FEST" */}
         {!reducedMotion ? (
           <div
             ref={buildingBgRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[52] overflow-hidden will-change-transform"
+            className="asgard-sky-extension pointer-events-none absolute inset-0 z-[52] overflow-hidden will-change-transform"
           >
-            {/* 16:9 aligned wrapper so the building cutout, text & torch glows stay pixel-locked at any screen size */}
-            <div
-              className="relative"
-              style={{
-                position: "absolute",
-                top: "50%",
-                left: "50%",
-                transform: "translate(-50%, -50%)",
-                width: "max(100vw, 177.778vh)",
-                height: "max(56.25vw, 100vh)",
-              }}
-            >
-              {/* Layer 1: Full night sky, snow peaks & temple building */}
-              <img
-                src="/brand/tce-mythic-building.jpg"
-                alt="Thiagarajar College of Engineering — Mythic Night Sanctuary"
-                draggable={false}
-                className="absolute inset-0 h-full w-full select-none"
-              />
-
-              {/* Layer 2: Live blinking stars & drifting clouds in the upper night sky */}
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-[48%] overflow-hidden opacity-75 mix-blend-screen">
-                <SkyAtmosphere />
-              </div>
-
-              {/* Layer 3: Giant "IT'S TCE FEST" rising from behind the dome & roofline (clearly readable above the tower) */}
-              <div
-                ref={tceFestTextRef}
-                className="pointer-events-none absolute inset-x-0 flex items-center justify-center text-center will-change-transform"
-                style={{ top: "-1%", height: "26%" }}
-              >
-                <span
-                  className="font-display font-black tracking-[0.06em] whitespace-nowrap uppercase select-none"
-                  style={{
-                    fontSize: "clamp(3.8rem, 11.4vw, 12.6rem)",
-                    lineHeight: 0.9,
-                    backgroundImage:
-                      "linear-gradient(180deg, #FFFDF2 0%, #F1D38D 45%, #B0853E 100%)",
-                    WebkitBackgroundClip: "text",
-                    color: "transparent",
-                    filter:
-                      "drop-shadow(0 8px 30px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 36px rgba(212, 176, 116, 0.42))",
-                  }}
-                >
-                  IT&apos;S TCE FEST
-                </span>
-              </div>
-
-              {/* Layer 4: Foreground building cutout (dome + tower + wings + courtyard) overlapping lower half of text */}
-              <img
-                src="/brand/tce-mythic-building-fg.png"
-                alt=""
-                draggable={false}
-                className="pointer-events-none absolute inset-0 h-full w-full select-none"
-              />
-
-              {/* Layer 5: Subtle flickering amber glow on the 4 courtyard braziers */}
-              {[
-                { left: "22.2%", top: "77.2%", delay: "0s" },
-                { left: "37.0%", top: "80.8%", delay: "0.6s" },
-                { left: "63.0%", top: "80.8%", delay: "1.1s" },
-                { left: "77.8%", top: "77.2%", delay: "0.35s" },
-              ].map((t, idx) => (
-                <span
-                  key={idx}
-                  className="sec2-orb-dot pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full blur-md"
-                  style={
-                    {
-                      left: t.left,
-                      top: t.top,
-                      width: "4.5%",
-                      height: "7%",
-                      background:
-                        "radial-gradient(circle, rgba(255,196,86,0.58) 0%, rgba(245,130,32,0.22) 55%, transparent 80%)",
-                      "--dur": "2.2s",
-                      "--delay": t.delay,
-                    } as CSSProperties
-                  }
-                />
-              ))}
+            {/* Extended night starfield revealed seamlessly during Phase 03 camera pullback */}
+            <div className="pointer-events-none absolute inset-0 opacity-70 mix-blend-screen">
+              <SkyAtmosphere />
             </div>
+
+            {/* Camera pullback wrapper (shifts downward to reveal open sky above dome finial with zero edge seams) */}
+            <div
+              ref={asgardCamRef}
+              className="absolute inset-0 will-change-transform"
+              style={{ transformOrigin: "50% 62%" }}
+            >
+              {/* 16:9 aligned wrapper so building, dome, terrace masks & energy paths stay pixel-locked at any screen size */}
+              <div
+                className="asgard-top-feather relative"
+                style={{
+                  position: "absolute",
+                  top: "50%",
+                  left: "50%",
+                  transform: "translate(-50%, -50%)",
+                  width: "max(100vw, 177.778vh)",
+                  height: "max(56.25vw, 100vh)",
+                }}
+              >
+                {/* Layer 1: Full night sky, snow peaks & temple building */}
+                <img
+                  src="/brand/tce-mythic-building.jpg"
+                  alt="Thiagarajar College of Engineering — Mythic Night Sanctuary"
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full select-none"
+                />
+
+                {/* Layer 2: Live blinking stars & drifting clouds in upper sky */}
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-[48%] overflow-hidden opacity-65 mix-blend-screen">
+                  <SkyAtmosphere />
+                </div>
+
+                {/* Temporary subtle darkening overlay that lifts during Phase 01 awakening */}
+                <div
+                  ref={asgardDimRef}
+                  className="pointer-events-none absolute inset-0 bg-[#050A14]"
+                  style={{ opacity: 0.28 }}
+                />
+
+                {/* Layer 3: Foreground building cutout */}
+                <img
+                  src="/brand/tce-mythic-building-fg.png"
+                  alt=""
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full select-none"
+                />
+
+                {/* Layer 4: Architectural golden energy streams, dome glow, sphere & vertical Odinforce beam */}
+                <AsgardEnergySvg refsObj={asgardEnergyRef} />
+
+                {/* Layer 5: Subtle flickering amber glow on the 4 courtyard braziers */}
+                {[
+                  { left: "22.2%", top: "77.2%", delay: "0s" },
+                  { left: "37.0%", top: "80.8%", delay: "0.6s" },
+                  { left: "63.0%", top: "80.8%", delay: "1.1s" },
+                  { left: "77.8%", top: "77.2%", delay: "0.35s" },
+                ].map((t, idx) => (
+                  <span
+                    key={idx}
+                    className="sec2-orb-dot pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full blur-md"
+                    style={
+                      {
+                        left: t.left,
+                        top: t.top,
+                        width: "4.5%",
+                        height: "7%",
+                        background:
+                          "radial-gradient(circle, rgba(255,196,86,0.58) 0%, rgba(245,130,32,0.22) 55%, transparent 80%)",
+                        "--dur": "2.2s",
+                        "--delay": t.delay,
+                      } as CSSProperties
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Deterministic golden dust, terrace sparks & dome-tip convergence particles */}
+            <AsgardParticlesCanvas controllerRef={asgardParticlesRef} />
+
+            {/* Three-group terrace-masked title + TCE outline->fill + final sky assembly */}
+            <AsgardTitleOverlay refsObj={asgardTitleRef} />
+
             <div
               className="pointer-events-none absolute inset-x-0 bottom-0 h-56"
               style={{

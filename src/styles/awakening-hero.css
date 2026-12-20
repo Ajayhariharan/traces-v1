@@ -1,0 +1,141 @@
+/* ==========================================================================
+   TRACES'27 — THE AWAKENING OF MJÖLNIR (100% Scroll-Driven Section 1 Reveal)
+   Exact pedestal contact anchor measured from /brand/stone.png inside the
+   shared 16:9 scene wrapper (width: max(100%, 177.7778dvh); height: max(100%, 56.25vw)).
+   ========================================================================== */
+
+/* Pure black veil with expanding radial illumination centered on pedestal top slab */
+.awakening-dark-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  pointer-events: none;
+  --illu-r: 0%;
+  --illu-x: 49.6%;
+  --illu-y: 60.8%;
+  background: radial-gradient(
+    circle at var(--illu-x) var(--illu-y),
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0) calc(var(--illu-r) * 0.68),
+    rgba(0, 0, 0, 0.94) calc(var(--illu-r) * 1.04 + 0.1%),
+    #000000 calc(var(--illu-r) * 1.24 + 0.2%)
+  );
+  will-change: opacity;
+}
+
+/* Perspective elliptical shockwave originating from pedestal top slab */
+.awakening-shockwave {
+  position: absolute;
+  left: 49.6%;
+  top: 61.2%;
+  width: 14%;
+  height: 4.5%;
+  transform: translate(-50%, -50%) scale(0.15);
+  border-radius: 9999px;
+  border: 2.5px solid #7debff;
+  box-shadow:
+    0 0 24px rgba(0, 191, 255, 0.9),
+    inset 0 0 18px rgba(240, 252, 255, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 28;
+  will-change: transform, opacity;
+}
+
+/* Subtle physical contact shadow sitting directly on top of the stone slab */
+.awakening-contact-shadow {
+  position: absolute;
+  left: 49.6%;
+  top: 60.9%;
+  width: 9.2%;
+  height: 2.2%;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.45) 55%,
+    transparent 100%
+  );
+  z-index: 26;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Hammer resting EXACTLY on the upper horizontal slab of /brand/stone.png
+   (slab center is left: 49.6%, top: 61.2%, slab width: ~10.5% of 16:9 image).
+   The photorealistic mjolnir.jpg render has generous black margins around the
+   hammer, so width is 17.5% and translate(-46%, -74%) seats the metallic head's
+   lower bevel flush on top of the carved stone slab. */
+.awakening-mjolnir-wrap {
+  position: absolute;
+  left: 49.6%;
+  top: 61.2%;
+  width: 17.5%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-46%, -74%);
+  transform-origin: 46% 74%;
+  z-index: 30;
+  pointer-events: none;
+  /* Blend directly on the animated container so mjolnir.jpg's #000000 background
+     becomes 100% transparent against the dark mask, stone pedestal, and sky. */
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+/* Realistic raster Mjölnir with crisp forged-steel contrast */
+.awakening-mjolnir-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: contrast(1.16) brightness(1.04) saturate(1.08);
+  user-select: none;
+}
+
+/* Pedestal engraved cracks & subtle cyan-gold TRACES handprint (front face of stone.png) */
+.awakening-pedestal-fx {
+  position: absolute;
+  left: 49.6%;
+  top: 61.8%;
+  width: 12.5%;
+  aspect-ratio: 2 / 1;
+  transform: translate(-50%, 0);
+  z-index: 27;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+/* Subtle scroll hint shown on the pitch-black opening screen before scrolling begins */
+.awakening-scroll-hint {
+  animation: awakeningHintPulse 2.8s ease-in-out infinite;
+}
+
+.awakening-scroll-hint-chevron {
+  animation: awakeningHintBob 1.9s ease-in-out infinite;
+}
+
+@keyframes awakeningHintPulse {
+  0%, 100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes awakeningHintBob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .awakening-dark-mask,
+  .awakening-shockwave,
+  .awakening-scroll-hint {
+    display: none !important;
+  }
+}
