@@ -155,7 +155,7 @@ function buildChunks(): KnowledgeChunk[] {
   // Club summaries
   const byClub = new Map<string, EventItem[]>();
   for (const ev of eventsData) {
-    const club = ev.club ?? "Shristhi";
+    const club = ev.club ?? "Shrishti";
     const list = byClub.get(club) ?? [];
     list.push(ev);
     byClub.set(club, list);
@@ -185,7 +185,7 @@ function buildChunks(): KnowledgeChunk[] {
       id: `event-${ev.slug}`,
       title: ev.title,
       topic: "event",
-      text: `${ev.title} (${ev.club ?? "Shristhi"} Club): ${ev.tagline}. Schedule: Day ${ev.day}${
+      text: `${ev.title} (${ev.club ?? "Shrishti"} Club): ${ev.tagline}. Schedule: Day ${ev.day}${
         ev.timeDisplay ? ` · ${ev.timeDisplay}` : ""
       } at ${ev.venue ?? "TCE Campus"}. Format: ${modeLabel}. ${
         ev.rules.length > 0 ? `Key rules: ${ev.rules.slice(0, 2).join(" | ")}.` : ""

@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BottomNav } from "@/components/BottomNav";
 import { CustomCursor } from "@/components/CustomCursor";
 import { EventModal } from "@/components/EventModal";
-import { FluidThemeOverlay } from "@/components/FluidThemeOverlay";
-import { LightingCursor, type SharedPointer } from "@/components/LightingCursor";
-import { HelpDeskChatbot } from "@/components/HelpDeskChatbot";
+import { type SharedPointer } from "@/components/LightingCursor";
+import { OdinforceIntro } from "@/components/OdinforceIntro";
 import { HelplineButton } from "@/components/HelplineButton";
 import { LoginModal, type LoggedInParticipant } from "@/components/LoginModal";
 import { Navbar } from "@/components/Navbar";
 import { Sidebar } from "@/components/Sidebar";
 import type { EventItem } from "@/data/events";
+import {
+  findClashingMission,
+  formatTimeRange,
+  getMissionStorageKey,
+  readStoredMissionSlugs,
+  seedRegisteredMissionSlugs,
+} from "@/lib/missionSchedule";
+import { CartPage } from "@/pages/CartPage";
 import { Dashboard } from "@/pages/Dashboard";
+import { ResultsPage } from "@/pages/ResultsPage";
+import { TeamPage } from "@/pages/TeamPage";
 import { Home } from "@/pages/Home";
 import {
   AboutPage,
@@ -29,7 +39,20 @@ import {
 } from "@/types/navigation";
 
 const SESSION_KEY = "traces_assemble_participant_v1";
-const THEME_KEY = "traces_assemble_theme_v1";
+
+const PAGE_TITLES: Partial<Record<PageRoute, string>> = {
+  events: "Missions",
+  clubs: "Nine Realms of Shrishti",
+  schedule: "2-Day Schedule",
+  venues: "2-Day Schedule",
+  team: "Meet Our Team",
+  about: "About & Highlights",
+  contact: "Stay, FAQs & Contact",
+  cart: "Mission Cart",
+  results: "Results",
+  register: "Registration",
+  dashboard: "Profile",
+};
 
 function readStoredParticipant(): LoggedInParticipant | null {
   try {
@@ -42,17 +65,15 @@ function readStoredParticipant(): LoggedInParticipant | null {
   }
 }
 
-function readStoredTheme(): "dark" | "light" {
-  try {
-    const raw = window.localStorage.getItem(THEME_KEY);
-    return raw === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
+function shouldPlayInitialIntro(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
+  return pathToRoute(window.location.pathname) === "home";
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<"dark" | "light">(() => readStoredTheme());
+  const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlayInitialIntro());
+  const [introExiting, setIntroExiting] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -60,6 +81,10 @@ export default function App() {
   const [participant, setParticipant] = useState<LoggedInParticipant | null>(() =>
     readStoredParticipant()
   );
+  const [selectedMissionSlugs, setSelectedMissionSlugs] = useState<string[]>(() => {
+    const p = readStoredParticipant();
+    return p ? readStoredMissionSlugs(p.participantId, p.eventTitles) : [];
+  });
   const [page, setPage] = useState<PageRoute>(() => {
     const initial = pathToRoute(window.location.pathname);
     if (initial === "dashboard" && !readStoredParticipant()) return "home";
@@ -87,21 +112,33 @@ export default function App() {
     };
   }, []);
 
-  const isWelcomeFluidActive =
-    page === "home" && !loginOpen && !selectedEvent && !sidebarOpen;
+  const handleIntroExitStart = useCallback(() => {
+    setIntroExiting(true);
+  }, []);
+
+  const handleIntroComplete = useCallback(() => {
+    document.documentElement.removeAttribute("data-intro-active");
+    setIntroExiting(false);
+    setShowIntro(false);
+  }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      window.localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // Ignore storage errors
+    if (!showIntro) {
+      document.documentElement.removeAttribute("data-intro-active");
     }
-  }, [theme]);
+  }, [showIntro]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = "dark";
+  }, []);
 
   useEffect(() => {
     const onPopState = () => {
       const next = pathToRoute(window.location.pathname);
+      if (next !== "home") {
+        setShowIntro(false);
+        document.documentElement.removeAttribute("data-intro-active");
+      }
       if (next === "dashboard" && !readStoredParticipant()) {
         setPage("home");
       } else {
@@ -114,6 +151,10 @@ export default function App() {
   }, []);
 
   const navigateTo = useCallback((nextPage: PageRoute) => {
+    if (nextPage !== "home") {
+      setShowIntro(false);
+      document.documentElement.removeAttribute("data-intro-active");
+    }
     setPage(nextPage);
     const targetPath = ROUTE_TO_PATH[nextPage];
     if (window.location.pathname !== targetPath) {
@@ -134,9 +175,50 @@ export default function App() {
     setEventPreset({});
   }, []);
 
+  useEffect(() => {
+    if (!participant) return;
+    try {
+      window.localStorage.setItem(
+        getMissionStorageKey(participant.participantId),
+        JSON.stringify(selectedMissionSlugs)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [participant, selectedMissionSlugs]);
+
+  const handleToggleMission = useCallback(
+    (ev: EventItem): { ok: boolean; error?: string } => {
+      if (selectedMissionSlugs.includes(ev.slug)) {
+        setSelectedMissionSlugs((prev) => prev.filter((s) => s !== ev.slug));
+        return { ok: true };
+      }
+      const clash = findClashingMission(ev, selectedMissionSlugs);
+      if (clash) {
+        return {
+          ok: false,
+          error: `Cannot add "${ev.title}" — overlaps with "${clash.title}" (Day ${clash.day}, ${formatTimeRange(clash)}).`,
+        };
+      }
+      setSelectedMissionSlugs((prev) => [...prev, ev.slug]);
+      return { ok: true };
+    },
+    [selectedMissionSlugs]
+  );
+
+  const handleRemoveMission = useCallback((slug: string) => {
+    setSelectedMissionSlugs((prev) => prev.filter((s) => s !== slug));
+  }, []);
+
+  const handleResetMissions = useCallback(() => {
+    if (!participant) return;
+    setSelectedMissionSlugs(seedRegisteredMissionSlugs(participant.eventTitles));
+  }, [participant]);
+
   const handleAuthenticated = useCallback(
     (p: LoggedInParticipant) => {
       setParticipant(p);
+      setSelectedMissionSlugs(readStoredMissionSlugs(p.participantId, p.eventTitles));
       try {
         window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(p));
       } catch {
@@ -150,6 +232,7 @@ export default function App() {
 
   const handleSignOut = useCallback(() => {
     setParticipant(null);
+    setSelectedMissionSlugs([]);
     try {
       window.sessionStorage.removeItem(SESSION_KEY);
     } catch {
@@ -165,10 +248,6 @@ export default function App() {
       setLoginOpen(true);
     }
   }, [participant, navigateTo]);
-
-  const handleToggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
-  }, []);
 
   const renderPage = () => {
     switch (page) {
@@ -187,6 +266,8 @@ export default function App() {
             preset={eventPreset}
             onClearPreset={clearEventPreset}
             participant={participant}
+            selectedMissionSlugs={selectedMissionSlugs}
+            onToggleMission={handleToggleMission}
             onSelectEvent={setSelectedEvent}
             onNavigatePage={navigateTo}
             onOpenLogin={handleOpenLoginOrDashboard}
@@ -196,6 +277,7 @@ export default function App() {
         return (
           <ClubsPage
             participant={participant}
+            onSelectEvent={setSelectedEvent}
             onOpenEventsWithFilter={openEventsWithFilter}
             onNavigatePage={navigateTo}
             onOpenLogin={handleOpenLoginOrDashboard}
@@ -212,9 +294,9 @@ export default function App() {
         );
       case "venues":
         return (
-          <VenuesPage
+          <SchedulePage
             participant={participant}
-            onOpenEventsWithFilter={openEventsWithFilter}
+            onSelectEvent={setSelectedEvent}
             onNavigatePage={navigateTo}
             onOpenLogin={handleOpenLoginOrDashboard}
           />
@@ -228,28 +310,41 @@ export default function App() {
           />
         );
       case "team":
-        return (
-          <TeamStayPage
-            participant={participant}
-            onNavigatePage={navigateTo}
-            onOpenLogin={handleOpenLoginOrDashboard}
-          />
-        );
+        return <TeamPage />;
       case "contact":
         return (
           <ContactPage
             participant={participant}
             onNavigatePage={navigateTo}
+            onSelectEvent={setSelectedEvent}
             onOpenLogin={handleOpenLoginOrDashboard}
           />
         );
+      case "cart":
+        return (
+          <CartPage
+            participant={participant}
+            selectedSlugs={selectedMissionSlugs}
+            onRemoveMission={handleRemoveMission}
+            onResetMissions={handleResetMissions}
+            onSelectEvent={setSelectedEvent}
+            onNavigatePage={navigateTo}
+            onOpenLogin={handleOpenLoginOrDashboard}
+          />
+        );
+      case "results":
+        return <ResultsPage />;
       case "dashboard":
         if (participant) {
           return (
             <Dashboard
               participant={participant}
+              selectedSlugs={selectedMissionSlugs}
+              onToggleMission={handleToggleMission}
+              onResetMissions={handleResetMissions}
               onSelectEvent={setSelectedEvent}
               onBackHome={() => navigateTo("events")}
+              onSignOut={handleSignOut}
             />
           );
         }
@@ -273,44 +368,87 @@ export default function App() {
   };
 
   return (
-    <div
-      style={{ backgroundColor: "var(--bg-page)", color: "var(--text-primary)" }}
-      className="relative min-h-screen w-full overflow-x-hidden"
-    >
-      {/* Fixed Header: Top-Left TRACES Triangle Logo + Top-Right Borderless 3-Line Sidebar Button */}
+    <>
+      {showIntro ? (
+        <OdinforceIntro
+          onExitStart={handleIntroExitStart}
+          onComplete={handleIntroComplete}
+        />
+      ) : null}
+
+      <div
+        inert={showIntro || undefined}
+        aria-hidden={showIntro || undefined}
+        style={{ backgroundColor: "var(--bg-page)", color: "var(--text-primary)" }}
+        className={`relative min-h-screen w-full overflow-x-clip ${
+          showIntro
+            ? introExiting
+              ? "intro-app-shell intro-app-shell--revealing"
+              : "intro-app-shell intro-app-shell--hidden"
+            : ""
+        }`}
+      >
+      {/* Fixed Header: Top-Left TRACES Triangle Logo + Page Title + Top-Right Runic Sidebar Button */}
       <Navbar
+        pageTitle={PAGE_TITLES[page]}
         sidebarOpen={sidebarOpen}
-        onOpenSidebar={() => setSidebarOpen(true)}
+        onOpenSidebar={() => setSidebarOpen((prev) => !prev)}
         onNavigateHome={() => navigateTo("home")}
-        onNavigatePage={navigateTo}
-        onOpenLogin={handleOpenLoginOrDashboard}
       />
 
       {/* Right Sidebar Navigation Drawer */}
       <Sidebar
-        theme={theme}
         activePage={page}
         participant={participant}
         open={sidebarOpen}
-        onToggleTheme={handleToggleTheme}
         onClose={() => setSidebarOpen(false)}
         onNavigatePage={navigateTo}
         onOpenLogin={handleOpenLoginOrDashboard}
         onSignOut={handleSignOut}
       />
 
-      {/* Active Page */}
-      <div className="w-full">{renderPage()}</div>
+      {/* Shared Welcome-page atmospheric backgrounds (bg & sbg) across all other tabs */}
+      {!showIntro && page !== "home" ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+        >
+          <img
+            src={
+              page === "events" || page === "schedule" || page === "about" || page === "cart"
+                ? "/brand/sbg.jpg"
+                : "/brand/background.jpg"
+            }
+            alt=""
+            draggable={false}
+            className="h-full w-full object-cover object-center opacity-70"
+          />
+          <div
+            style={{
+              background:
+                "radial-gradient(ellipse at 50% 35%, rgba(6, 11, 13, 0.42) 0%, rgba(5, 9, 11, 0.78) 100%)",
+            }}
+            className="absolute inset-0"
+          />
+        </div>
+      ) : null}
+
+      {/* Active Page (only mounted after intro completes so hero logo & relic animations start fresh) */}
+      <div className="relative z-10 w-full">{renderPage()}</div>
+
+      {/* Floating Notched Bottom Navigation Bar (shown on all pages) */}
+      {showIntro ? null : (
+        <BottomNav
+          activePage={page}
+          participant={participant}
+          cartCount={selectedMissionSlugs.length}
+          onNavigatePage={navigateTo}
+          onOpenLogin={handleOpenLoginOrDashboard}
+        />
+      )}
 
       {/* Fixed Bottom-Left Circular Gold Helpline Button */}
       <HelplineButton onJumpToContact={() => navigateTo("contact")} />
-
-      {/* Fixed Bottom-Right Help Desk Chat Icon */}
-      <HelpDeskChatbot
-        onNavigatePage={navigateTo}
-        onSelectEvent={setSelectedEvent}
-        onOpenLogin={handleOpenLoginOrDashboard}
-      />
 
       {/* Event Details Modal */}
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
@@ -322,15 +460,9 @@ export default function App() {
         onAuthenticated={handleAuthenticated}
       />
 
-      {/* Welcome page uses fluid theme-inversion + concentric cursor; all other views/modals use golden lighting cursor */}
-      {isWelcomeFluidActive ? (
-        <>
-          <FluidThemeOverlay />
-          <CustomCursor pointerRef={pointerRef} />
-        </>
-      ) : (
-        <LightingCursor theme={theme} pointerRef={pointerRef} />
-      )}
-    </div>
+      {/* Thor lightning + trailing sparks cursor across all pages */}
+      {showIntro ? null : <CustomCursor pointerRef={pointerRef} />}
+      </div>
+    </>
   );
 }

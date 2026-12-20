@@ -24,15 +24,17 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 export function HelpDeskChatbot({
+  inline = false,
   onNavigatePage,
   onSelectEvent,
   onOpenLogin,
 }: {
+  inline?: boolean;
   onNavigatePage: (page: PageRoute) => void;
   onSelectEvent: (ev: EventItem) => void;
   onOpenLogin: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(inline);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -102,36 +104,63 @@ export function HelpDeskChatbot({
 
   return (
     <>
-      {!open ? (
+      {!open && !inline ? (
         <div className="fixed right-5 bottom-5 z-40">
+          {/* Forged Runic Medallion Seal Chat Button */}
           <button
             ref={triggerRef}
             type="button"
             onClick={() => setOpen(true)}
             aria-label={`Open ${BRAND.name} Help Desk chatbot`}
             title={`${BRAND.name} Help Desk`}
-            className="glow-btn-assemble flex h-12 w-12 items-center justify-center rounded-full border border-[#C99A3E]/55 text-white shadow-lg"
+            className="gow-medallion group relative flex h-13 w-13 items-center justify-center rounded-full border border-[#D4B074]/55 text-[#BFF0D5] hover:border-[#6EE7B7]"
           >
-            <MessageSquare className="h-5 w-5" aria-hidden="true" />
+            <MessageSquare
+              className="relative z-10 h-5 w-5"
+              aria-hidden="true"
+            />
           </button>
         </div>
       ) : null}
 
+      {!open && inline ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen(true)}
+          className="glow-btn-assemble inline-flex h-10 items-center gap-2 rounded-lg px-5 text-xs font-semibold uppercase"
+        >
+          <MessageSquare className="h-4 w-4" aria-hidden="true" />
+          <span>Open Help Desk Chatbot</span>
+        </button>
+      ) : null}
+
       {open ? (
         <div
-          role="dialog"
-          aria-modal="true"
+          role={inline ? "region" : "dialog"}
+          aria-modal={inline ? undefined : "true"}
           aria-label={`${BRAND.name} Help Desk Chatbot`}
-          style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-color)" }}
-          className="fixed inset-x-3 bottom-4 z-50 flex h-[520px] max-h-[80dvh] flex-col overflow-hidden rounded-2xl border shadow-2xl sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[388px]"
+          style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-strong)" }}
+          className={
+            inline
+              ? "hud-panel flex h-[440px] w-full flex-col overflow-hidden rounded-2xl border shadow-xl"
+              : "hud-panel fixed inset-x-3 bottom-4 z-50 flex h-[520px] max-h-[80dvh] flex-col overflow-hidden rounded-2xl border shadow-2xl sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[388px]"
+          }
         >
           <div
+            aria-hidden="true"
+            style={{
+              backgroundImage: "linear-gradient(90deg, #BE185D 0%, #F472B6 48%, #38BDF8 100%)",
+            }}
+            className="h-[2.5px] w-full shrink-0"
+          />
+          <div
             style={{ borderColor: "var(--border-color)" }}
-            className="flex shrink-0 items-center justify-between gap-3 border-b bg-[#080B12]/90 px-4 py-3.5"
+            className="flex shrink-0 items-center justify-between gap-3 border-b bg-[#060914]/90 px-4 py-3.5"
           >
             <div>
               <h2 className="font-display text-sm font-bold text-white">{BRAND.name} Help Desk</h2>
-              <p className="text-[11px] text-[#94A3B8]">Official Information Assistant</p>
+              <p className="text-[11px] text-[#7DD3FC]">Official Codex Assistant</p>
             </div>
             <button
               type="button"
@@ -140,7 +169,7 @@ export function HelpDeskChatbot({
                 triggerRef.current?.focus();
               }}
               aria-label="Close Help Desk chatbot"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:border-[#C99A3E]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-300/20 bg-white/5 text-white hover:border-[#38BDF8]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -150,13 +179,13 @@ export function HelpDeskChatbot({
             style={{ borderColor: "var(--border-color)" }}
             className="shrink-0 border-b px-3 py-2"
           >
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
               {SUGGESTED_QUESTIONS.map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => sendQuestion(q)}
-                  className="shrink-0 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-medium text-[#CBD5E1] hover:border-[#C99A3E] hover:text-white"
+                  className="shrink-0 rounded-full border border-sky-300/20 bg-white/5 px-3 py-1 text-[11px] font-medium text-[#CBD5E1] hover:border-[#38BDF8] hover:text-white"
                 >
                   {q}
                 </button>
@@ -164,7 +193,7 @@ export function HelpDeskChatbot({
             </div>
           </div>
 
-          <div aria-live="polite" className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-xs">
+          <div aria-live="polite" className="no-scrollbar flex-1 space-y-3 overflow-y-auto px-4 py-4 text-xs">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -173,24 +202,25 @@ export function HelpDeskChatbot({
                 <div
                   className={`max-w-[90%] rounded-xl px-3.5 py-2.5 leading-relaxed whitespace-pre-line ${
                     msg.role === "user"
-                      ? "bg-[#9E1B32] text-white"
-                      : "border border-white/10 bg-[#080B12]/70 text-white"
+                      ? "bg-[#BE185D] text-white"
+                      : "border border-sky-300/20 bg-[#060914]/80 text-white"
                   }`}
                 >
                   {msg.text}
 
                   {msg.refusalOrFallback ? (
-                    <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-2.5">
+                    <div className="mt-3 flex flex-wrap gap-2 border-t border-sky-300/20 pt-2.5">
                       <a
                         href={siteConfig.contact.enquiryPhone.tel}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#C99A3E] px-3 text-[11px] font-semibold text-[#0B1120]"
+                        style={{ backgroundImage: "linear-gradient(135deg, #0284C7 0%, #2563EB 100%)" }}
+                        className="keep-white inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold text-white"
                       >
                         <Phone className="h-3 w-3" />
                         <span>Call {siteConfig.contact.enquiryPhone.display}</span>
                       </a>
                       <a
                         href={`mailto:${siteConfig.contact.email}`}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-300/20 px-3 text-[11px] font-semibold text-white"
                       >
                         <Mail className="h-3 w-3" />
                         <span>Email</span>
@@ -207,7 +237,7 @@ export function HelpDeskChatbot({
                             href={act.href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-[#C99A3E]/45 bg-[#C99A3E]/10 px-2.5 text-[11px] font-semibold text-[#C99A3E] hover:underline"
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-[#F472B6]/45 bg-[#BE185D]/15 px-2.5 text-[11px] font-semibold text-[#F472B6] hover:underline"
                           >
                             <span>{act.label}</span>
                             <ArrowUpRight className="h-3 w-3" />
@@ -217,7 +247,7 @@ export function HelpDeskChatbot({
                             key={`${msg.id}-${act.label}`}
                             type="button"
                             onClick={() => handleAction(act)}
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2.5 text-[11px] font-semibold text-[#60A5FA] hover:underline"
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-sky-300/20 bg-white/5 px-2.5 text-[11px] font-semibold text-[#38BDF8] hover:underline"
                           >
                             <span>{act.label}</span>
                             <ArrowUpRight className="h-3 w-3" />
@@ -245,7 +275,7 @@ export function HelpDeskChatbot({
               maxLength={400}
               placeholder="Ask about events, fees, deadlines..."
               aria-label={`Ask ${BRAND.name} Help Desk`}
-              className="h-10 flex-1 rounded-lg border border-white/15 bg-[#080B12]/70 px-3.5 text-xs text-white placeholder:text-[#64748B] focus:border-[#C99A3E] focus:outline-none"
+              className="h-10 flex-1 rounded-lg border border-sky-300/20 bg-[#060914]/80 px-3.5 text-xs text-white placeholder:text-[#64748B] focus:border-[#38BDF8] focus:outline-none"
             />
             <button
               type="submit"

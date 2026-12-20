@@ -4,45 +4,62 @@ import {
   ArrowLeft,
   ArrowUpRight,
   BedDouble,
-  Calendar,
   CheckCircle2,
+  Clock,
   ExternalLink,
   FileText,
   GraduationCap,
+  LogOut,
   MapPin,
   Phone,
   QrCode,
+  RotateCcw,
   ShieldCheck,
+  ShoppingBag,
   User,
+  Users,
+  X,
 } from "lucide-react";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
-import { eventsData, type EventItem } from "@/data/events";
-
-function normalizeKey(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9\u0b80-\u0bff]+/g, "");
-}
+import type { EventItem } from "@/data/events";
+import {
+  formatTimeRange,
+  getSortedMissions,
+  seedRegisteredMissionSlugs,
+} from "@/lib/missionSchedule";
 
 export function Dashboard({
   participant,
+  selectedSlugs,
+  onToggleMission,
+  onResetMissions,
   onSelectEvent,
   onBackHome,
+  onSignOut,
 }: {
   participant: LoggedInParticipant;
+  selectedSlugs: string[];
+  onToggleMission: (ev: EventItem) => { ok: boolean; error?: string };
+  onResetMissions: () => void;
   onSelectEvent: (ev: EventItem) => void;
   onBackHome: () => void;
+  onSignOut: () => void;
 }) {
   const [passQrUrl, setPassQrUrl] = useState<string>("");
+
+  const registeredSlugs = useMemo(
+    () => seedRegisteredMissionSlugs(participant.eventTitles),
+    [participant.eventTitles]
+  );
 
   useEffect(() => {
     const payload = JSON.stringify({
       id: participant.participantId,
       name: participant.fullName,
       fest: "TRACES27",
+      events: selectedSlugs,
     });
     QRCode.toDataURL(payload, {
       errorCorrectionLevel: "Q",
@@ -52,38 +69,61 @@ export function Dashboard({
     })
       .then(setPassQrUrl)
       .catch(() => {});
-  }, [participant.participantId, participant.fullName]);
+  }, [participant.participantId, participant.fullName, selectedSlugs]);
 
-  const mappedEvents = useMemo(() => {
-    const byNorm = new Map<string, EventItem>();
-    for (const ev of eventsData) {
-      byNorm.set(normalizeKey(ev.title), ev);
-      byNorm.set(normalizeKey(ev.slug), ev);
+  const selectedEvents = useMemo(() => getSortedMissions(selectedSlugs), [selectedSlugs]);
+
+  const handleToggleEvent = (ev: EventItem) => {
+    onToggleMission(ev);
+  };
+
+  const handleResetSelection = () => {
+    onResetMissions();
+  };
+
+  const day1Count = selectedEvents.filter((e) => e.day === 1).length;
+  const day2Count = selectedEvents.filter((e) => e.day === 2).length;
+
+  const teamMembers = useMemo(() => {
+    if (participant.teamMembers && participant.teamMembers.length > 0) {
+      return participant.teamMembers;
     }
-    return participant.eventTitles.map((title) => ({
-      rawTitle: title,
-      catalogEvent: byNorm.get(normalizeKey(title)) ?? null,
-    }));
-  }, [participant.eventTitles]);
+    return [
+      {
+        participantId: participant.participantId,
+        fullName: participant.fullName,
+        department: participant.department,
+        yearOfStudy: participant.yearOfStudy,
+      },
+    ];
+  }, [participant]);
 
-  const matchedCount = mappedEvents.filter((m) => Boolean(m.catalogEvent)).length;
+  const teamDisplayName =
+    participant.teamName?.trim() || `${participant.collegeName} Contingent`;
 
   return (
-    <main className="relative min-h-screen w-full px-4 pt-24 pb-24 sm:px-8 sm:pt-32 lg:px-12">
+    <main className="relative min-h-screen w-full px-4 pt-24 pb-20 sm:px-8 lg:px-12">
       <div className="w-full space-y-8">
-        <section className="hud-panel overflow-hidden rounded-2xl">
-          <div className="h-[3px] w-full bg-[#9E1B32]" />
+        {/* Participant & Profile Summary */}
+        <section className="profile-celtic-card overflow-hidden">
+          <div
+            aria-hidden="true"
+            style={{
+              backgroundImage: "linear-gradient(90deg, #0B4F40 0%, #6EE7B7 45%, #D4B074 100%)",
+            }}
+            className="h-[3px] w-full"
+          />
           <div className="p-6 sm:p-8">
             <div className="flex flex-wrap items-start justify-between gap-5">
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#2DD4BF]/45 bg-[#2DD4BF]/10 px-2.5 py-1 text-xs font-semibold text-[#2DD4BF]">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#6EE7B7]/50 bg-[#6EE7B7]/10 px-2.5 py-1 text-xs font-semibold text-[#BFF0D5]">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Signed In
                   </span>
-                  <span className="rounded-md border border-[#C99A3E]/45 bg-[#C99A3E]/10 px-2.5 py-1 font-mono-hud text-xs font-semibold text-[#C99A3E]">
+                  <span className="rounded-md border border-[#D4B074]/45 bg-[#0F6B56]/15 px-2.5 py-1 font-mono-hud text-xs font-semibold text-[#D4B074]">
                     {participant.participantId}
                   </span>
-                  <span className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-semibold text-[#CBD5E1] uppercase">
+                  <span className="rounded-md border border-sky-300/20 bg-white/5 px-2.5 py-1 text-xs font-semibold text-[#CBD5E1] uppercase">
                     {participant.paymentStatus}
                   </span>
                 </div>
@@ -94,13 +134,18 @@ export function Dashboard({
 
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-[#CBD5E1]">
                   <span className="inline-flex items-center gap-1.5">
-                    <GraduationCap className="h-4 w-4 text-[#C99A3E]" />
+                    <GraduationCap className="h-4 w-4 text-[#D4B074]" />
                     {participant.collegeName}
                   </span>
                   {participant.department || participant.yearOfStudy ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <User className="h-4 w-4 text-[#60A5FA]" />
+                      <User className="h-4 w-4 text-[#6EE7B7]" />
                       {[participant.department, participant.yearOfStudy].filter(Boolean).join(" · ")}
+                    </span>
+                  ) : null}
+                  {participant.gender ? (
+                    <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
+                      {participant.gender}
                     </span>
                   ) : null}
                   <span className="inline-flex items-center gap-1.5">
@@ -110,36 +155,46 @@ export function Dashboard({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={onBackHome}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:border-[#C99A3E]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Back to Fest</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onBackHome}
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-sky-300/20 bg-white/5 px-4 text-xs font-semibold text-white hover:border-[#6EE7B7]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Browse Missions</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4B074]/45 bg-[#D4B074]/10 px-4 text-xs font-semibold text-[#F2ECE1] hover:border-[#D4B074] hover:bg-[#D4B074]/20"
+                >
+                  <LogOut className="h-3.5 w-3.5 text-[#D4B074]" />
+                  <span>Logout</span>
+                </button>
+              </div>
             </div>
 
-            <dl className="mt-7 grid gap-4 border-t border-white/10 pt-6 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-xl border border-white/10 bg-[#080B12]/70 p-4">
-                <dt className="text-xs font-medium text-[#94A3B8]">Registered Events</dt>
-                <dd className="font-display mt-1 text-2xl font-bold text-white">
-                  {mappedEvents.length}
+            <dl className="mt-7 grid gap-4 border-t border-sky-300/20 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-sky-300/20 bg-[#071011]/80 p-4">
+                <dt className="text-xs font-medium text-[#94A3B8]">Selected Events</dt>
+                <dd className="font-display mt-1 text-2xl font-bold text-[#BFF0D5]">
+                  {selectedEvents.length}
                 </dd>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#080B12]/70 p-4">
-                <dt className="text-xs font-medium text-[#94A3B8]">Linked Rulebooks</dt>
-                <dd className="font-display mt-1 text-2xl font-bold text-[#60A5FA]">
-                  {matchedCount}
+              <div className="rounded-xl border border-sky-300/20 bg-[#071011]/80 p-4">
+                <dt className="text-xs font-medium text-[#94A3B8]">Schedule Split</dt>
+                <dd className="font-display mt-1 text-lg font-bold text-white">
+                  D1: {day1Count} · D2: {day2Count}
                 </dd>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#080B12]/70 p-4">
+              <div className="rounded-xl border border-sky-300/20 bg-[#071011]/80 p-4">
                 <dt className="text-xs font-medium text-[#94A3B8]">Payment Status</dt>
-                <dd className="font-display mt-1 text-xl font-bold text-[#C99A3E] uppercase">
+                <dd className="font-display mt-1 text-xl font-bold text-[#D4B074] uppercase">
                   {participant.paymentStatus}
                 </dd>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#080B12]/70 p-4">
+              <div className="rounded-xl border border-sky-300/20 bg-[#071011]/80 p-4">
                 <dt className="text-xs font-medium text-[#94A3B8]">Accommodation</dt>
                 <dd className="mt-1 inline-flex items-center gap-1.5 font-display text-xl font-bold text-white">
                   <BedDouble className="h-5 w-5 text-[#94A3B8]" />
@@ -150,102 +205,180 @@ export function Dashboard({
           </div>
         </section>
 
+        {/* Team Details + Digital Pass */}
         <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          <section className="space-y-4 lg:col-span-8">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <h2 className="font-display text-xl font-bold text-white sm:text-2xl">
-                Your Registered Events ({mappedEvents.length})
-              </h2>
-              <button
-                type="button"
-                onClick={onBackHome}
-                className="text-xs font-semibold text-[#C99A3E] hover:underline"
-              >
-                Browse All 22 Events →
-              </button>
-            </div>
-
-            {mappedEvents.length === 0 ? (
-              <div className="hud-panel rounded-xl p-6 text-sm text-[#CBD5E1]">
-                No competitions found on your Google Sheet record yet. Contact the helpline if an
-                event is missing.
+          <div className="space-y-8 lg:col-span-8">
+            {/* Team Details Card */}
+            <section className="profile-celtic-card p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-300/20 pb-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-sky-300/25 bg-[#6EE7B7]/10">
+                    <Users className="h-5 w-5 text-[#6EE7B7]" />
+                  </span>
+                  <div>
+                    <p className="font-mono-hud text-[10px] font-semibold tracking-wider text-[#D4B074] uppercase">
+                      Team Details
+                    </p>
+                    <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+                      {teamDisplayName}
+                    </h2>
+                  </div>
+                </div>
+                <span className="rounded-md border border-sky-300/20 bg-white/5 px-3 py-1 font-mono-hud text-xs font-semibold text-[#BFF0D5]">
+                  {teamMembers.length} {teamMembers.length === 1 ? "Member" : "Members"}
+                </span>
               </div>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {mappedEvents.map(({ rawTitle, catalogEvent }) => {
-                  const cat = catalogEvent
-                    ? siteConfig.categories.find((c) => c.slug === catalogEvent.categorySlug)
-                    : null;
-                  return (
-                    <article
-                      key={rawTitle}
-                      className="hud-panel flex flex-col justify-between rounded-xl p-5"
-                    >
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="rounded-md border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-[#C99A3E]">
-                            {cat?.shortName ?? "Form Entry"}
-                          </span>
-                          <span className="text-[11px] font-semibold text-[#2DD4BF]">
-                            Registered
-                          </span>
-                        </div>
-                        <h3 className="font-display mt-3 text-base font-bold text-white">
-                          {catalogEvent?.title ?? rawTitle}
-                        </h3>
-                        <div className="mt-2 space-y-1 text-xs text-[#CBD5E1]">
-                          <p className="flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5 text-[#60A5FA]" />
-                            <span>
-                              {catalogEvent
-                                ? `Day ${catalogEvent.day} · ${catalogEvent.timeDisplay ?? "Time TBA"}`
-                                : "23 & 24 Jan 2027 · Schedule TBA"}
-                            </span>
-                          </p>
-                          <p className="flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-[#C99A3E]" />
-                            <span>{catalogEvent?.venue ?? "TCE Campus"}</span>
-                          </p>
-                        </div>
-                      </div>
 
-                      {catalogEvent ? (
-                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
-                          <button
-                            type="button"
-                            onClick={() => onSelectEvent(catalogEvent)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#60A5FA] hover:underline"
-                          >
-                            <span>View Details</span>
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          </button>
-                          {catalogEvent.rulebooks?.[0] ? (
-                            <a
-                              href={catalogEvent.rulebooks[0].url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-[#CBD5E1] hover:border-[#C99A3E]"
-                            >
-                              <FileText className="h-3 w-3" /> Rulebook
-                            </a>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {teamMembers.map((member) => {
+                  const isYou = member.participantId === participant.participantId;
+                  return (
+                    <div
+                      key={member.participantId}
+                      className={`flex items-start justify-between gap-3 rounded-xl border p-4 ${
+                        isYou
+                          ? "border-[#6EE7B7]/45 bg-[#6EE7B7]/8"
+                          : "border-sky-300/20 bg-[#071011]/70"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate font-display text-sm font-bold text-white">
+                            {member.fullName}
+                          </p>
+                          {isYou ? (
+                            <span className="rounded bg-[#6EE7B7]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#BFF0D5] uppercase">
+                              You
+                            </span>
                           ) : null}
                         </div>
-                      ) : null}
-                    </article>
+                        <p className="mt-1 font-mono-hud text-[11px] text-[#D4B074]">
+                          {member.participantId}
+                        </p>
+                        {member.department || member.yearOfStudy ? (
+                          <p className="mt-0.5 text-xs text-[#94A3B8]">
+                            {[member.department, member.yearOfStudy].filter(Boolean).join(" · ")}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
-            )}
-          </section>
+            </section>
 
-          <aside className="space-y-4 lg:col-span-4">
-            <div className="flex items-center gap-2 text-[#C99A3E]">
+            {/* Your Mission Cart (Non-overlapping) */}
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <ShoppingBag className="h-5 w-5 text-[#D4B074]" />
+                  <div>
+                    <p className="font-mono-hud text-[10px] font-semibold tracking-wider text-[#BFF0D5] uppercase">
+                      Clash-Free Mission Cart
+                    </p>
+                    <h2 className="font-display text-xl font-bold text-white sm:text-2xl">
+                      Your Selected Missions ({selectedEvents.length})
+                    </h2>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {registeredSlugs.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleResetSelection}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300/20 bg-white/5 px-3 py-1.5 text-xs font-semibold text-[#CBD5E1] hover:border-[#6EE7B7] hover:text-white"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Reset to Registered</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={onBackHome}
+                    className="glow-btn-assemble inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+                  >
+                    <span>Browse Missions</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {selectedEvents.length === 0 ? (
+                <div className="profile-celtic-card p-4 text-sm text-[#CBD5E1]">
+                  Your Mission Cart is empty. Click <strong>Browse Missions</strong> to choose the
+                  missions you plan to attend — overlapping time slots are automatically blocked.
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {selectedEvents.map((ev) => (
+                    <article
+                      key={ev.slug}
+                      className="profile-celtic-card flex flex-col justify-between p-2 sm:p-3"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="rounded-md bg-[#6EE7B7]/15 px-2 py-0.5 text-[10px] font-bold text-[#BFF0D5] uppercase">
+                            Day {ev.day} · {ev.mode === "solo" ? "Solo" : "Team"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleEvent(ev)}
+                            aria-label={`Remove ${ev.title}`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 text-[#94A3B8] hover:border-[#D4B074] hover:text-[#D4B074]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <h3 className="font-display mt-2 text-base font-bold text-white">
+                          {ev.title}
+                        </h3>
+                        <div className="mt-1.5 space-y-1 text-xs text-[#CBD5E1]">
+                          <p className="flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5 text-[#6EE7B7]" />
+                            <span>{formatTimeRange(ev)}</span>
+                          </p>
+                          <p className="flex items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5 text-[#D4B074]" />
+                            <span>{ev.venue ?? "TCE Campus"}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between border-t border-sky-300/15 pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => onSelectEvent(ev)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#6EE7B7] hover:underline"
+                        >
+                          <span>Details</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                        {ev.rulebooks?.[0] ? (
+                          <a
+                            href={ev.rulebooks[0].url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#CBD5E1] hover:text-white"
+                          >
+                            <FileText className="h-3 w-3" /> Rulebook
+                          </a>
+                        ) : null}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Right Sidebar: Digital Pass */}
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-4">
+            <div className="flex items-center gap-2 text-[#6EE7B7]">
               <QrCode className="h-5 w-5" />
               <h2 className="font-display text-xl font-bold text-white">Your Digital Pass</h2>
             </div>
 
-            <div className="hud-panel overflow-hidden rounded-2xl">
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+            <div className="profile-celtic-card overflow-hidden">
+              <div className="flex items-center justify-between border-b border-sky-300/20 px-5 py-4">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white p-1">
                     <img
@@ -256,12 +389,12 @@ export function Dashboard({
                   </span>
                   <div className="leading-tight">
                     <p className="font-display text-sm font-bold text-white">{BRAND.name}</p>
-                    <p className="text-[10px] font-semibold text-[#C99A3E] uppercase">
+                    <p className="text-[10px] font-semibold text-[#D4B074] uppercase">
                       Official Entry Pass
                     </p>
                   </div>
                 </div>
-                <ShieldCheck className="h-5 w-5 text-[#2DD4BF]" />
+                <ShieldCheck className="h-5 w-5 text-[#BFF0D5]" />
               </div>
 
               <div className="flex flex-col items-center p-6 text-center">
@@ -279,14 +412,17 @@ export function Dashboard({
                   )}
                 </div>
 
-                <p className="font-mono-hud mt-4 text-base font-bold text-[#C99A3E]">
+                <p className="font-mono-hud mt-4 text-base font-bold text-[#6EE7B7]">
                   {participant.participantId}
                 </p>
                 <p className="font-display mt-1 text-base font-bold text-white">
                   {participant.fullName}
                 </p>
                 <p className="mt-0.5 text-xs text-[#94A3B8]">{participant.collegeName}</p>
-                <p className="mt-4 rounded-lg border border-white/10 bg-[#080B12]/70 px-3.5 py-2 text-[11px] text-[#CBD5E1]">
+                <p className="mt-2 font-mono-hud text-[11px] text-[#BFF0D5]">
+                  {selectedEvents.length} events selected (no clashes)
+                </p>
+                <p className="mt-3 rounded-lg border border-sky-300/20 bg-[#071011]/80 px-3.5 py-2 text-[11px] text-[#CBD5E1]">
                   Carry your valid College ID card along with this view-only pass at{" "}
                   {siteConfig.venue}.
                 </p>

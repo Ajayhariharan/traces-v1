@@ -13,6 +13,7 @@ interface SheetParticipant {
   phoneLast10: string;
   dob: string;
   eventTitles: string[];
+  teamName: string;
   accommodationRequired: string;
   paymentStatus: string;
 }
@@ -106,6 +107,7 @@ function parseRows(values: unknown[][]): SheetParticipant[] {
   const iPhone = col((h) => h === "mobile number" || h === "phone number");
   const iDob = col((h) => h.includes("birth") || h === "dob");
   const iEvents = col((h) => h === "event participation" || h === "events");
+  const iTeam = col((h) => h.includes("team name") || h === "team" || h === "contingent");
   const iTxn = col((h) => h.startsWith("payment transaction id"));
   const iAcc = col((h) => h.startsWith("is accommodation required"));
   if (iId === -1) return [];
@@ -130,6 +132,7 @@ function parseRows(values: unknown[][]): SheetParticipant[] {
         .split(",")
         .map((e) => e.trim())
         .filter(Boolean),
+      teamName: iTeam !== -1 ? String(r[iTeam] ?? "").trim() : "",
       accommodationRequired: iAcc !== -1 ? String(r[iAcc] ?? "").trim() : "",
       paymentStatus: txn ? "submitted" : "pending",
     });
@@ -205,6 +208,22 @@ export function tracesSheetsApiPlugin(): Plugin {
             return;
           }
 
+          const teamMembers = found.teamName
+            ? participants
+                .filter(
+                  (p) =>
+                    p.teamName &&
+                    p.teamName.toLowerCase() === found.teamName.toLowerCase() &&
+                    p.collegeName.toLowerCase() === found.collegeName.toLowerCase()
+                )
+                .map((p) => ({
+                  participantId: p.participantId,
+                  fullName: p.fullName,
+                  department: p.department,
+                  yearOfStudy: p.yearOfStudy,
+                }))
+            : [];
+
           res.statusCode = 200;
           res.end(
             JSON.stringify({
@@ -212,11 +231,14 @@ export function tracesSheetsApiPlugin(): Plugin {
               participant: {
                 participantId: found.participantId,
                 fullName: found.fullName,
+                gender: found.gender,
                 collegeName: found.collegeName,
                 department: found.department,
                 yearOfStudy: found.yearOfStudy,
                 maskedMobile: found.phoneLast10 ? `+91 ••••••${found.phoneLast10.slice(-4)}` : "Not provided",
                 eventTitles: found.eventTitles,
+                teamName: found.teamName || undefined,
+                teamMembers,
                 accommodationRequired: found.accommodationRequired,
                 paymentStatus: found.paymentStatus,
               },

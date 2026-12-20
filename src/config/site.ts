@@ -72,15 +72,24 @@ export const siteConfig = {
   },
   logos: {
     tce: "/brand/tce-logo.png",
-    shristhi: "/brand/shristhi-logo.svg",
+    shristhi: "/brand/shrishti-logo.png",
     traces: "/brand/traces-logo.png",
     tracesTriangle: "/brand/traces-triangle.png",
     tr: "/brand/tr.png",
     ces: "/brand/ces.png",
     logoBg: "/brand/traces-logo-bg.gif",
     heroBg: "/brand/background.jpg",
+    sec2Bg: "/brand/sbg.jpg",
     mountainFg: "/brand/mountain.png",
     stoneFg: "/brand/stone.png",
+    relics: {
+      crystal: "/brand/relics/crystal.png",
+      tablet: "/brand/relics/tablet.png",
+      compass: "/brand/relics/compass.png",
+      scroll: "/brand/relics/scroll.png",
+      key: "/brand/relics/key.png",
+      medallion: "/brand/relics/medallion.png",
+    },
   },
   contact: {
     instagram: {

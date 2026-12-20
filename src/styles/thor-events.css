@@ -1,0 +1,518 @@
+/* ==========================================================================
+   TRACES'27 — Thor / Asgardian Interactive Split Archive (Strictly .thor-events)
+   Master–Detail showcase: browse events on the left, live spotlight stage on the right.
+   ========================================================================== */
+
+.thor-events {
+  --ev-primary: #d4b074;
+  --ev-secondary: #6ee7b7;
+  --ev-bg: #070c0d;
+  --ev-bg-alt: #0c1517;
+  --ev-surface: rgba(14, 24, 26, 0.88);
+  --ev-surface-strong: #101b1d;
+  --ev-surface-hover: rgba(20, 34, 36, 0.94);
+  --ev-border: rgba(161, 208, 181, 0.2);
+  --ev-text: #f2ece1;
+  --ev-text-secondary: #cfd9d2;
+  --ev-text-muted: #8fa39a;
+  --ev-glow: rgba(110, 231, 183, 0.12);
+  --ev-gold-glow: rgba(201, 166, 107, 0.14);
+  --ev-grid-line: rgba(161, 208, 181, 0.032);
+  --ev-halftone: rgba(201, 166, 107, 0.045);
+
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  background: transparent;
+  color: var(--ev-text);
+  overflow-x: hidden;
+}
+
+[data-theme="light"] .thor-events {
+  --ev-primary: #b45309;
+  --ev-secondary: #0284c7;
+  --ev-bg: #f4f6fb;
+  --ev-bg-alt: #e9eef7;
+  --ev-surface: rgba(255, 255, 255, 0.95);
+  --ev-surface-strong: #ffffff;
+  --ev-surface-hover: #f8fafc;
+  --ev-border: rgba(15, 23, 42, 0.14);
+  --ev-text: #0f172a;
+  --ev-text-secondary: #334155;
+  --ev-text-muted: #475569;
+  --ev-glow: rgba(2, 132, 199, 0.14);
+  --ev-gold-glow: rgba(180, 83, 9, 0.1);
+  --ev-grid-line: rgba(15, 23, 42, 0.045);
+  --ev-halftone: rgba(180, 83, 9, 0.07);
+}
+
+/* Layered storm backdrop */
+.thor-events__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.thor-events__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, var(--ev-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ev-grid-line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, #000 35%, transparent 100%);
+}
+
+.thor-events__halftone {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--ev-halftone) 1.2px, transparent 1.2px);
+  background-size: 16px 16px;
+  opacity: 0.85;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent 55%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent 55%);
+}
+
+.thor-events__orb-left {
+  position: absolute;
+  top: -120px;
+  left: -140px;
+  width: 520px;
+  height: 520px;
+  border-radius: 9999px;
+  filter: blur(95px);
+  background: radial-gradient(circle, var(--ev-glow) 0%, transparent 70%);
+}
+
+.thor-events__orb-right {
+  position: absolute;
+  top: 140px;
+  right: -140px;
+  width: 480px;
+  height: 480px;
+  border-radius: 9999px;
+  filter: blur(95px);
+  background: radial-gradient(circle, var(--ev-gold-glow) 0%, transparent 70%);
+}
+
+/* Header */
+.thor-events__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ev-primary);
+}
+
+.thor-events__diamond {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background-color: var(--ev-primary);
+}
+
+.thor-events__title {
+  color: var(--ev-text);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  text-shadow: 3px 3px 0 rgba(56, 189, 248, 0.18);
+}
+
+.thor-events__search {
+  width: 100%;
+  height: 42px;
+  padding: 0 1rem 0 2.6rem;
+  background-color: var(--ev-surface);
+  border: 1.5px solid var(--ev-border);
+  color: var(--ev-text);
+  font-size: 0.85rem;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  backdrop-filter: blur(8px);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.thor-events__search::placeholder {
+  color: var(--ev-text-muted);
+}
+
+.thor-events__search:focus {
+  outline: none;
+  border-color: var(--ev-secondary);
+  box-shadow: 0 0 0 2px var(--ev-glow);
+}
+
+/* Cluster Tab Rail */
+.thor-events__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.thor-events__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.4rem 0.9rem;
+  border: 1.5px solid var(--ev-border);
+  background-color: var(--ev-surface);
+  color: var(--ev-text-secondary);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  backdrop-filter: blur(8px);
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.thor-events__tab:hover {
+  border-color: var(--ev-secondary);
+  color: var(--ev-text);
+  transform: translateY(-1px);
+}
+
+.thor-events__tab--active {
+  background-color: var(--ev-primary);
+  border-color: var(--ev-primary);
+  color: #060914;
+}
+
+[data-theme="light"] .thor-events__tab--active {
+  color: #ffffff;
+}
+
+.thor-events__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--ev-border);
+  background: transparent;
+  color: var(--ev-text-secondary);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.thor-events__chip--active-day {
+  background-color: var(--ev-secondary);
+  border-color: var(--ev-secondary);
+  color: #05070f;
+}
+
+.thor-events__chip--active-mode {
+  background-color: var(--ev-primary);
+  border-color: var(--ev-primary);
+  color: #05070f;
+}
+
+[data-theme="light"] .thor-events__chip--active-day,
+[data-theme="light"] .thor-events__chip--active-mode {
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   SPLIT ARCHIVE: Left Selector Spine + Right Sticky Spotlight Stage
+   ========================================================================== */
+.thor-archive {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .thor-archive {
+    grid-template-columns: minmax(280px, 0.27fr) minmax(0, 0.73fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: stretch;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+  }
+}
+
+/* Left Column: Stacked Ancient Parchment Scroll Rail */
+.thor-archive__rail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  border: none;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0.25rem;
+}
+
+@media (min-width: 1024px) {
+  .thor-archive__rail {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(196, 164, 118, 0.35) transparent;
+  }
+}
+
+.thor-archive__item {
+  --ev-text-muted: #4b3928;
+  --ev-primary: #7c4a1d;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 76px;
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  color: #1c140d;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 16px 28px;
+  border-image-source: url("/brand/mission-scroll.png");
+  border-image-slice: 88 90 88 90 fill;
+  border-image-repeat: stretch;
+  background: transparent;
+  filter: brightness(0.8) saturate(0.92) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+  transition:
+    filter 170ms ease,
+    transform 170ms ease;
+}
+
+.thor-archive__item:hover {
+  filter: brightness(0.94) saturate(1) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.62));
+  transform: translateX(4px);
+}
+
+.thor-archive__item--active {
+  --ev-text-muted: #46362c;
+  --ev-primary: #0e5c4a;
+  color: #16110e;
+  filter: brightness(1) saturate(1) drop-shadow(0 10px 22px rgba(0, 0, 0, 0.72));
+  transform: translateX(6px);
+}
+
+.thor-archive__item--active:hover {
+  filter: brightness(1.03) saturate(1) drop-shadow(0 10px 22px rgba(0, 0, 0, 0.72));
+}
+
+.thor-archive__item-num {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #4f3d33;
+  min-width: 24px;
+}
+
+.thor-archive__item--active .thor-archive__item-num {
+  color: #0e5c4a;
+}
+
+/* Outer 9-slice Scroll Frame (keeps top/bottom wooden rollers pinned while inner dossier scrolls) */
+.thor-stage-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 34px 26px;
+  border-image-source: url("/brand/dossier-scroll.png");
+  border-image-slice: 111 87 111 87 fill;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.72));
+}
+
+@media (min-width: 640px) {
+  .thor-stage-shell {
+    border-width: 44px 36px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .thor-stage-shell {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    align-self: stretch;
+    box-sizing: border-box;
+    border-width: 38px 36px;
+  }
+}
+
+/* Right Column: Scrollable Dossier Content sitting cleanly inside the unfurled parchment scroll */
+.thor-stage {
+  --ev-primary: #573f32;
+  --ev-secondary: #0b4f40;
+  --ev-border: rgba(58, 42, 34, 0.3);
+  --ev-text: #16100c;
+  --ev-text-secondary: #2a1f19;
+  --ev-text-muted: #4a3930;
+
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(78, 59, 49, 0.55) transparent;
+  padding: 0.75rem 0.65rem 1.5rem;
+  color: #16100c;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+@media (min-width: 1024px) {
+  .thor-stage {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  .thor-stage {
+    padding: 0.85rem 1.25rem 1.75rem;
+  }
+}
+
+.thor-stage::before {
+  content: none;
+}
+
+/* Giant watermarked issue number etched in sepia ink */
+.thor-stage__watermark {
+  position: absolute;
+  top: 0;
+  right: 0.75rem;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(4.5rem, 10vw, 8.5rem);
+  font-weight: 800;
+  line-height: 0.9;
+  color: #3c2b22;
+  opacity: 0.1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.thor-stage__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.78rem;
+  border: 1.5px solid #0b4f40;
+  background: rgba(11, 79, 64, 0.12);
+  color: #083d32;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+
+.thor-stage__stat {
+  border: 1px solid rgba(58, 42, 34, 0.32);
+  background: rgba(235, 223, 212, 0.42);
+  border-radius: 3px;
+  padding: 0.75rem 0.85rem;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 242, 0.35);
+}
+
+.thor-stage__stat-label {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #4f3d33;
+}
+
+.thor-stage__btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 42px;
+  padding: 0.6rem 1.35rem;
+  background: linear-gradient(135deg, #0b4f40 0%, #116f59 100%);
+  color: #f7efe0;
+  border: 1px solid #083b2f;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 3px;
+  box-shadow: 0 4px 12px rgba(11, 79, 64, 0.35);
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+.thor-stage__btn-primary:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.thor-stage__btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0.6rem 1.15rem;
+  border: 1.5px solid #7c5b37;
+  background: rgba(255, 248, 234, 0.65);
+  color: #2b2016;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 3px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.thor-stage__btn-secondary:hover {
+  background: rgba(255, 250, 240, 0.92);
+  border-color: #0e5c4a;
+}
+
+.thor-stage__nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  width: 36px;
+  border: 1.5px solid rgba(92, 62, 30, 0.35);
+  background: rgba(255, 248, 234, 0.65);
+  color: #2b2016;
+  border-radius: 3px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.thor-stage__nav-btn:hover {
+  background: #f8f1e3;
+  border-color: #0e5c4a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thor-archive__item,
+  .thor-stage__btn-primary,
+  .thor-events__tab {
+    transition: none !important;
+    transform: none !important;
+  }
+}

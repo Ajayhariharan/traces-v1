@@ -1,0 +1,333 @@
+/* ==========================================================================
+   TRACES'27 — HEIMDALL'S VISION: Guardian of the Bifrost (/venues)
+   Strictly scoped under .heimdall-page so zero other pages are affected.
+   ========================================================================== */
+
+.heimdall-page {
+  --hv-bg: #060b0d;
+  --hv-obsidian: #0a1214;
+  --hv-violet: #0f1e1f;
+  --hv-panel: rgba(12, 22, 24, 0.88);
+  --hv-panel-solid: #0f1b1d;
+  --hv-gold: #d4b074;
+  --hv-gold-dim: #8c6b45;
+  --hv-gold-bright: #f2e6cf;
+  --hv-blue: #6ee7b7;
+  --hv-cyan: #a1d0b5;
+  --hv-purple: #6b8e7e;
+  --hv-emerald: #6ee7b7;
+  --hv-text: #f2ece1;
+  --hv-text-secondary: #cfd9d2;
+  --hv-text-muted: #8fa39a;
+  --hv-border: rgba(201, 166, 107, 0.28);
+
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  background: transparent;
+  color: var(--hv-text);
+  overflow-x: clip;
+  font-family: "Plus Jakarta Sans", "Noto Sans Tamil", system-ui, sans-serif;
+}
+
+.hv-font-hero {
+  font-family: "Cinzel Decorative", "Cinzel", Georgia, serif;
+}
+
+.hv-font-sub {
+  font-family: "Cinzel", Georgia, serif;
+}
+
+.hv-font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Heimdall Title */
+.hv-title {
+  font-family: "Cinzel Decorative", "Cinzel", Georgia, serif;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  line-height: 1.08;
+  background: linear-gradient(180deg, #fff1ba 0%, #ffd166 55%, #b98b3d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Keep light-mode global text overrides from breaking dark Heimdall panels */
+[data-theme="light"] .heimdall-page .text-white {
+  color: #f8fafc !important;
+}
+[data-theme="light"] .heimdall-page .text-\[\#CBD5E1\],
+[data-theme="light"] .heimdall-page .text-\[\#C4C8D8\] {
+  color: #c4c8d8 !important;
+}
+[data-theme="light"] .heimdall-page .text-\[\#94A3B8\] {
+  color: #94a3b8 !important;
+}
+
+/* Rotating Eye Animations */
+@keyframes hv-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hv-spin-rev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes hv-load-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+@keyframes hv-intro-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.hv-ring-cw {
+  transform-origin: 50% 50%;
+  animation: hv-spin-slow 28s linear infinite;
+}
+
+.hv-ring-ccw {
+  transform-origin: 50% 50%;
+  animation: hv-spin-rev 42s linear infinite;
+}
+
+.hv-loading-sweep {
+  animation: hv-load-bar 1.8s ease-in-out infinite;
+}
+
+/* Lightweight skippable entrance overlay */
+.hv-intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 48%, #210b3d 0%, #070311 72%);
+  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hv-intro-overlay--exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Golden Rune Viewer Frame — decorative corners strictly pointer-events: none */
+.hv-viewer-frame {
+  position: relative;
+  border: 1.5px solid rgba(255, 209, 102, 0.34);
+  border-radius: 12px;
+  background: #070311;
+  overflow: hidden;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.65),
+    0 0 36px rgba(0, 212, 255, 0.08);
+}
+
+.hv-viewer-corner {
+  position: absolute;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  border-color: #ffd166;
+}
+
+.hv-viewer-corner--tl {
+  top: 6px;
+  left: 6px;
+  border-top: 2px solid #ffd166;
+  border-left: 2px solid #ffd166;
+}
+
+.hv-viewer-corner--tr {
+  top: 6px;
+  right: 6px;
+  border-top: 2px solid #ffd166;
+  border-right: 2px solid #ffd166;
+}
+
+.hv-viewer-corner--bl {
+  bottom: 6px;
+  left: 6px;
+  border-bottom: 2px solid #ffd166;
+  border-left: 2px solid #ffd166;
+}
+
+.hv-viewer-corner--br {
+  bottom: 6px;
+  right: 6px;
+  border-bottom: 2px solid #ffd166;
+  border-right: 2px solid #ffd166;
+}
+
+.hv-viewer-frame:fullscreen {
+  border-radius: 0;
+  border: none;
+  width: 100vw;
+  height: 100vh;
+}
+
+.heimdall-campus-viewer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #070311;
+}
+
+/* Panels */
+.hv-panel {
+  border: 1px solid var(--hv-border);
+  border-radius: 12px;
+  background: var(--hv-panel);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.hv-venue-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.68rem 0.78rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.025);
+  text-align: left;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.hv-venue-item:hover {
+  background: rgba(255, 209, 102, 0.08);
+  border-color: rgba(255, 209, 102, 0.25);
+  transform: translateX(2px);
+}
+
+.hv-venue-item--active {
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.16), rgba(0, 212, 255, 0.08));
+  border-color: rgba(255, 209, 102, 0.48);
+  border-left-color: #ffd166;
+}
+
+/* Controls & pills */
+.hv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid rgba(255, 209, 102, 0.28);
+  border-radius: 9999px;
+  background: rgba(10, 8, 20, 0.75);
+  color: #c4c8d8;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.hv-pill:hover {
+  border-color: #ffd166;
+  color: #fff1ba;
+}
+
+.hv-pill--active {
+  background: rgba(255, 209, 102, 0.2);
+  border-color: #ffd166;
+  color: #ffd166;
+}
+
+.hv-pill--cyan {
+  border-color: rgba(0, 212, 255, 0.45);
+  color: #4de8ff;
+}
+
+.hv-pill--cyan:hover {
+  background: rgba(0, 212, 255, 0.14);
+}
+
+.hv-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.55rem 1.05rem;
+  border-radius: 8px;
+  background: #ffd166;
+  color: #070311;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.hv-btn-gold:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* Search Input */
+.hv-search {
+  width: 100%;
+  height: 40px;
+  padding: 0 2.2rem 0 2.4rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 209, 102, 0.28);
+  background: rgba(7, 3, 17, 0.8);
+  color: #f8fafc;
+  font-size: 0.82rem;
+}
+
+.hv-search::placeholder {
+  color: #94a3b8;
+}
+
+.hv-search:focus {
+  outline: none;
+  border-color: #00d4ff;
+  box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hv-ring-cw,
+  .hv-ring-ccw,
+  .hv-loading-sweep,
+  .hv-intro-overlay {
+    animation: none !important;
+    transition: none !important;
+  }
+}
