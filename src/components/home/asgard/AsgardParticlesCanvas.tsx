@@ -47,8 +47,11 @@ export function AsgardParticlesCanvas({
     const prefersReduced = Boolean(
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     );
+    const q = document.documentElement.dataset.quality;
+    const qScale = q === "REDUCED_MOTION" ? 0 : q === "LITE" ? 0.35 : q === "BALANCED" ? 0.65 : 1;
     const w0 = window.innerWidth;
-    const maxParticles = prefersReduced ? 0 : w0 >= 1440 ? 140 : w0 >= 1024 ? 95 : 42;
+    const baseMax = prefersReduced ? 0 : w0 >= 1440 ? 140 : w0 >= 1024 ? 95 : 42;
+    const maxParticles = Math.round(baseMax * qScale);
 
     const rng = mulberry32(20270123);
     const pool: SeedParticle[] = Array.from({ length: maxParticles }, (_, i) => ({
@@ -63,7 +66,8 @@ export function AsgardParticlesCanvas({
       bright: rng() < 0.28,
     }));
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dprCap = q === "LITE" ? 1 : q === "BALANCED" ? 1.25 : 1.5;
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     let width = 1;
     let height = 1;
     let progress = 0;
@@ -176,7 +180,11 @@ export function AsgardParticlesCanvas({
 
     controllerRef.current = {
       setProgress: (p: number) => {
-        progress = Math.max(0, Math.min(1, p));
+        const next = Math.max(0, Math.min(1, p));
+        if (Math.abs(next - progress) < 0.0005 && (next === 0 || next === 1 || progress === next)) {
+          return;
+        }
+        progress = next;
         draw(progress);
       },
     };

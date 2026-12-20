@@ -1153,7 +1153,7 @@ export function Home({
             type="button"
             onClick={handleEnterSecondSection}
             aria-label="Scroll to enter the temple gate"
-            className="absolute bottom-6 left-1/2 z-30 inline-flex -translate-x-1/2 cursor-pointer flex-col items-center gap-0.5 text-[11px] font-medium tracking-[0.22em] text-[#CBD5E1]/80 uppercase transition-colors hover:text-[#67E8F9]"
+            className="absolute bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] left-1/2 z-30 inline-flex -translate-x-1/2 cursor-pointer flex-col items-center gap-0.5 text-[11px] font-medium tracking-[0.22em] text-[#CBD5E1]/80 uppercase transition-colors hover:text-[#67E8F9] sm:bottom-6"
           >
             <span>Scroll</span>
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -1191,7 +1191,7 @@ export function Home({
               type="button"
               onClick={handleScrollToHighlights}
               aria-label="Scroll down to highlights"
-              className="absolute bottom-6 left-1/2 inline-flex -translate-x-1/2 cursor-pointer flex-col items-center gap-0.5 text-[11px] font-medium tracking-wider text-[#A1D0B5] uppercase transition-colors hover:text-[#6EE7B7]"
+              className="absolute bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] left-1/2 inline-flex -translate-x-1/2 cursor-pointer flex-col items-center gap-0.5 text-[11px] font-medium tracking-wider text-[#A1D0B5] uppercase transition-colors hover:text-[#6EE7B7] sm:bottom-6"
             >
               <span>Highlights</span>
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -1219,7 +1219,7 @@ export function Home({
             >
               {/* 16:9 aligned wrapper so building, dome, terrace masks & energy paths stay pixel-locked at any screen size */}
               <div
-                className="asgard-top-feather relative"
+                className="relative"
                 style={{
                   position: "absolute",
                   top: "50%",
@@ -1237,10 +1237,15 @@ export function Home({
                   className="absolute inset-0 h-full w-full select-none"
                 />
 
-                {/* Layer 2: Live blinking stars & drifting clouds in upper sky */}
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-[48%] overflow-hidden opacity-65 mix-blend-screen">
-                  <SkyAtmosphere />
-                </div>
+                {/* Lightweight top edge gradient blend (replaces expensive per-frame CSS mask-image during pullback) */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[14%]"
+                  style={{
+                    background:
+                      "linear-gradient(to bottom, #050a14 0%, rgba(5, 10, 20, 0.55) 45%, transparent 100%)",
+                  }}
+                />
 
                 {/* Temporary subtle darkening overlay that lifts during Phase 01 awakening */}
                 <div
@@ -1434,22 +1439,22 @@ export function Home({
               </div>
             </div>
 
-            {/* Classic Mythic Editorial Caption on left shadowed stone wall */}
+            {/* Classic Mythic Editorial Caption — centered safe-area top on mobile, left wall on desktop */}
             <div
               ref={doorCaptionRef}
-              className="absolute top-1/2 left-[6%] hidden max-w-[260px] -translate-y-1/2 text-left md:block"
+              className="absolute inset-x-5 top-[14%] text-center md:inset-x-auto md:top-1/2 md:left-[6%] md:max-w-[260px] md:-translate-y-1/2 md:text-left"
             >
               <p className="font-mono-hud text-[10px] font-semibold tracking-[0.26em] text-[#6EE7B7] uppercase">
                 {BRAND.name} · Madurai
               </p>
-              <h3 className="mt-3 font-display text-2xl leading-tight font-bold text-[#F2ECE1] drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] lg:text-3xl">
+              <h3 className="mt-2 font-display text-xl leading-tight font-bold text-[#F2ECE1] drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] sm:text-2xl md:mt-3 lg:text-3xl">
                 Two days.
                 <br />
                 Nine clubs.
                 <br />
                 One arena.
               </h3>
-              <p className="mt-4 font-mono-hud text-[10px] tracking-[0.22em] text-[#D4B074] uppercase">
+              <p className="mt-3 font-mono-hud text-[10px] tracking-[0.22em] text-[#D4B074] uppercase md:mt-4">
                 Scroll To Enter
               </p>
             </div>

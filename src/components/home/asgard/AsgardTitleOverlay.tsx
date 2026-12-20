@@ -47,7 +47,7 @@ export function AsgardTitleOverlay({
             left: "8%",
             width: "29%",
             bottom: "10%",
-            fontSize: "clamp(2.2rem, 6.2vw, 6.6rem)",
+            fontSize: "clamp(1.38rem, 6.2vw, 6.6rem)",
           }}
         >
           <span className="inline-flex">
@@ -71,7 +71,7 @@ export function AsgardTitleOverlay({
             right: "8%",
             width: "29%",
             bottom: "10%",
-            fontSize: "clamp(2.2rem, 6.2vw, 6.6rem)",
+            fontSize: "clamp(1.38rem, 6.2vw, 6.6rem)",
           }}
         >
           <span className="inline-flex">
@@ -97,7 +97,7 @@ export function AsgardTitleOverlay({
         <div
           ref={(el) => { refsObj.current.tceGroup = el; }}
           className="asgard-word-group relative inline-flex items-center justify-center"
-          style={{ fontSize: "clamp(2.2rem, 6.2vw, 6.6rem)" }}
+          style={{ fontSize: "clamp(1.38rem, 6.2vw, 6.6rem)" }}
         >
           <span
             ref={(el) => { refsObj.current.tceOutline = el; }}
@@ -124,14 +124,14 @@ export function AsgardTitleOverlay({
         <div className="relative inline-block">
           <div
             className="asgard-gold-text text-center"
-            style={{ fontSize: "clamp(2.2rem, 6.2vw, 6.6rem)" }}
+            style={{ fontSize: "clamp(1.38rem, 6.2vw, 6.6rem)" }}
           >
             IT&apos;S TCE FEST
           </div>
           <div
             ref={(el) => { refsObj.current.shineOverlay = el; }}
             className="asgard-shine-text pointer-events-none absolute inset-0 text-center"
-            style={{ fontSize: "clamp(2.2rem, 6.2vw, 6.6rem)" }}
+            style={{ fontSize: "clamp(1.38rem, 6.2vw, 6.6rem)" }}
           >
             IT&apos;S TCE FEST
           </div>

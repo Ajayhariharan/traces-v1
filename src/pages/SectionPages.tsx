@@ -455,7 +455,7 @@ export function EventsPage({
   };
 
   return (
-    <main className="thor-events flex flex-col pt-18 pb-4 sm:pt-20 lg:h-[100dvh] lg:overflow-hidden">
+    <main className="thor-events flex flex-col pt-18 pb-24 sm:pt-20 lg:h-[100dvh] lg:overflow-hidden lg:pb-4">
       <div className="thor-events__backdrop" aria-hidden="true">
         <div className="thor-events__grid" />
         <div className="thor-events__halftone" />
@@ -633,7 +633,7 @@ export function EventsPage({
               <section
                 ref={stageRef}
                 aria-label={`Spotlight: ${activeEvent.title}`}
-                className="thor-stage parchment-scroll flex h-full min-h-0 flex-col overflow-y-auto"
+                className="thor-stage parchment-scroll flex flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto"
               >
               <span className="thor-stage__watermark" aria-hidden="true">
                 {String(activeIndex + 1).padStart(2, "0")}

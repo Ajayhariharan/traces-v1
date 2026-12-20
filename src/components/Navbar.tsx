@@ -15,7 +15,7 @@ export function Navbar({
   return (
     <header
       style={{ backgroundColor: "transparent" }}
-      className={`fixed inset-x-0 top-0 w-full ${sidebarOpen ? "z-[60]" : "z-40"}`}
+      className={`safe-top-pad fixed inset-x-0 top-0 w-full ${sidebarOpen ? "z-[60]" : "z-40"}`}
     >
       <div className="flex h-16 w-full items-center justify-between gap-3 px-4 sm:h-20 sm:px-6">
         {/* Top-Left Fixed: TRACES Triangle Logo + Current Page Title */}

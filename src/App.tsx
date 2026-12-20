@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomNav } from "@/components/BottomNav";
 import { CustomCursor } from "@/components/CustomCursor";
+import { TouchRipple } from "@/components/TouchRipple";
+import { useAdaptiveQuality } from "@/lib/adaptiveQuality";
 import { EventModal } from "@/components/EventModal";
 import { type SharedPointer } from "@/components/LightingCursor";
 import { OdinforceIntro } from "@/components/OdinforceIntro";
@@ -73,6 +75,7 @@ function shouldPlayInitialIntro(): boolean {
 
 export default function App() {
   const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlayInitialIntro());
+  useAdaptiveQuality();
   const [introExiting, setIntroExiting] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
@@ -460,8 +463,9 @@ export default function App() {
         onAuthenticated={handleAuthenticated}
       />
 
-      {/* Thor lightning + trailing sparks cursor across all pages */}
+      {/* Thor lightning + trailing sparks cursor (desktop fine pointer) & touch ripple (mobile) */}
       {showIntro ? null : <CustomCursor pointerRef={pointerRef} />}
+      {showIntro ? null : <TouchRipple />}
       </div>
     </>
   );

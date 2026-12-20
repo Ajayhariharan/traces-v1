@@ -78,21 +78,27 @@ export function AsgardEnergySvg({
         </linearGradient>
       </defs>
 
-      {/* Subtle dome rim illumination during Phase 03–05 */}
+      {/* Subtle dome rim illumination during Phase 03–05 (GPU-friendly layered strokes) */}
       <g ref={(el) => { refsObj.current.domeGlow = el; }} opacity={0}>
         <path
           d="M 676 190 Q 702 112 800 84 Q 898 112 924 190"
-          stroke="#F4D17A"
-          strokeWidth="12"
-          strokeOpacity="0.28"
+          stroke="#D6A447"
+          strokeWidth="16"
+          strokeOpacity="0.16"
           strokeLinecap="round"
-          filter="url(#asgard-glow-soft)"
+        />
+        <path
+          d="M 676 190 Q 702 112 800 84 Q 898 112 924 190"
+          stroke="#F4D17A"
+          strokeWidth="7"
+          strokeOpacity="0.32"
+          strokeLinecap="round"
         />
         <path
           d="M 676 190 Q 702 112 800 84 Q 898 112 924 190"
           stroke="#FFF0BC"
           strokeWidth="2"
-          strokeOpacity="0.78"
+          strokeOpacity="0.82"
           strokeLinecap="round"
         />
       </g>
@@ -103,33 +109,32 @@ export function AsgardEnergySvg({
           ref={(el) => { if (el) refsObj.current.terraceLeft[0] = el; }}
           d={TERRACE_LEFT_D}
           stroke="#D6A447"
-          strokeWidth="12"
-          strokeOpacity="0.42"
+          strokeWidth="14"
+          strokeOpacity="0.22"
           strokeLinecap="round"
-          filter="url(#asgard-glow-soft)"
         />
         <path
           ref={(el) => { if (el) refsObj.current.terraceLeft[1] = el; }}
           d={TERRACE_LEFT_D}
           stroke="#F4D17A"
-          strokeWidth="3.2"
+          strokeWidth="3.6"
+          strokeOpacity="0.85"
           strokeLinecap="round"
         />
         <path
           ref={(el) => { if (el) refsObj.current.terraceLeft[2] = el; }}
           d={TERRACE_LEFT_D}
           stroke="#FFF9E8"
-          strokeWidth="1.4"
+          strokeWidth="1.5"
           strokeLinecap="round"
         />
         <path
           ref={(el) => { if (el) refsObj.current.terraceLeft[3] = el; }}
           d={TERRACE_LEFT_SPARK_D}
           stroke="#87E7FF"
-          strokeWidth="1"
-          strokeOpacity="0.75"
+          strokeWidth="1.1"
+          strokeOpacity="0.72"
           strokeLinecap="round"
-          filter="url(#asgard-glow-tight)"
         />
       </g>
 
@@ -139,33 +144,32 @@ export function AsgardEnergySvg({
           ref={(el) => { if (el) refsObj.current.terraceRight[0] = el; }}
           d={TERRACE_RIGHT_D}
           stroke="#D6A447"
-          strokeWidth="12"
-          strokeOpacity="0.42"
+          strokeWidth="14"
+          strokeOpacity="0.22"
           strokeLinecap="round"
-          filter="url(#asgard-glow-soft)"
         />
         <path
           ref={(el) => { if (el) refsObj.current.terraceRight[1] = el; }}
           d={TERRACE_RIGHT_D}
           stroke="#F4D17A"
-          strokeWidth="3.2"
+          strokeWidth="3.6"
+          strokeOpacity="0.85"
           strokeLinecap="round"
         />
         <path
           ref={(el) => { if (el) refsObj.current.terraceRight[2] = el; }}
           d={TERRACE_RIGHT_D}
           stroke="#FFF9E8"
-          strokeWidth="1.4"
+          strokeWidth="1.5"
           strokeLinecap="round"
         />
         <path
           ref={(el) => { if (el) refsObj.current.terraceRight[3] = el; }}
           d={TERRACE_RIGHT_SPARK_D}
           stroke="#87E7FF"
-          strokeWidth="1"
-          strokeOpacity="0.75"
+          strokeWidth="1.1"
+          strokeOpacity="0.72"
           strokeLinecap="round"
-          filter="url(#asgard-glow-tight)"
         />
       </g>
 
@@ -175,17 +179,17 @@ export function AsgardEnergySvg({
           ref={(el) => { if (el) refsObj.current.climbLeft[0] = el; }}
           d={CLIMB_LEFT_D}
           stroke="#D6A447"
-          strokeWidth="14"
-          strokeOpacity="0.46"
+          strokeWidth="16"
+          strokeOpacity="0.24"
           strokeLinecap="round"
           strokeLinejoin="round"
-          filter="url(#asgard-glow-soft)"
         />
         <path
           ref={(el) => { if (el) refsObj.current.climbLeft[1] = el; }}
           d={CLIMB_LEFT_D}
           stroke="#F4D17A"
-          strokeWidth="3.2"
+          strokeWidth="3.6"
+          strokeOpacity="0.88"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -193,7 +197,7 @@ export function AsgardEnergySvg({
           ref={(el) => { if (el) refsObj.current.climbLeft[2] = el; }}
           d={CLIMB_LEFT_D}
           stroke="#FFF9E8"
-          strokeWidth="1.5"
+          strokeWidth="1.6"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -201,11 +205,10 @@ export function AsgardEnergySvg({
           ref={(el) => { if (el) refsObj.current.climbLeft[3] = el; }}
           d={CLIMB_LEFT_SPARK_D}
           stroke="#87E7FF"
-          strokeWidth="1.1"
-          strokeOpacity="0.78"
+          strokeWidth="1.2"
+          strokeOpacity="0.76"
           strokeLinecap="round"
           strokeLinejoin="round"
-          filter="url(#asgard-glow-tight)"
         />
       </g>
 
@@ -215,17 +218,17 @@ export function AsgardEnergySvg({
           ref={(el) => { if (el) refsObj.current.climbRight[0] = el; }}
           d={CLIMB_RIGHT_D}
           stroke="#D6A447"
-          strokeWidth="14"
-          strokeOpacity="0.46"
+          strokeWidth="16"
+          strokeOpacity="0.24"
           strokeLinecap="round"
           strokeLinejoin="round"
-          filter="url(#asgard-glow-soft)"
         />
         <path
           ref={(el) => { if (el) refsObj.current.climbRight[1] = el; }}
           d={CLIMB_RIGHT_D}
           stroke="#F4D17A"
-          strokeWidth="3.2"
+          strokeWidth="3.6"
+          strokeOpacity="0.88"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -233,7 +236,7 @@ export function AsgardEnergySvg({
           ref={(el) => { if (el) refsObj.current.climbRight[2] = el; }}
           d={CLIMB_RIGHT_D}
           stroke="#FFF9E8"
-          strokeWidth="1.5"
+          strokeWidth="1.6"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -241,11 +244,10 @@ export function AsgardEnergySvg({
           ref={(el) => { if (el) refsObj.current.climbRight[3] = el; }}
           d={CLIMB_RIGHT_SPARK_D}
           stroke="#87E7FF"
-          strokeWidth="1.1"
-          strokeOpacity="0.78"
+          strokeWidth="1.2"
+          strokeOpacity="0.76"
           strokeLinecap="round"
           strokeLinejoin="round"
-          filter="url(#asgard-glow-tight)"
         />
       </g>
 
@@ -255,22 +257,9 @@ export function AsgardEnergySvg({
         opacity={0}
         style={{ transformOrigin: "800px 48px" }}
       >
-        <rect
-          x="774"
-          y="-220"
-          width="52"
-          height="268"
-          fill="url(#asgard-beam-grad)"
-          filter="url(#asgard-glow-soft)"
-        />
-        <rect
-          x="796"
-          y="-220"
-          width="8"
-          height="268"
-          fill="url(#asgard-beam-grad)"
-        />
-        <rect x="798.5" y="-220" width="3" height="268" fill="#FFFDF5" opacity="0.9" />
+        <rect x="768" y="-220" width="64" height="268" fill="url(#asgard-beam-grad)" opacity="0.55" />
+        <rect x="794" y="-220" width="12" height="268" fill="url(#asgard-beam-grad)" />
+        <rect x="798.5" y="-220" width="3" height="268" fill="#FFFDF5" opacity="0.92" />
       </g>
 
       {/* Phase 04: Restrained radial shockwave centered on finial tip (800, 48) */}
@@ -283,7 +272,6 @@ export function AsgardEnergySvg({
         stroke="#FFF0BC"
         strokeWidth="2.5"
         opacity={0}
-        filter="url(#asgard-glow-tight)"
         style={{ transformOrigin: "800px 48px" }}
       />
 
@@ -293,8 +281,8 @@ export function AsgardEnergySvg({
         opacity={0}
         style={{ transformOrigin: "800px 48px" }}
       >
-        <circle cx="800" cy="48" r="56" fill="url(#asgard-sphere-grad)" />
-        <circle cx="800" cy="48" r="10" fill="#FFFDF5" filter="url(#asgard-glow-tight)" />
+        <circle cx="800" cy="48" r="58" fill="url(#asgard-sphere-grad)" />
+        <circle cx="800" cy="48" r="10" fill="#FFFDF5" />
         <path
           d="M 762 48 A 38 14 0 0 1 838 48"
           stroke="#FFF0BC"

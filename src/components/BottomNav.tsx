@@ -70,7 +70,7 @@ export function BottomNav({
     return (
       <nav
         aria-label="Primary navigation toggle"
-        className="fixed right-4 bottom-4 z-40 sm:right-5 sm:bottom-5"
+        className="fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 sm:right-5 sm:bottom-5"
       >
         <button
           type="button"
@@ -94,7 +94,7 @@ export function BottomNav({
   return (
     <nav
       aria-label="Primary bottom navigation"
-      className="pointer-events-none fixed right-4 bottom-4 z-40 flex items-center sm:right-5 sm:bottom-5"
+      className="pointer-events-none fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex items-center sm:right-5 sm:bottom-5"
     >
       <div
         style={{
@@ -103,9 +103,9 @@ export function BottomNav({
           boxShadow:
             "0 20px 44px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.08)",
         }}
-        className="pointer-events-auto flex h-[58px] items-center gap-1 rounded-full border border-white/18 p-1.5 backdrop-blur-2xl sm:h-[62px]"
+        className="pointer-events-auto flex h-[52px] items-center gap-0.5 rounded-full border border-white/18 p-1 backdrop-blur-2xl sm:h-[62px] sm:gap-1 sm:p-1.5"
       >
-        <div className="relative h-full w-[308px] sm:w-[392px]">
+        <div className="relative h-full w-[min(308px,calc(100vw-7.75rem))] sm:w-[392px]">
           {/* Sliding frosted glass active pill */}
           <div
             aria-hidden="true"
@@ -165,7 +165,7 @@ export function BottomNav({
           onClick={() => setHidden(true)}
           aria-label="Hide navigation bar"
           title="Hide navigation bar"
-          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/8 text-[#CBD5E1] transition-colors hover:bg-white/16 hover:text-white"
+          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/8 text-[#CBD5E1] transition-colors hover:bg-white/16 hover:text-white sm:h-9 sm:w-9"
         >
           <ChevronRight className="h-4 w-4" />
         </button>

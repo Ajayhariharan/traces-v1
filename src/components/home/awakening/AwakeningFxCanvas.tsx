@@ -69,7 +69,9 @@ export function AwakeningFxCanvas({
     if (!ctx) return;
 
     const isMobile = window.innerWidth < 768;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const q = document.documentElement.dataset.quality;
+    const dprCap = q === "LITE" ? 1 : q === "BALANCED" ? 1.25 : 1.5;
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     let width = Math.max(1, window.innerWidth);
     let height = Math.max(1, window.innerHeight);
 
