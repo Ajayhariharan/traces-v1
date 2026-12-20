@@ -1,0 +1,379 @@
+/* ==========================================================================
+   TRACES'27 — THE WORTHINESS TEST (Interactive Cinematic Loading Screen)
+   Strictly scoped to .worthiness-* so no other route or page is affected.
+   ========================================================================== */
+
+.worthiness-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: #02050b;
+  color: #f2e8d5;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: var(--font-display, "Cinzel", Georgia, serif);
+}
+
+/* Layered storm environment backdrop (subtle camera push-in during charge) */
+.worthiness-scene {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 52%;
+  will-change: transform, opacity;
+}
+
+.worthiness-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+  pointer-events: none;
+  filter: brightness(0.86) contrast(1.08) saturate(0.95);
+}
+
+/* Fallback CSS storm backdrop shown while/if raster plate fails to load */
+.worthiness-bg-fallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 68% 42% at 50% 24%, rgba(28, 74, 118, 0.42) 0%, transparent 72%),
+    radial-gradient(ellipse 56% 24% at 50% 62%, rgba(20, 48, 78, 0.35) 0%, transparent 70%),
+    linear-gradient(180deg, #02050b 0%, #061120 32%, #0a1b2d 58%, #02050b 100%);
+}
+
+/* Dark cinematic lower gradient & subtle vignette for strong gold typography contrast */
+.worthiness-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 72% at 50% 42%, transparent 25%, rgba(2, 5, 11, 0.72) 82%, #02050b 100%),
+    linear-gradient(
+      180deg,
+      rgba(2, 5, 11, 0.55) 0%,
+      transparent 16%,
+      transparent 56%,
+      rgba(2, 5, 11, 0.72) 74%,
+      rgba(2, 5, 11, 0.96) 90%,
+      #02050b 100%
+    );
+}
+
+/* Top branding: TRACES'27 with flanking thin gold rules */
+.worthiness-brand {
+  position: absolute;
+  top: max(18px, calc(env(safe-area-inset-top, 0px) + 3.5vh));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(10px, 2vw, 22px);
+  pointer-events: none;
+}
+
+.worthiness-brand__rule {
+  width: clamp(28px, 4.5vw, 64px);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(231, 188, 104, 0.85) 100%
+  );
+}
+
+.worthiness-brand__rule--right {
+  background: linear-gradient(
+    90deg,
+    rgba(231, 188, 104, 0.85) 0%,
+    transparent 100%
+  );
+}
+
+.worthiness-brand__text {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(0.75rem, 1.35vw, 1.15rem);
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  color: #f4d898;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 2px 14px rgba(2, 5, 11, 0.95);
+}
+
+/* Independent photorealistic Mjölnir resting on the cracked stone */
+.worthiness-hammer-anchor {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: clamp(210px, 34vw, 490px);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -52%);
+  transform-origin: 48% 66%;
+  z-index: 16;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+.worthiness-hammer-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: contrast(1.16) brightness(1.06) saturate(1.08);
+  pointer-events: none;
+}
+
+/* Contact shadow anchoring the hammer onto the rock surface */
+.worthiness-hammer-shadow {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: clamp(130px, 21vw, 300px);
+  height: clamp(20px, 3.2vw, 44px);
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.52) 55%,
+    transparent 100%
+  );
+  z-index: 14;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Golden rune ring positioned behind the hammer head */
+.worthiness-rune-wrap {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: clamp(250px, 44vw, 620px);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  pointer-events: none;
+  /* Softly conceal the bottom third behind the cracked stone platform */
+  mask-image: linear-gradient(
+    180deg,
+    #000000 0%,
+    #000000 54%,
+    rgba(0, 0, 0, 0.35) 68%,
+    transparent 78%
+  );
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000000 0%,
+    #000000 54%,
+    rgba(0, 0, 0, 0.35) 68%,
+    transparent 78%
+  );
+}
+
+/* Blue electric cracks radiating from under the hammer */
+.worthiness-cracks-wrap {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: clamp(320px, 68vw, 980px);
+  aspect-ratio: 16 / 6;
+  transform: translate(-50%, -32%);
+  z-index: 13;
+  pointer-events: none;
+}
+
+/* Bottom content stack: Loading % OR ARE YOU WORTHY? + Hold Button */
+.worthiness-ui {
+  position: absolute;
+  inset-x: 0;
+  bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 3.5vh));
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(12px, 2.2vh, 22px);
+  padding: 0 16px;
+  text-align: center;
+}
+
+/* Metallic antique gold "ARE YOU WORTHY?" heading */
+.worthiness-title {
+  margin: 0;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(1.75rem, 5vw, 5.2rem);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.08;
+  text-transform: uppercase;
+  background: linear-gradient(
+    180deg,
+    #fff5d6 0%,
+    #ffe3a0 22%,
+    #e4b65d 48%,
+    #b68639 72%,
+    #f4d58c 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.92))
+    drop-shadow(0 0 24px rgba(231, 188, 104, 0.28));
+  transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Ceremonial cut-corner hold-to-summon button */
+.worthiness-hold-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2vw, 22px);
+  width: min(92vw, 720px);
+  min-height: clamp(64px, 8.8vh, 88px);
+  padding: 12px clamp(20px, 4vw, 44px);
+  cursor: pointer;
+  color: #f2e8d5;
+  background: linear-gradient(
+    180deg,
+    rgba(9, 17, 29, 0.88) 0%,
+    rgba(4, 9, 17, 0.94) 100%
+  );
+  border: 1.5px solid rgba(231, 188, 104, 0.65);
+  clip-path: polygon(
+    20px 0,
+    calc(100% - 20px) 0,
+    100% 50%,
+    calc(100% - 20px) 100%,
+    20px 100%,
+    0 50%
+  );
+  box-shadow:
+    inset 0 0 26px rgba(231, 188, 104, 0.08),
+    0 12px 32px rgba(0, 0, 0, 0.82);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 160ms ease;
+}
+
+.worthiness-hold-btn:hover {
+  border-color: rgba(255, 229, 161, 0.92);
+  box-shadow:
+    inset 0 0 32px rgba(67, 191, 255, 0.14),
+    0 0 26px rgba(231, 188, 104, 0.25),
+    0 14px 36px rgba(0, 0, 0, 0.86);
+}
+
+.worthiness-hold-btn:focus-visible {
+  outline: 2px solid #82e9ff;
+  outline-offset: 4px;
+}
+
+.worthiness-hold-btn__fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(231, 188, 104, 0.22) 0%,
+    rgba(67, 191, 255, 0.26) 75%,
+    rgba(255, 229, 161, 0.34) 100%
+  );
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.worthiness-hold-btn__label {
+  position: relative;
+  z-index: 2;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(0.76rem, 1.35vw, 1.15rem);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #f6eedb;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+
+/* Pure opaque blackout veil for seamless handoff to homepage black state */
+.worthiness-blackout {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background-color: #000000;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* Subtle fingerprint idle breathe */
+.worthiness-fp-idle {
+  animation: worthinessFpBreathe 2.8s ease-in-out infinite;
+}
+
+@keyframes worthinessFpBreathe {
+  0%, 100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Responsive portrait framing */
+@media (max-width: 767px) {
+  .worthiness-hammer-anchor {
+    top: 43%;
+    width: clamp(235px, 68vw, 340px);
+  }
+  .worthiness-hammer-shadow {
+    top: 53%;
+    width: clamp(140px, 42vw, 220px);
+  }
+  .worthiness-rune-wrap {
+    top: 41%;
+    width: clamp(275px, 84vw, 400px);
+  }
+  .worthiness-cracks-wrap {
+    top: 52%;
+    width: 100vw;
+  }
+  .worthiness-hold-btn {
+    clip-path: polygon(
+      14px 0,
+      calc(100% - 14px) 0,
+      100% 50%,
+      calc(100% - 14px) 100%,
+      14px 100%,
+      0 50%
+    );
+  }
+  .worthiness-hold-btn__label {
+    letter-spacing: 0.14em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .worthiness-fp-idle {
+    animation: none;
+  }
+  .worthiness-title {
+    transition: opacity 250ms ease;
+    filter: none;
+  }
+}

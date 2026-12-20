@@ -1,8 +1,11 @@
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
+  CheckCircle2,
   Clock,
   FileText,
+  Lock,
   LogIn,
   MapPin,
   ShoppingBag,
@@ -10,6 +13,11 @@ import {
 } from "lucide-react";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import type { EventItem } from "@/data/events";
+import {
+  getLockedParticipantRecord,
+  lockParticipantMissions,
+  type LockedParticipantRecord,
+} from "@/lib/localDb";
 import { formatTimeRange, getSortedMissions } from "@/lib/missionSchedule";
 import type { PageRoute } from "@/types/navigation";
 
@@ -29,6 +37,18 @@ export function CartPage({
   onNavigatePage: (page: PageRoute) => void;
   onOpenLogin: () => void;
 }) {
+  const [lockedRecord, setLockedRecord] = useState<LockedParticipantRecord | null>(() =>
+    participant ? getLockedParticipantRecord(participant.participantId) : null
+  );
+  const [lockNotice, setLockNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLockedRecord(
+      participant ? getLockedParticipantRecord(participant.participantId) : null
+    );
+    setLockNotice(null);
+  }, [participant]);
+
   if (!participant) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center px-4 pt-24 pb-28">
@@ -58,6 +78,20 @@ export function CartPage({
   const missions = getSortedMissions(selectedSlugs);
   const day1Count = missions.filter((m) => m.day === 1).length;
   const day2Count = missions.filter((m) => m.day === 2).length;
+
+  const isSyncedWithLock =
+    Boolean(lockedRecord) &&
+    lockedRecord!.lockedSlugs.length === selectedSlugs.length &&
+    selectedSlugs.every((s) => lockedRecord!.lockedSlugs.includes(s));
+
+  const handleConfirmLock = () => {
+    if (selectedSlugs.length === 0) return;
+    const saved = lockParticipantMissions(participant, selectedSlugs);
+    setLockedRecord(saved);
+    setLockNotice(
+      `Confirmed & locked ${saved.lockedSlugs.length} mission(s) for ${saved.collegeName} (${saved.teamName}). Visible in Admin Portal!`
+    );
+  };
 
   return (
     <main className="min-h-screen w-full px-4 pt-24 pb-28 sm:px-8 lg:px-12">
@@ -105,9 +139,42 @@ export function CartPage({
                 <span>Add Missions</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
+              {missions.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={handleConfirmLock}
+                  className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-4 text-xs font-bold shadow-md transition ${
+                    isSyncedWithLock
+                      ? "border-[#0b4f40] bg-[#16382f] text-[#A7F3D0]"
+                      : "border-[#5e4226] bg-[#1b140d] text-[#FFD166] hover:bg-[#2a2015]"
+                  }`}
+                >
+                  {isSyncedWithLock ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#6EE7B7]" />
+                      <span>Confirmed &amp; Locked</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="h-3.5 w-3.5 text-[#FFD166]" />
+                      <span>{lockedRecord ? "Update Lock" : "Confirm & Lock Missions"}</span>
+                    </>
+                  )}
+                </button>
+              ) : null}
             </div>
           </div>
         </section>
+
+        {lockNotice ? (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-xl border border-[#6EE7B7]/45 bg-[#0f6b56]/25 px-4 py-3 text-xs font-semibold text-[#BFF0D5]"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#6EE7B7]" />
+            <span>{lockNotice}</span>
+          </div>
+        ) : null}
 
         {/* Selected Missions Grid */}
         {missions.length === 0 ? (
