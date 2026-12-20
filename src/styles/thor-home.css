@@ -1,0 +1,411 @@
+/* ==========================================================================
+   TRACES'27 — Thor / Asgardian Home Page Theme (spiderverses.com inspired)
+   Scoped strictly to .thor-home so no other page is affected.
+   ========================================================================== */
+
+.thor-home {
+  --realm-primary: #ffd166;
+  --realm-secondary: #38bdf8;
+  --realm-tertiary: #818cf8;
+  --realm-glow: rgba(56, 189, 248, 0.24);
+  --realm-gold-glow: rgba(255, 209, 102, 0.22);
+  --thor-bg: #05070f;
+  --thor-bg-alt: #080d1d;
+  --thor-surface: rgba(11, 17, 34, 0.82);
+  --thor-surface-solid: #0b1122;
+  --thor-border: rgba(148, 163, 184, 0.22);
+  --thor-text: #f8fafc;
+  --thor-text-muted: #94a3b8;
+  --thor-text-secondary: #cbd5e1;
+  --thor-grid-line: rgba(56, 189, 248, 0.06);
+  --thor-halftone: rgba(255, 209, 102, 0.07);
+  --thor-shadow: 6px 6px 0 rgba(0, 0, 0, 0.65);
+
+  position: relative;
+  width: 100%;
+  min-height: 100dvh;
+  background-color: var(--thor-bg);
+  color: var(--thor-text);
+  overflow-x: hidden;
+  transition: background-color 320ms ease;
+}
+
+/* Realm color-shift variants (inspired by spiderverses.com "Jump Universes") */
+.thor-home[data-realm="asgard"] {
+  --realm-primary: #ffd166;
+  --realm-secondary: #38bdf8;
+  --realm-tertiary: #c99a3e;
+  --realm-glow: rgba(56, 189, 248, 0.26);
+  --realm-gold-glow: rgba(255, 209, 102, 0.24);
+}
+
+.thor-home[data-realm="midgard"] {
+  --realm-primary: #38bdf8;
+  --realm-secondary: #93c5fd;
+  --realm-tertiary: #0ea5e9;
+  --realm-glow: rgba(56, 189, 248, 0.3);
+  --realm-gold-glow: rgba(147, 197, 253, 0.2);
+}
+
+.thor-home[data-realm="bifrost"] {
+  --realm-primary: #2dd4bf;
+  --realm-secondary: #f5b642;
+  --realm-tertiary: #a855f7;
+  --realm-glow: rgba(45, 212, 191, 0.26);
+  --realm-gold-glow: rgba(168, 85, 247, 0.24);
+}
+
+.thor-home[data-realm="vanaheim"] {
+  --realm-primary: #34d399;
+  --realm-secondary: #eab308;
+  --realm-tertiary: #14b8a6;
+  --realm-glow: rgba(52, 211, 153, 0.24);
+  --realm-gold-glow: rgba(234, 179, 8, 0.22);
+}
+
+/* Light theme compatibility */
+[data-theme="light"] .thor-home {
+  --thor-bg: #f4f6fb;
+  --thor-bg-alt: #e9eef7;
+  --thor-surface: rgba(255, 255, 255, 0.92);
+  --thor-surface-solid: #ffffff;
+  --thor-border: rgba(15, 23, 42, 0.16);
+  --thor-text: #0f172a;
+  --thor-text-muted: #475569;
+  --thor-text-secondary: #334155;
+  --thor-grid-line: rgba(15, 23, 42, 0.045);
+  --thor-halftone: rgba(154, 107, 22, 0.09);
+  --thor-shadow: 5px 5px 0 rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .thor-home[data-realm="asgard"] {
+  --realm-primary: #b45309;
+  --realm-secondary: #0284c7;
+}
+[data-theme="light"] .thor-home[data-realm="midgard"] {
+  --realm-primary: #0369a1;
+  --realm-secondary: #1d4ed8;
+}
+[data-theme="light"] .thor-home[data-realm="bifrost"] {
+  --realm-primary: #0f766e;
+  --realm-secondary: #b45309;
+}
+[data-theme="light"] .thor-home[data-realm="vanaheim"] {
+  --realm-primary: #047857;
+  --realm-secondary: #a16207;
+}
+
+/* Layered comic-storm background: perspective grid + halftone + atmospheric orbs */
+.thor-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.thor-backdrop__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, var(--thor-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--thor-grid-line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 85% 65% at 50% 25%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 25%, #000 35%, transparent 100%);
+}
+
+.thor-backdrop__halftone {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--thor-halftone) 1.25px, transparent 1.25px);
+  background-size: 16px 16px;
+  opacity: 0.9;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 55%, rgba(0, 0, 0, 0.45));
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 55%, rgba(0, 0, 0, 0.45));
+}
+
+.thor-backdrop__orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(88px);
+  opacity: 0.6;
+  transition: background 450ms ease;
+}
+
+.thor-backdrop__orb--left {
+  top: -140px;
+  left: -120px;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, var(--realm-glow) 0%, transparent 70%);
+}
+
+.thor-backdrop__orb--right {
+  top: 80px;
+  right: -140px;
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle, var(--realm-gold-glow) 0%, transparent 70%);
+}
+
+.thor-backdrop__bolt {
+  position: absolute;
+  top: -10%;
+  left: 50%;
+  width: 140%;
+  height: 520px;
+  transform: translateX(-50%) rotate(-3.5deg);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 44%,
+    var(--realm-glow) 49.5%,
+    rgba(255, 255, 255, 0.14) 50%,
+    var(--realm-gold-glow) 50.5%,
+    transparent 56%,
+    transparent 100%
+  );
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Signature "Jump Realm" lightning flash overlay */
+.thor-realm-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.42), transparent 55%),
+    linear-gradient(120deg, var(--realm-glow), transparent 45%, var(--realm-gold-glow));
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.thor-realm-flash--active {
+  opacity: 1;
+  transition-duration: 70ms;
+}
+
+/* Subtle chromatic split / glitch shift during Jump Realm */
+.thor-home--jumping .thor-hero__title {
+  text-shadow:
+    -4px 0 var(--realm-secondary),
+    4px 0 var(--realm-primary);
+  transform: skewX(-3deg) translateX(2px);
+}
+
+/* Sharp chamfered Spider-Verse x Asgardian panel */
+.thor-panel {
+  position: relative;
+  background-color: var(--thor-surface);
+  border: 1.5px solid var(--thor-border);
+  box-shadow: var(--thor-shadow);
+  clip-path: polygon(
+    14px 0,
+    100% 0,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%,
+    0 14px
+  );
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.thor-panel:hover {
+  border-color: var(--realm-primary);
+}
+
+.thor-panel--interactive:hover {
+  transform: translate(-2px, -3px);
+  box-shadow: 8px 8px 0 var(--realm-glow);
+}
+
+.thor-panel--accent-top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--realm-secondary), var(--realm-primary));
+  pointer-events: none;
+}
+
+/* Angled comic-style status pill */
+.thor-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.85rem;
+  border: 1.5px solid var(--realm-primary);
+  background-color: var(--thor-surface);
+  color: var(--realm-primary);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+/* Hero display title with subtle offset comic shadow */
+.thor-hero__title {
+  color: var(--thor-text);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  text-shadow: 3px 3px 0 rgba(56, 189, 248, 0.22);
+  transition:
+    transform 110ms ease,
+    text-shadow 110ms ease;
+}
+
+.thor-hero__accent {
+  color: var(--realm-primary);
+}
+
+.thor-hero__electric {
+  color: var(--realm-secondary);
+}
+
+/* Signature comic-action CTA buttons */
+.thor-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.65rem 1.5rem;
+  background-color: var(--realm-primary);
+  color: #060914;
+  border: 2px solid var(--realm-primary);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 150ms ease,
+    box-shadow 150ms ease;
+}
+
+[data-theme="light"] .thor-btn-primary {
+  color: #ffffff;
+}
+
+.thor-btn-primary:hover {
+  transform: translate(-2px, -2px);
+  filter: brightness(1.08);
+  box-shadow: 6px 6px 0 var(--realm-glow);
+}
+
+.thor-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.65rem 1.35rem;
+  background-color: var(--thor-surface);
+  color: var(--thor-text);
+  border: 1.5px solid var(--thor-border);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.4);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.thor-btn-secondary:hover {
+  transform: translate(-2px, -2px);
+  border-color: var(--realm-secondary);
+  color: var(--realm-secondary);
+}
+
+.thor-btn-realm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.9rem;
+  background-color: rgba(56, 189, 248, 0.09);
+  color: var(--realm-secondary);
+  border: 1.5px solid var(--realm-secondary);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease,
+    color 150ms ease;
+}
+
+.thor-btn-realm:hover {
+  background-color: var(--realm-secondary);
+  color: #05070f;
+  transform: translateY(-1px);
+}
+
+/* Section eyebrow divider */
+.thor-section-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--realm-primary);
+}
+
+.thor-divider {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--realm-secondary) 20%,
+    var(--realm-primary) 50%,
+    var(--realm-secondary) 80%,
+    transparent 100%
+  );
+  opacity: 0.7;
+}
+
+/* Realm dossier accent dot */
+.thor-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background-color: var(--realm-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thor-panel,
+  .thor-btn-primary,
+  .thor-btn-secondary,
+  .thor-btn-realm,
+  .thor-hero__title,
+  .thor-realm-flash {
+    transition: none !important;
+    transform: none !important;
+  }
+}

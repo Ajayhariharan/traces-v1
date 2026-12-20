@@ -101,12 +101,12 @@ function FlipTile({
   }, [digit, current]);
 
   const tileSize = isLarge
-    ? "h-[4.4rem] w-[2.7rem] sm:h-[6.1rem] sm:w-[3.7rem] lg:h-[7rem] lg:w-[4.25rem]"
-    : "h-[3rem] w-[1.9rem] sm:h-[3.8rem] sm:w-[2.4rem]";
+    ? "h-[3.25rem] w-[1.92rem] min-[390px]:h-[3.7rem] min-[390px]:w-[2.2rem] sm:h-[6.1rem] sm:w-[3.7rem] lg:h-[7rem] lg:w-[4.25rem]"
+    : "h-[2.75rem] w-[1.72rem] sm:h-[3.8rem] sm:w-[2.4rem]";
 
   const fontSize = isLarge
-    ? "text-[3rem] sm:text-[4.2rem] lg:text-[4.9rem]"
-    : "text-[2.1rem] sm:text-[2.65rem]";
+    ? "text-[2.15rem] min-[390px]:text-[2.45rem] sm:text-[4.2rem] lg:text-[4.9rem]"
+    : "text-[1.85rem] sm:text-[2.65rem]";
 
   const colorStyle = accent ? "#6EE7B7" : "#F2ECE1";
 

@@ -42,7 +42,7 @@ export function HelplineButton({
   };
 
   return (
-    <div ref={containerRef} className="fixed bottom-4 left-4 z-40 sm:bottom-5 sm:left-5">
+    <div ref={containerRef} className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-40 sm:bottom-5 sm:left-5">
       {open ? (
         <div
           role="dialog"
@@ -179,7 +179,7 @@ export function HelplineButton({
           boxShadow:
             "0 14px 30px -8px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.28)",
         }}
-        className="group flex h-[54px] w-[54px] cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/45 text-[#F2ECE1] backdrop-blur-2xl transition-all duration-150 hover:scale-105 hover:border-[#6EE7B7]/70 active:scale-95"
+        className="group flex h-[48px] w-[48px] cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/45 text-[#F2ECE1] backdrop-blur-2xl transition-all duration-150 hover:scale-105 hover:border-[#6EE7B7]/70 active:scale-95 sm:h-[54px] sm:w-[54px]"
       >
         {open ? (
           <X className="h-5 w-5" />

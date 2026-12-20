@@ -171,10 +171,28 @@ const THEME_INVERSION_SHADER = `
 
   void main() {
     float dye = texture2D(uDye, vUv).r;
-    float raw = dye * uRevealSize;
-    float mask = smoothstep(uEdgeSoftness, uEdgeSoftness + uEdgeWidth, raw);
-    mask = clamp(mask, 0.0, 1.0);
-    gl_FragColor = vec4(1.0, 1.0, 1.0, mask);
+    float raw = clamp(dye * uRevealSize, 0.0, 2.5);
+
+    // Outer electric storm blue aura
+    float outer = smoothstep(0.08, 0.55, raw);
+    // Mid-wave intense cyan lightning field
+    float mid = smoothstep(0.32, 0.92, raw);
+    // Thin Odinforce gold energy ridge along the fluid crest
+    float ridge = smoothstep(0.42, 0.62, raw) * (1.0 - smoothstep(0.68, 1.05, raw));
+    // Hot white-blue lightning core only at peak density
+    float core = smoothstep(0.95, 1.55, raw);
+
+    vec3 stormBlue = vec3(0.05, 0.42, 0.92);
+    vec3 arcCyan = vec3(0.22, 0.74, 0.97);
+    vec3 odinGold = vec3(1.0, 0.82, 0.40);
+    vec3 lightningWhite = vec3(0.90, 0.97, 1.0);
+
+    vec3 color = mix(stormBlue, arcCyan, mid);
+    color = mix(color, odinGold, ridge * 0.85);
+    color = mix(color, lightningWhite, core * 0.55);
+
+    float alpha = clamp(outer * 0.24 + mid * 0.16 + ridge * 0.22 + core * 0.18, 0.0, 0.48);
+    gl_FragColor = vec4(color, alpha);
   }
 `;
 

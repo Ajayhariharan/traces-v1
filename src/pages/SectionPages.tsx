@@ -386,7 +386,22 @@ export function EventsPage({
   const [selectedMode, setSelectedMode] = useState<"all" | "solo" | "team">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeSlug, setActiveSlug] = useState<string>("");
+  const [mobileDialogOpen, setMobileDialogOpen] = useState(false);
   const [missionNotice, setMissionNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!mobileDialogOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileDialogOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileDialogOpen]);
 
   useEffect(() => {
     if (preset.category || preset.club || preset.venue) {
@@ -455,7 +470,7 @@ export function EventsPage({
   };
 
   return (
-    <main className="thor-events flex flex-col pt-18 pb-4 sm:pt-20 lg:h-[100dvh] lg:overflow-hidden">
+    <main className="thor-events flex flex-col pt-18 pb-24 sm:pt-20 lg:h-[100dvh] lg:overflow-hidden lg:pb-4">
       <div className="thor-events__backdrop" aria-hidden="true">
         <div className="thor-events__grid" />
         <div className="thor-events__halftone" />
@@ -591,14 +606,17 @@ export function EventsPage({
           </div>
         ) : (
           <div className="thor-archive min-h-0 flex-1">
-            <aside aria-label="Event selector" className="thor-archive__rail order-2 lg:order-1">
+            <aside aria-label="Event selector" className="thor-archive__rail order-1">
               {filteredEvents.map((ev, idx) => {
                 const isSelected = ev.slug === activeEvent.slug;
                 return (
                   <button
                     key={ev.slug}
                     type="button"
-                    onClick={() => setActiveSlug(ev.slug)}
+                    onClick={() => {
+                      setActiveSlug(ev.slug);
+                      if (window.innerWidth < 1024) setMobileDialogOpen(true);
+                    }}
                     aria-current={isSelected ? "true" : undefined}
                     className={`thor-archive__item cursor-pointer ${
                       isSelected ? "thor-archive__item--active" : ""
@@ -629,12 +647,38 @@ export function EventsPage({
               })}
             </aside>
 
-            <div className="thor-stage-shell order-1 lg:order-2 lg:h-full lg:min-h-0">
-              <section
-                ref={stageRef}
-                aria-label={`Spotlight: ${activeEvent.title}`}
-                className="thor-stage parchment-scroll flex h-full min-h-0 flex-col overflow-y-auto"
+            <div
+              onClick={() => {
+                if (mobileDialogOpen) setMobileDialogOpen(false);
+              }}
+              className={
+                mobileDialogOpen
+                  ? "fixed inset-0 z-[70] flex items-center justify-center bg-black/82 p-2.5 backdrop-blur-sm lg:static lg:z-auto lg:order-2 lg:block lg:h-full lg:min-h-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
+                  : "hidden lg:order-2 lg:block lg:h-full lg:min-h-0"
+              }
+            >
+              <div
+                role={mobileDialogOpen ? "dialog" : undefined}
+                aria-modal={mobileDialogOpen ? true : undefined}
+                onClick={(e) => e.stopPropagation()}
+                className="thor-stage-shell relative max-h-[88dvh] w-full max-w-2xl lg:h-full lg:max-h-full lg:max-w-none lg:min-h-0"
               >
+                {/* Mobile-only close button for open scroll dialog */}
+                <button
+                  type="button"
+                  onClick={() => setMobileDialogOpen(false)}
+                  aria-label="Close mission details"
+                  className="absolute -top-5 -right-2 z-30 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/70 bg-[#120d0a]/95 text-[#F2ECE1] shadow-[0_6px_18px_rgba(0,0,0,0.75)] transition-transform active:scale-95 lg:hidden"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <section
+                  ref={stageRef}
+                  aria-label={`Spotlight: ${activeEvent.title}`}
+                  className={`thor-stage parchment-scroll flex flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto ${
+                    mobileDialogOpen ? "thor-stage--modal" : ""
+                  }`}
+                >
               <span className="thor-stage__watermark" aria-hidden="true">
                 {String(activeIndex + 1).padStart(2, "0")}
               </span>
@@ -1005,6 +1049,7 @@ export function EventsPage({
               ) : null}
 
               </section>
+              </div>
             </div>
           </div>
         )}

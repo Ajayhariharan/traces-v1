@@ -1,0 +1,112 @@
+/* ==========================================================================
+   TRACES'27 — Shared Mobile Responsiveness, Touch Ripple & Adaptive Quality
+   Desktop (HIGH quality, fine pointer, >= 1024px) remains 100% untouched.
+   ========================================================================== */
+
+/* Lightweight touch lightning ripple for touch-only devices */
+.thor-touch-ripple {
+  position: fixed;
+  width: 0;
+  height: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.thor-touch-ripple__ring {
+  position: absolute;
+  left: -18px;
+  top: -18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  border: 1.5px solid #ffd166;
+  box-shadow:
+    0 0 12px rgba(125, 235, 255, 0.75),
+    inset 0 0 8px rgba(255, 209, 102, 0.5);
+  animation: thorTouchRing 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.thor-touch-ripple__bolts {
+  position: absolute;
+  left: -32px;
+  top: -32px;
+  width: 64px;
+  height: 64px;
+  animation: thorTouchBolts 300ms ease-out forwards;
+}
+
+@keyframes thorTouchRing {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes thorTouchBolts {
+  0% {
+    transform: scale(0.45);
+    opacity: 1;
+  }
+  65% {
+    transform: scale(1.05);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+/* Mobile-only safe defaults (zero impact on desktop >= 768px) */
+@media (max-width: 767px) {
+  /* Prevent iOS Safari awkward auto-zoom on form focus */
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="number"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Crisp instant tap feel on mobile */
+  a,
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+/* Safe-area bottom offset for fixed floating controls */
+.safe-bottom-float {
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+}
+
+.safe-top-pad {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Adaptive visual quality degradation — NEVER active in desktop HIGH mode */
+html[data-quality="LITE"] .backdrop-blur-2xl,
+html[data-quality="LITE"] .backdrop-blur-xl {
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+}
+
+html[data-quality="BALANCED"] .backdrop-blur-2xl {
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+
+/* Honour reduced-motion globally */
+@media (prefers-reduced-motion: reduce) {
+  .thor-touch-ripple {
+    display: none !important;
+  }
+}
