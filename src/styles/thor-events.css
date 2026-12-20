@@ -374,6 +374,17 @@
   box-shadow: none;
 }
 
+@media (max-width: 1023px) {
+  .thor-stage--modal {
+    max-height: calc(88dvh - 68px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+}
+
 @media (min-width: 1024px) {
   .thor-stage {
     height: 100%;

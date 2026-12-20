@@ -94,7 +94,7 @@ function Sec2RuneTwinkle() {
       {SEC2_ORBS.map((o, i) => (
         <span
           key={`orb-${i}`}
-          className="sec2-orb-dot absolute rounded-full bg-[#C7FFE4]"
+          className={`sec2-orb-dot absolute rounded-full bg-[#C7FFE4] ${i % 2 === 0 ? "" : "hidden sm:block"}`}
           style={
             {
               left: o.left,
@@ -817,7 +817,7 @@ export function Home({
       // Phase 4 (Reordered): Festival Information & Countdown emerges over the TCE building before the Footer
       tl.to(
           buildingBgRef.current,
-          { opacity: 0.2, scale: 1.08, duration: 4.8, ease: "power1.inOut" },
+          { opacity: 0, scale: 1.04, duration: 4.2, ease: "power1.inOut" },
           INTRO_OFFSET + 16.2
         )
         .to(
@@ -928,15 +928,15 @@ export function Home({
 
           {/* Key Details */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-[#E2E8F0] sm:mt-5 sm:gap-2.5 sm:text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/82 px-3 py-1.5 backdrop-blur-[2px] sm:px-3.5 sm:py-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 px-3 py-1.5 sm:backdrop-blur-[2px] sm:px-3.5 sm:py-2">
               <Calendar className="h-3.5 w-3.5 text-[#7DD3FC]" />
               {siteConfig.dates.display}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/82 px-3 py-1.5 backdrop-blur-[2px] sm:px-3.5 sm:py-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 px-3 py-1.5 sm:backdrop-blur-[2px] sm:px-3.5 sm:py-2">
               <MapPin className="h-3.5 w-3.5 text-[#6EE7B7]" />
               {siteConfig.venueFull}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#6EE7B7]/55 bg-[#0b2a22]/85 px-3 py-1.5 font-semibold text-[#BFF0D5] backdrop-blur-[2px] sm:px-3.5 sm:py-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#6EE7B7]/55 bg-[#0b2a22]/90 px-3 py-1.5 font-semibold text-[#BFF0D5] sm:backdrop-blur-[2px] sm:px-3.5 sm:py-2">
               {REGISTRATION_FEE_DISPLAY} · All Events
             </span>
           </div>
@@ -946,7 +946,7 @@ export function Home({
       {/* Primary Actions */}
       <div
         ref={sec2ActionsRef}
-        className="mt-7 flex flex-wrap items-center justify-center gap-3"
+        className="mt-5 flex flex-wrap items-center justify-center gap-2.5 will-change-transform sm:mt-7 sm:gap-3"
       >
         <a
           href={siteConfig.urls.registration}
@@ -961,7 +961,7 @@ export function Home({
         <button
           type="button"
           onClick={onOpenLogin}
-          className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#A1D0B5]/28 bg-[#0E191B]/80 px-5 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:border-[#6EE7B7] sm:text-sm"
+          className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#A1D0B5]/28 bg-[#0E191B]/88 px-5 text-xs font-semibold text-white transition-colors hover:border-[#6EE7B7] sm:backdrop-blur-sm sm:text-sm"
         >
           <LogIn className="h-4 w-4 text-[#6EE7B7]" />
           <span>{participant ? `Profile (${participant.participantId})` : "Participant Login"}</span>
@@ -970,7 +970,7 @@ export function Home({
         <button
           type="button"
           onClick={() => onNavigatePage("events")}
-          className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#6EE7B7]/45 bg-[#101E20]/65 px-5 text-xs font-semibold text-[#BFF0D5] backdrop-blur-sm transition-colors hover:bg-[#6EE7B7]/12 sm:text-sm"
+          className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#6EE7B7]/45 bg-[#101E20]/82 px-5 text-xs font-semibold text-[#BFF0D5] transition-colors hover:bg-[#6EE7B7]/12 sm:backdrop-blur-sm sm:text-sm"
         >
           <span>Explore Events</span>
           <ArrowRight className="h-4 w-4" />
@@ -978,7 +978,7 @@ export function Home({
       </div>
 
       {/* Monumental Live Countdown */}
-      <div ref={sec2CountdownRef} className="mt-8 flex flex-col items-center gap-3.5">
+      <div ref={sec2CountdownRef} className="mt-5 flex flex-col items-center gap-2.5 will-change-transform sm:mt-7 sm:gap-3.5">
         <p className="font-mono-hud text-xs font-semibold tracking-[0.25em] text-[#6EE7B7] uppercase">
           Countdown to Inauguration
         </p>
@@ -1164,12 +1164,12 @@ export function Home({
         {!reducedMotion ? (
           <div
             ref={sec2LayerRef}
-            className="pointer-events-none absolute inset-0 z-[60] flex flex-col items-center justify-center px-4 pt-20 pb-20 sm:px-8 sm:pt-24"
+            className="pointer-events-none absolute inset-0 z-[60] flex flex-col items-center justify-center px-4 pt-16 pb-16 sm:px-8 sm:pt-20 sm:pb-6"
           >
             <div
               ref={sec2BgRef}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+              className="pointer-events-none absolute inset-0 -z-10 overflow-hidden will-change-transform"
             >
               <img
                 src={siteConfig.logos.sec2Bg}
@@ -1191,7 +1191,7 @@ export function Home({
               type="button"
               onClick={handleScrollToHighlights}
               aria-label="Scroll down to highlights"
-              className="absolute bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] left-1/2 inline-flex -translate-x-1/2 cursor-pointer flex-col items-center gap-0.5 text-[11px] font-medium tracking-wider text-[#A1D0B5] uppercase transition-colors hover:text-[#6EE7B7] sm:bottom-6"
+              className="mt-4 inline-flex shrink-0 cursor-pointer flex-col items-center gap-0.5 text-[11px] font-medium tracking-wider text-[#A1D0B5] uppercase transition-colors hover:text-[#6EE7B7] sm:mt-5"
             >
               <span>Highlights</span>
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -1487,7 +1487,7 @@ export function Home({
             type="button"
             onClick={handleScrollToHighlights}
             aria-label="Scroll down to highlights"
-            className="absolute bottom-6 left-1/2 inline-flex -translate-x-1/2 flex-col items-center gap-0.5 text-[11px] font-medium tracking-wider text-[#A1D0B5] uppercase transition-colors hover:text-[#6EE7B7]"
+            className="mt-4 inline-flex shrink-0 flex-col items-center gap-0.5 text-[11px] font-medium tracking-wider text-[#A1D0B5] uppercase transition-colors hover:text-[#6EE7B7] sm:mt-5"
           >
             <span>Highlights</span>
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
