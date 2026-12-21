@@ -1129,7 +1129,7 @@ export function Home({
           >
             <div className="awakening-scroll-hint flex flex-col items-center gap-3">
               <p className="font-mono-hud text-[11px] font-medium tracking-[0.34em] text-[#9BE8FF] uppercase drop-shadow-[0_0_16px_rgba(0,191,255,0.55)] sm:text-xs">
-                Scroll down to see the magic
+                Scroll down
               </p>
               <span
                 aria-hidden="true"
