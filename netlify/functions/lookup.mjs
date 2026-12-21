@@ -101,6 +101,32 @@ function parseRows(values) {
   return list;
 }
 
+function normalizePrivateKey(raw) {
+  let key = String(raw || "").trim();
+  if (
+    (key.startsWith('"') && key.endsWith('"')) ||
+    (key.startsWith("'") && key.endsWith("'"))
+  ) {
+    key = key.slice(1, -1).trim();
+  }
+  key = key
+    .replace(/\\\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n/g, "\n")
+    .trim();
+
+  const begin = "-----BEGIN PRIVATE KEY-----";
+  const end = "-----END PRIVATE KEY-----";
+  if (key.includes(begin) && key.includes(end)) {
+    const body = key
+      .slice(key.indexOf(begin) + begin.length, key.indexOf(end))
+      .replace(/\s+/g, "");
+    const wrapped = body.match(/.{1,64}/g)?.join("\n") ?? body;
+    return `${begin}\n${wrapped}\n${end}\n`;
+  }
+  return key;
+}
+
 const jsonHeaders = {
   "Content-Type": "application/json",
   "Cache-Control": "no-store",
@@ -116,11 +142,16 @@ export async function handler(event) {
   }
 
   try {
-    const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-    const rawKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY || "";
-    const privateKey = rawKey.replace(/\\n/g, "\n");
-    const sheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-    const range = process.env.GOOGLE_SHEETS_RANGE || "Form responses 1!A:Z";
+    const email = String(process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || "")
+      .trim()
+      .replace(/^["']|["']$/g, "");
+    const privateKey = normalizePrivateKey(process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY);
+    const sheetId = String(process.env.GOOGLE_SHEETS_SPREADSHEET_ID || "")
+      .trim()
+      .replace(/^["']|["']$/g, "");
+    const range = String(process.env.GOOGLE_SHEETS_RANGE || "Form responses 1!A:Z")
+      .trim()
+      .replace(/^["']|["']$/g, "");
 
     if (!email || !privateKey || !sheetId) {
       return {
