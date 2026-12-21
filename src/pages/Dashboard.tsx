@@ -166,16 +166,6 @@ export function Dashboard({
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>Browse Missions</span>
                 </button>
-                {onSwitchToAdmin ? (
-                  <button
-                    type="button"
-                    onClick={onSwitchToAdmin}
-                    className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[#6EE7B7]/45 bg-[#0f6b56]/25 px-4 text-xs font-semibold text-[#BFF0D5] hover:border-[#6EE7B7] hover:bg-[#0f6b56]/40"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#6EE7B7]" />
-                    <span>Admin Login</span>
-                  </button>
-                ) : null}
                 <button
                   type="button"
                   onClick={onSignOut}
