@@ -181,7 +181,8 @@ export function getCoordinatorAdminOptions(): CoordinatorOption[] {
 
 export function readAdminSession(): AdminSession | null {
   try {
-    const raw = window.localStorage.getItem(ADMIN_SESSION_KEY);
+    window.localStorage.removeItem(ADMIN_SESSION_KEY);
+    const raw = window.sessionStorage.getItem(ADMIN_SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AdminSession;
     return parsed?.name && parsed?.role ? parsed : null;
@@ -192,10 +193,11 @@ export function readAdminSession(): AdminSession | null {
 
 export function writeAdminSession(session: AdminSession | null): void {
   try {
+    window.localStorage.removeItem(ADMIN_SESSION_KEY);
     if (!session) {
-      window.localStorage.removeItem(ADMIN_SESSION_KEY);
+      window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
     } else {
-      window.localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+      window.sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
     }
   } catch {
     // Ignore storage errors

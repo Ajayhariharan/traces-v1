@@ -133,8 +133,18 @@ const jsonHeaders = {
 };
 
 async function upsertParticipantsToSupabase(rows) {
-  const sbUrl = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim().replace(/\/$/, "");
-  const sbKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+  const sbUrl = String(
+    process.env.SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL ||
+      "https://ktqwzpfwgkcidkcngxvp.supabase.co"
+  )
+    .trim()
+    .replace(/\/$/, "");
+  const sbKey = String(
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.VITE_SUPABASE_ANON_KEY ||
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt0cXd6cGZ3Z2tjaWRrY25neHZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NDUwNzQsImV4cCI6MjExMzQyMTA3NH0.77QfJk1dkrLbOZI6jiFA_jQKTthlrG6c2a-jCdxC9jw"
+  ).trim();
   if (!sbUrl || !sbKey || !Array.isArray(rows) || rows.length === 0) return;
   try {
     await fetch(`${sbUrl}/rest/v1/participants?on_conflict=participant_id`, {
