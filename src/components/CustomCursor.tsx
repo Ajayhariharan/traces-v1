@@ -29,7 +29,7 @@ interface ArcBolt {
 }
 
 const MAX_SPARKS = 110;
-const MAX_ARCS = 20;
+const MAX_ARCS = 40;
 
 function buildLightningPoints(
   x1: number,
@@ -428,8 +428,57 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
       if (!isStriking) setCursorStateClass("flying");
     };
 
+    const emitClickThunder = (x: number, y: number) => {
+      if (reducedMotion) return;
+
+      // Radial thunderbolts bursting out from Mjölnir impact point
+      const boltCount = 6;
+      for (let i = 0; i < boltCount; i++) {
+        if (arcs.length >= MAX_ARCS) arcs.shift();
+        const angle = (Math.PI * 2 * i) / boltCount + (Math.random() - 0.5) * 0.45;
+        const len = 36 + Math.random() * 44;
+        const isGold = i % 2 === 1;
+        const life = 0.24 + Math.random() * 0.14;
+        arcs.push({
+          points: buildLightningPoints(
+            x,
+            y,
+            x + Math.cos(angle) * len,
+            y + Math.sin(angle) * len,
+            5,
+            14
+          ),
+          life,
+          maxLife: life,
+          color: isGold ? "#ffd166" : "#38bdf8",
+          width: isGold ? 1.8 : 2.3,
+        });
+      }
+
+      // Electric sparks exploding radially on strike
+      for (let i = 0; i < 16; i++) {
+        if (sparks.length >= MAX_SPARKS) sparks.shift();
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.2 + Math.random() * 5.2;
+        const r = Math.random();
+        const color = r < 0.52 ? "#38bdf8" : r < 0.84 ? "#ffd166" : "#ffffff";
+        const maxLife = 0.26 + Math.random() * 0.22;
+        sparks.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: maxLife,
+          maxLife,
+          size: 1.5 + Math.random() * 2.1,
+          color,
+        });
+      }
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0 || isTextInput || reducedMotion) return;
+      emitClickThunder(e.clientX, e.clientY);
       if (strikeTimer !== null) window.clearTimeout(strikeTimer);
       isStriking = true;
       // Cleanly restart CSS animation on rapid repeated clicks without blocking click action

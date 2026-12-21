@@ -844,9 +844,7 @@ export function Home({
           sec2CueRef.current,
           { y: 0, opacity: 1, duration: 3.0, ease: "power2.out" },
           INTRO_OFFSET + 19.9
-        )
-        // Hold cleanly on Festival Information & Countdown before unpinning into the Footer
-        .to({}, { duration: 2.2 }, INTRO_OFFSET + 22.9);
+        );
     }, pinStageRef);
 
     ScrollTrigger.refresh();

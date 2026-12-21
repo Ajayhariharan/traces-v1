@@ -1,31 +1,39 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Minimal floating right-edge scroll indicator & interactive scrub bar.
- * Tracks document scroll progress smoothly and supports click/drag to jump.
+ * Zero-lag floating right-edge architectural scroll rail & interactive scrub thumb.
+ * Updates thumb position via direct DOM transform inside rAF (no CSS transition lag).
  */
 export function ScrollProgressBar() {
-  const [progress, setProgress] = useState(0);
   const [scrollable, setScrollable] = useState(false);
   const [active, setActive] = useState(false);
+  const [pctLabel, setPctLabel] = useState(0);
+
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
   const idleTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     let rafId = 0;
 
-    const update = () => {
+    const syncThumb = () => {
       const doc = document.documentElement;
       const maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight);
       if (maxScroll < 40) {
         setScrollable(false);
-        setProgress(0);
         return;
       }
       setScrollable(true);
+
       const pct = Math.max(0, Math.min(1, window.scrollY / maxScroll));
-      setProgress(pct);
+      const track = trackRef.current;
+      const thumb = thumbRef.current;
+      if (track && thumb) {
+        const travel = Math.max(0, track.clientHeight - thumb.clientHeight);
+        thumb.style.transform = `translate3d(0, ${(pct * travel).toFixed(1)}px, 0)`;
+      }
+      setPctLabel(Math.round(pct * 100));
     };
 
     const bumpActive = () => {
@@ -33,19 +41,26 @@ export function ScrollProgressBar() {
       if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
       idleTimerRef.current = window.setTimeout(() => {
         if (!draggingRef.current) setActive(false);
-      }, 1100);
+      }, 950);
     };
 
     const onScroll = () => {
       window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(update);
+      rafId = window.requestAnimationFrame(syncThumb);
       bumpActive();
     };
 
-    update();
+    const ro = new ResizeObserver(() => {
+      window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(syncThumb);
+    });
+    ro.observe(document.body);
+
+    syncThumb();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     return () => {
+      ro.disconnect();
       window.cancelAnimationFrame(rafId);
       if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
       window.removeEventListener("scroll", onScroll);
@@ -89,39 +104,49 @@ export function ScrollProgressBar() {
 
   return (
     <div
-      ref={trackRef}
-      role="scrollbar"
-      aria-label="Page scroll progress"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(progress * 100)}
       onPointerDown={handlePointerDown}
       onMouseEnter={() => setActive(true)}
       onMouseLeave={() => {
         if (!draggingRef.current) setActive(false);
       }}
-      className="fixed top-1/2 right-2.5 z-40 hidden h-[34vh] w-3 -translate-y-1/2 cursor-pointer items-center justify-center sm:flex md:right-3.5"
+      role="scrollbar"
+      aria-label="Page scroll progress"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pctLabel}
+      className="fixed top-1/2 right-2 z-40 hidden h-[38vh] w-5 -translate-y-1/2 cursor-pointer items-center justify-center sm:flex md:right-3"
     >
-      {/* Hairline glass track */}
+      {/* Sleek obsidian glass capsule rail */}
       <div
-        className={`relative h-full rounded-full bg-white/15 transition-all duration-200 ${
-          active ? "w-[4px] bg-white/25" : "w-[2.5px]"
+        ref={trackRef}
+        className={`relative h-full overflow-hidden rounded-full bg-black/50 ring-1 ring-white/15 backdrop-blur-md transition-all duration-150 ${
+          active ? "w-2 ring-[#D4B074]/45" : "w-1.5 opacity-80"
         }`}
       >
-        {/* Sliding luminous thumb pill */}
+        {/* Instant 1:1 GPU-accelerated thumb pill (zero CSS transition lag) */}
         <div
+          ref={thumbRef}
           style={{
-            top: `${progress * 78}%`,
-            height: "22%",
+            height: "20%",
             background:
-              "linear-gradient(180deg, #FFF7DC 0%, #D4B074 55%, #6EE7B7 100%)",
+              "linear-gradient(180deg, #FFF3CC 0%, #D4B074 52%, #6EE7B7 100%)",
             boxShadow: active
-              ? "0 0 12px rgba(212, 176, 116, 0.75)"
-              : "0 0 6px rgba(255, 255, 255, 0.3)",
+              ? "0 0 10px rgba(212, 176, 116, 0.85)"
+              : "0 0 4px rgba(212, 176, 116, 0.45)",
           }}
-          className="absolute inset-x-0 rounded-full transition-[top,box-shadow] duration-75"
+          className="absolute inset-x-0 top-0 rounded-full will-change-transform"
         />
       </div>
+
+      {/* Subtle percentage badge while actively scrolling/dragging */}
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute right-6 rounded-md border border-[#D4B074]/40 bg-[#071011]/90 px-1.5 py-0.5 font-mono-hud text-[9.5px] font-bold text-[#F2ECE1] shadow-md transition-opacity duration-150 ${
+          active ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        {pctLabel}%
+      </span>
     </div>
   );
 }

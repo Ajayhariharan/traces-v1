@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, BadgeCheck, KeyRound, LogIn, ShieldCheck, User, X } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
 import {
   type AdminRole,
   type AdminSession,
-  verifyAdminPasscode,
+  authenticateAdmin,
+  getCoordinatorAdminOptions,
+  getFacultyAdminNames,
 } from "@/lib/scoresStore";
 
 export interface TeamMemberSummary {
@@ -43,11 +45,14 @@ export function LoginModal({
   onAuthenticated: (p: LoggedInParticipant) => void;
   onAdminAuthenticated?: (admin: AdminSession) => void;
 }) {
+  const facultyOptions = useMemo(() => getFacultyAdminNames(), []);
+  const coordinatorOptions = useMemo(() => getCoordinatorAdminOptions(), []);
+
   const [mode, setMode] = useState<"participant" | "admin">(initialMode);
   const [participantId, setParticipantId] = useState("");
   const [secret, setSecret] = useState("");
   const [adminRole, setAdminRole] = useState<AdminRole>("Faculty");
-  const [adminName, setAdminName] = useState("");
+  const [adminName, setAdminName] = useState(() => getFacultyAdminNames()[0] ?? "");
   const [adminPasscode, setAdminPasscode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +63,14 @@ export function LoginModal({
       setError(null);
     }
   }, [open, initialMode]);
+
+  useEffect(() => {
+    setAdminName(
+      adminRole === "Faculty"
+        ? (facultyOptions[0] ?? "")
+        : (coordinatorOptions[0]?.name ?? "")
+    );
+  }, [adminRole, facultyOptions, coordinatorOptions]);
 
   useEffect(() => {
     if (!open) return;
@@ -105,25 +118,14 @@ export function LoginModal({
   const handleSubmitAdmin = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const trimmedName = adminName.trim();
-    if (!trimmedName) {
-      setError("Please enter your name.");
+    const result = authenticateAdmin(adminRole, adminName, adminPasscode);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
-    if (!verifyAdminPasscode(adminRole, adminPasscode)) {
-      setError(
-        `Invalid ${adminRole} passcode.`
-      );
-      return;
-    }
-    const session: AdminSession = {
-      name: trimmedName,
-      role: adminRole,
-      loggedInAt: new Date().toISOString(),
-    };
     setAdminName("");
     setAdminPasscode("");
-    onAdminAuthenticated?.(session);
+    onAdminAuthenticated?.(result.session);
   };
 
   return (
@@ -315,19 +317,29 @@ export function LoginModal({
                   htmlFor="adm-name"
                   className="block text-[11px] font-semibold text-[#E2E8F0]"
                 >
-                  {adminRole} Name
+                  {adminRole} Username
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6EE7B7]" />
-                  <input
+                  <select
                     id="adm-name"
-                    type="text"
                     required
                     value={adminName}
                     onChange={(e) => setAdminName(e.target.value)}
-                    placeholder={`Enter ${adminRole.toLowerCase()} name`}
-                    className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-xs text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#D4B074] focus:outline-none"
-                  />
+                    className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/95 pr-3 pl-9 text-xs text-[#F2ECE1] focus:border-[#D4B074] focus:outline-none"
+                  >
+                    {adminRole === "Faculty"
+                      ? facultyOptions.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))
+                      : coordinatorOptions.map((opt) => (
+                          <option key={opt.name} value={opt.name}>
+                            {opt.name} — {opt.eventsLabel}
+                          </option>
+                        ))}
+                  </select>
                 </div>
               </div>
 

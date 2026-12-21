@@ -28,6 +28,7 @@ import { AdminPage } from "@/pages/AdminPage";
 import { CartPage } from "@/pages/CartPage";
 import { Dashboard } from "@/pages/Dashboard";
 import { ResultsPage } from "@/pages/ResultsPage";
+import { SponsorsPage } from "@/pages/SponsorsPage";
 import { TeamPage } from "@/pages/TeamPage";
 import { Home } from "@/pages/Home";
 import {
@@ -59,6 +60,7 @@ const PAGE_TITLES: Partial<Record<PageRoute, string>> = {
   contact: "Stay, FAQs & Contact",
   cart: "Mission Cart",
   results: "Results",
+  sponsors: "Sponsors",
   register: "Registration",
   dashboard: "Profile",
   admin: "Admin Portal",
@@ -381,6 +383,8 @@ export default function App() {
         );
       case "results":
         return <ResultsPage />;
+      case "sponsors":
+        return <SponsorsPage onNavigatePage={navigateTo} />;
       case "admin":
         if (adminSession) {
           return (

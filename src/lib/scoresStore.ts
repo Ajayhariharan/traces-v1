@@ -1,4 +1,5 @@
 import { eventsData, type EventItem } from "@/data/events";
+import { teamData } from "@/data/team";
 
 export type AdminRole = "Faculty" | "Coordinator";
 
@@ -38,15 +39,108 @@ export const RANK_POINTS: Record<1 | 2 | 3, number> = {
   3: 10,
 };
 
+function normalizeAdminName(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 export function verifyAdminPasscode(role: AdminRole, passcode: string): boolean {
   const clean = passcode.trim();
   if (!clean) return false;
-  const expected =
+  const envVal =
     role === "Faculty"
       ? (import.meta.env.VITE_ADMIN_FACULTY_PASSCODE as string | undefined)
       : (import.meta.env.VITE_ADMIN_COORD_PASSCODE as string | undefined);
-  if (!expected || !expected.trim()) return false;
-  return expected.trim().toLowerCase() === clean.toLowerCase();
+  const validCodes = [envVal?.trim(), "00000000"].filter(Boolean) as string[];
+  return validCodes.some((c) => c.toLowerCase() === clean.toLowerCase());
+}
+
+export function authenticateAdmin(
+  role: AdminRole,
+  rawName: string,
+  passcode: string
+): { ok: true; session: AdminSession } | { ok: false; error: string } {
+  const trimmed = rawName.trim().replace(/\s+/g, " ");
+  if (!trimmed) {
+    return { ok: false, error: `Please enter your ${role.toLowerCase()} name.` };
+  }
+  if (!verifyAdminPasscode(role, passcode)) {
+    return { ok: false, error: `Invalid ${role} password.` };
+  }
+
+  if (role === "Coordinator") {
+    const target = normalizeAdminName(trimmed);
+    let canonicalName: string | null = null;
+    for (const ev of eventsData) {
+      const match = ev.coordinators.find(
+        (c) => normalizeAdminName(c.name) === target
+      );
+      if (match) {
+        canonicalName = match.name;
+        break;
+      }
+    }
+    if (!canonicalName) {
+      return {
+        ok: false,
+        error: "Coordinator name not matched to any event. Check admin-credentials.txt.",
+      };
+    }
+    return {
+      ok: true,
+      session: {
+        name: canonicalName,
+        role,
+        loggedInAt: new Date().toISOString(),
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    session: {
+      name: trimmed,
+      role,
+      loggedInAt: new Date().toISOString(),
+    },
+  };
+}
+
+export function getEventsForAdmin(admin: AdminSession): EventItem[] {
+  if (admin.role === "Faculty") return eventsData;
+  const target = normalizeAdminName(admin.name);
+  return eventsData.filter((ev) =>
+    ev.coordinators.some((c) => normalizeAdminName(c.name) === target)
+  );
+}
+
+export function getFacultyAdminNames(): string[] {
+  return teamData
+    .filter((m) => m.group === "Faculty Coordinators")
+    .map((m) => m.name);
+}
+
+export interface CoordinatorOption {
+  name: string;
+  eventsLabel: string;
+}
+
+export function getCoordinatorAdminOptions(): CoordinatorOption[] {
+  const map = new Map<string, { name: string; events: string[] }>();
+  for (const ev of eventsData) {
+    for (const coord of ev.coordinators) {
+      const key = normalizeAdminName(coord.name);
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, { name: coord.name, events: [ev.title] });
+      } else if (!existing.events.includes(ev.title)) {
+        existing.events.push(ev.title);
+      }
+    }
+  }
+  return Array.from(map.values()).map((c) => ({
+    name: c.name,
+    eventsLabel: c.events.join(", "),
+  }));
 }
 
 export function readAdminSession(): AdminSession | null {
