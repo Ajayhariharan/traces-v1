@@ -12,6 +12,7 @@ import { Navbar } from "@/components/Navbar";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
 import { Sidebar } from "@/components/Sidebar";
 import type { EventItem } from "@/data/events";
+import { getLockedParticipantRecord } from "@/lib/localDb";
 import {
   findClashingMission,
   formatTimeRange,
@@ -204,6 +205,12 @@ export default function App() {
 
   const handleToggleMission = useCallback(
     (ev: EventItem): { ok: boolean; error?: string } => {
+      if (participant && getLockedParticipantRecord(participant.participantId)) {
+        return {
+          ok: false,
+          error: "Your missions are already confirmed & locked. No further changes or additions are allowed.",
+        };
+      }
       if (selectedMissionSlugs.includes(ev.slug)) {
         setSelectedMissionSlugs((prev) => prev.filter((s) => s !== ev.slug));
         return { ok: true };
@@ -218,15 +225,20 @@ export default function App() {
       setSelectedMissionSlugs((prev) => [...prev, ev.slug]);
       return { ok: true };
     },
-    [selectedMissionSlugs]
+    [participant, selectedMissionSlugs]
   );
 
-  const handleRemoveMission = useCallback((slug: string) => {
-    setSelectedMissionSlugs((prev) => prev.filter((s) => s !== slug));
-  }, []);
+  const handleRemoveMission = useCallback(
+    (slug: string) => {
+      if (participant && getLockedParticipantRecord(participant.participantId)) return;
+      setSelectedMissionSlugs((prev) => prev.filter((s) => s !== slug));
+    },
+    [participant]
+  );
 
   const handleResetMissions = useCallback(() => {
     if (!participant) return;
+    if (getLockedParticipantRecord(participant.participantId)) return;
     setSelectedMissionSlugs(seedRegisteredMissionSlugs(participant.eventTitles));
   }, [participant]);
 

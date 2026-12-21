@@ -132,6 +132,26 @@ const jsonHeaders = {
   "Cache-Control": "no-store",
 };
 
+async function upsertParticipantsToSupabase(rows) {
+  const sbUrl = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim().replace(/\/$/, "");
+  const sbKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+  if (!sbUrl || !sbKey || !Array.isArray(rows) || rows.length === 0) return;
+  try {
+    await fetch(`${sbUrl}/rest/v1/participants?on_conflict=participant_id`, {
+      method: "POST",
+      headers: {
+        apikey: sbKey,
+        Authorization: `Bearer ${sbKey}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates",
+      },
+      body: JSON.stringify(rows),
+    });
+  } catch {
+    // Non-blocking sync
+  }
+}
+
 export async function handler(event) {
   if (event.httpMethod !== "POST") {
     return {
@@ -164,6 +184,104 @@ export async function handler(event) {
     }
 
     const body = JSON.parse(event.body || "{}");
+
+    if (body.action === "admin_list") {
+      const adminId = String(body.adminId ?? "").trim().toLowerCase();
+      const adminPassword = String(body.adminPassword ?? "").trim();
+      const expectedPass = String(
+        process.env.MASTER_ADMIN_PASSCODE || process.env.VITE_MASTER_ADMIN_PASSCODE || "imxeus95"
+      ).trim();
+
+      if (
+        adminId !== "imxeus@gmail.com" ||
+        !adminPassword ||
+        !safeEqual(adminPassword, expectedPass)
+      ) {
+        return {
+          statusCode: 401,
+          headers: jsonHeaders,
+          body: JSON.stringify({ error: "Unauthorized admin credentials" }),
+        };
+      }
+
+      const token = await getAccessToken(email, privateKey);
+      const url = new URL(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}`
+      );
+      url.searchParams.set("valueRenderOption", "FORMATTED_VALUE");
+      const sRes = await fetch(url.toString(), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!sRes.ok) {
+        return {
+          statusCode: 503,
+          headers: jsonHeaders,
+          body: JSON.stringify({ error: `Google Sheets API error (${sRes.status})` }),
+        };
+      }
+      const data = await sRes.json();
+      const rawList = parseRows(data.values ?? []);
+      const participants = rawList.map((p) => {
+        const teamMembers = p.teamName
+          ? rawList
+              .filter(
+                (m) =>
+                  m.teamName &&
+                  m.teamName.toLowerCase() === p.teamName.toLowerCase() &&
+                  m.collegeName.toLowerCase() === p.collegeName.toLowerCase()
+              )
+              .map((m) => ({
+                participantId: m.participantId,
+                fullName: m.fullName,
+                department: m.department,
+                yearOfStudy: m.yearOfStudy,
+              }))
+          : [];
+        return {
+          participantId: p.participantId,
+          fullName: p.fullName,
+          dob: p.dob || undefined,
+          gender: p.gender,
+          collegeName: p.collegeName,
+          department: p.department,
+          yearOfStudy: p.yearOfStudy,
+          maskedMobile: p.phoneLast10
+            ? `+91 ••••••${p.phoneLast10.slice(-4)}`
+            : "Not provided",
+          eventTitles: p.eventTitles,
+          teamName: p.teamName || "",
+          teamMembers,
+          accommodationRequired: p.accommodationRequired,
+          paymentStatus: p.paymentStatus,
+        };
+      });
+
+      await upsertParticipantsToSupabase(
+        participants.map((p) => ({
+          participant_id: p.participantId,
+          full_name: p.fullName,
+          dob: p.dob ?? null,
+          mobile: p.maskedMobile,
+          gender: p.gender || null,
+          college_name: p.collegeName,
+          department: p.department || null,
+          year_of_study: p.yearOfStudy || null,
+          team_name: p.teamName || null,
+          team_members: p.teamMembers ?? [],
+          sheet_event_titles: p.eventTitles ?? [],
+          accommodation_required: p.accommodationRequired || null,
+          payment_status: p.paymentStatus || null,
+          updated_at: new Date().toISOString(),
+        }))
+      );
+
+      return {
+        statusCode: 200,
+        headers: jsonHeaders,
+        body: JSON.stringify({ authenticated: true, participants }),
+      };
+    }
+
     const pid = String(body.participantId ?? "").trim().toUpperCase();
     const secret = String(body.secret ?? "").trim();
     if (!pid || secret.length < 8) {
@@ -232,6 +350,25 @@ export async function handler(event) {
             yearOfStudy: p.yearOfStudy,
           }))
       : [];
+
+    await upsertParticipantsToSupabase([
+      {
+        participant_id: found.participantId,
+        full_name: found.fullName,
+        dob: found.dob || null,
+        mobile: found.phoneLast10 ? `+91 ••••••${found.phoneLast10.slice(-4)}` : "Not provided",
+        gender: found.gender || null,
+        college_name: found.collegeName,
+        department: found.department || null,
+        year_of_study: found.yearOfStudy || null,
+        team_name: found.teamName || null,
+        team_members: teamMembers,
+        sheet_event_titles: found.eventTitles ?? [],
+        accommodation_required: found.accommodationRequired || null,
+        payment_status: found.paymentStatus || null,
+        updated_at: new Date().toISOString(),
+      },
+    ]);
 
     return {
       statusCode: 200,

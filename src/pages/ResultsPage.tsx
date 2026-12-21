@@ -9,12 +9,16 @@ import {
   RANK_POINTS,
   SCORES_UPDATED_EVENT,
   type ScoreStoreMap,
+  syncScoresFromSupabase,
 } from "@/lib/scoresStore";
 
 export function ResultsPage() {
   const [store, setStore] = useState<ScoreStoreMap>(() => loadScoreStore());
 
   useEffect(() => {
+    void syncScoresFromSupabase().then((merged) => {
+      if (merged) setStore(merged);
+    });
     const sync = () => setStore(loadScoreStore());
     window.addEventListener(SCORES_UPDATED_EVENT, sync);
     window.addEventListener("storage", sync);

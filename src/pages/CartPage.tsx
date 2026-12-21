@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   MapPin,
   ShoppingBag,
   Trash2,
+  X,
 } from "lucide-react";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import type { EventItem } from "@/data/events";
@@ -41,12 +43,14 @@ export function CartPage({
     participant ? getLockedParticipantRecord(participant.participantId) : null
   );
   const [lockNotice, setLockNotice] = useState<string | null>(null);
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
 
   useEffect(() => {
     setLockedRecord(
       participant ? getLockedParticipantRecord(participant.participantId) : null
     );
     setLockNotice(null);
+    setConfirmModalOpen(false);
   }, [participant]);
 
   if (!participant) {
@@ -79,17 +83,15 @@ export function CartPage({
   const day1Count = missions.filter((m) => m.day === 1).length;
   const day2Count = missions.filter((m) => m.day === 2).length;
 
-  const isSyncedWithLock =
-    Boolean(lockedRecord) &&
-    lockedRecord!.lockedSlugs.length === selectedSlugs.length &&
-    selectedSlugs.every((s) => lockedRecord!.lockedSlugs.includes(s));
+  const isLocked = Boolean(lockedRecord);
 
   const handleConfirmLock = () => {
-    if (selectedSlugs.length === 0) return;
+    if (selectedSlugs.length === 0 || isLocked) return;
     const saved = lockParticipantMissions(participant, selectedSlugs);
     setLockedRecord(saved);
+    setConfirmModalOpen(false);
     setLockNotice(
-      `Confirmed & locked ${saved.lockedSlugs.length} mission(s) for ${saved.collegeName} (${saved.teamName}). Visible in Admin Portal!`
+      `Permanently confirmed & locked ${saved.lockedSlugs.length} mission(s) for ${saved.collegeName} (${saved.teamName}). No further changes can be made.`
     );
   };
 
@@ -131,25 +133,30 @@ export function CartPage({
               <span className="rounded-lg border border-[#5e4226]/45 bg-[#1a120b]/82 px-3 py-1.5 font-mono-hud text-xs font-bold text-[#F1D38D]">
                 Day 2: {day2Count}
               </span>
-              <button
-                type="button"
-                onClick={() => onNavigatePage("events")}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#08382e] bg-[#0b4f40] px-4 text-xs font-bold text-[#f7efe6] shadow-md transition hover:bg-[#0f6b56]"
-              >
-                <span>Add Missions</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              {!isLocked ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage("events")}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#08382e] bg-[#0b4f40] px-4 text-xs font-bold text-[#f7efe6] shadow-md transition hover:bg-[#0f6b56]"
+                >
+                  <span>Add Missions</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
               {missions.length > 0 ? (
                 <button
                   type="button"
-                  onClick={handleConfirmLock}
-                  className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-4 text-xs font-bold shadow-md transition ${
-                    isSyncedWithLock
-                      ? "border-[#0b4f40] bg-[#16382f] text-[#A7F3D0]"
-                      : "border-[#5e4226] bg-[#1b140d] text-[#FFD166] hover:bg-[#2a2015]"
+                  disabled={isLocked}
+                  onClick={() => {
+                    if (!isLocked) setConfirmModalOpen(true);
+                  }}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-4 text-xs font-bold shadow-md transition ${
+                    isLocked
+                      ? "cursor-not-allowed border-[#0b4f40] bg-[#16382f] text-[#A7F3D0]"
+                      : "cursor-pointer border-[#5e4226] bg-[#1b140d] text-[#FFD166] hover:bg-[#2a2015]"
                   }`}
                 >
-                  {isSyncedWithLock ? (
+                  {isLocked ? (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5 text-[#6EE7B7]" />
                       <span>Confirmed &amp; Locked</span>
@@ -157,7 +164,7 @@ export function CartPage({
                   ) : (
                     <>
                       <Lock className="h-3.5 w-3.5 text-[#FFD166]" />
-                      <span>{lockedRecord ? "Update Lock" : "Confirm & Lock Missions"}</span>
+                      <span>Confirm &amp; Lock Missions</span>
                     </>
                   )}
                 </button>
@@ -166,13 +173,28 @@ export function CartPage({
           </div>
         </section>
 
-        {lockNotice ? (
+        {isLocked ? (
           <div
             role="status"
-            className="flex items-center gap-2 rounded-xl border border-[#6EE7B7]/45 bg-[#0f6b56]/25 px-4 py-3 text-xs font-semibold text-[#BFF0D5]"
+            className="flex items-start gap-2.5 rounded-xl border border-[#6EE7B7]/45 bg-[#0f6b56]/25 px-4 py-3 text-xs font-semibold text-[#BFF0D5]"
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#6EE7B7]" />
-            <span>{lockNotice}</span>
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#6EE7B7]" />
+            <span>
+              {lockNotice ??
+                `Permanently Confirmed & Locked: Your ${lockedRecord?.lockedSlugs.length ?? missions.length} mission(s) are final. This cannot be undone and no further missions can be added or removed.`}
+            </span>
+          </div>
+        ) : missions.length > 0 ? (
+          <div
+            role="note"
+            className="flex items-start gap-2.5 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/12 px-4 py-3 text-xs font-semibold text-[#FDE68A]"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FBBF24]" />
+            <span>
+              <strong>Important Note:</strong> Once you click <strong>Confirm &amp; Lock Missions</strong>,
+              your selected missions <strong>cannot be undone</strong>, no further missions can be added or removed,
+              and this selection is <strong>final</strong>.
+            </span>
           </div>
         ) : null}
 
@@ -220,14 +242,21 @@ export function CartPage({
                       <span className="rounded border border-[#5e4226]/45 bg-[#1b140d]/82 px-2.5 py-0.5 font-mono-hud text-[10px] font-bold text-[#F1D38D] uppercase">
                         Day {ev.day} · {ev.mode === "solo" ? "Solo" : "Team"}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onRemoveMission(ev.slug)}
-                        aria-label={`Remove ${ev.title}`}
-                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-[#5e4226]/45 bg-[#f7efe2]/75 text-[#4a3525] transition hover:border-[#8b2635] hover:bg-[#8b2635] hover:text-white"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {!isLocked ? (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveMission(ev.slug)}
+                          aria-label={`Remove ${ev.title}`}
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-[#5e4226]/45 bg-[#f7efe2]/75 text-[#4a3525] transition hover:border-[#8b2635] hover:bg-[#8b2635] hover:text-white"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded border border-[#0b4f40]/45 bg-[#0f6b56]/20 px-2 py-0.5 font-mono-hud text-[10px] font-bold text-[#0b4f40] uppercase">
+                          <Lock className="h-3 w-3" />
+                          <span>Locked</span>
+                        </span>
+                      )}
                     </div>
 
                     <h2 className="font-display mt-3 text-lg font-extrabold text-[#16100c]">
@@ -290,6 +319,78 @@ export function CartPage({
           </button>
         </div>
       </div>
+
+      {confirmModalOpen && !isLocked ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-lock-title"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-md rounded-2xl border border-[#D4B074]/55 bg-[#0d1416] p-6 text-[#F2ECE1] shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+            <button
+              type="button"
+              onClick={() => setConfirmModalOpen(false)}
+              aria-label="Close confirmation dialog"
+              className="absolute top-4 right-4 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[#B4A999] transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/15 text-[#FBBF24]">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-mono-hud text-[10px] font-bold tracking-[0.16em] text-[#D4B074] uppercase">
+                  Final Confirmation
+                </p>
+                <h2 id="confirm-lock-title" className="font-display text-lg font-bold text-white">
+                  Confirm &amp; Lock Missions?
+                </h2>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3.5 text-xs leading-relaxed text-[#FDE68A]">
+              <p className="font-bold text-[#FBBF24]">Warning — This action is final:</p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                <li>Your confirmed missions <strong>cannot be undone</strong> or removed.</li>
+                <li><strong>No further missions can be added</strong> after locking.</li>
+                <li>These {missions.length} mission(s) will be sent directly to the Admin Portal as your final entry.</li>
+              </ul>
+            </div>
+
+            <div className="mt-4 max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-3">
+              {missions.map((ev) => (
+                <div key={ev.slug} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate font-semibold text-[#F2ECE1]">{ev.title}</span>
+                  <span className="shrink-0 font-mono-hud text-[10px] text-[#D4B074] uppercase">
+                    Day {ev.day}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmModalOpen(false)}
+                className="inline-flex h-10 cursor-pointer items-center rounded-lg border border-white/15 bg-white/5 px-4 text-xs font-semibold text-[#E2D9CB] transition hover:bg-white/10"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmLock}
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4B074] bg-[#0b4f40] px-4 text-xs font-bold text-white shadow-md transition hover:bg-[#0f6b56]"
+              >
+                <Lock className="h-3.5 w-3.5 text-[#FFD166]" />
+                <span>Yes, Confirm &amp; Lock</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

@@ -1,16 +1,41 @@
-import type { LoggedInParticipant } from "@/components/LoginModal";
+import type { LoggedInParticipant, TeamMemberSummary } from "@/components/LoginModal";
+import { getSupabaseClient } from "@/lib/supabase";
 
 export interface LockedParticipantRecord {
   participantId: string;
   fullName: string;
+  dob?: string;
   collegeName: string;
   teamName: string;
+  teamMembers?: TeamMemberSummary[];
   department: string;
   yearOfStudy: string;
   gender?: string;
   maskedMobile: string;
+  sheetEventTitles?: string[];
   lockedSlugs: string[];
   lockedAt: string;
+  accommodationRequired?: string;
+  paymentStatus?: string;
+}
+
+export interface SupabaseParticipantRow {
+  participant_id: string;
+  full_name: string;
+  dob?: string | null;
+  mobile?: string | null;
+  gender?: string | null;
+  college_name: string;
+  department?: string | null;
+  year_of_study?: string | null;
+  team_name?: string | null;
+  team_members?: TeamMemberSummary[] | null;
+  sheet_event_titles?: string[] | null;
+  selected_events?: string[] | null;
+  is_locked: boolean;
+  locked_at?: string | null;
+  accommodation_required?: string | null;
+  payment_status?: string | null;
 }
 
 export type LockedRegistrationMap = Record<string, LockedParticipantRecord>;
@@ -50,16 +75,99 @@ export function lockParticipantMissions(
     fullName: participant.fullName,
     collegeName: participant.collegeName || "Participating College",
     teamName,
+    teamMembers: participant.teamMembers,
     department: participant.department,
     yearOfStudy: participant.yearOfStudy,
     gender: participant.gender,
     maskedMobile: participant.maskedMobile,
+    sheetEventTitles: participant.eventTitles,
     lockedSlugs: [...selectedSlugs],
     lockedAt: new Date().toISOString(),
+    accommodationRequired: participant.accommodationRequired,
+    paymentStatus: participant.paymentStatus,
   };
   db[participant.participantId] = record;
   saveLockedDb(db);
+  void upsertParticipantToSupabase(record, true);
   return record;
+}
+
+export async function upsertParticipantToSupabase(
+  record: LockedParticipantRecord,
+  isLocked: boolean
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  try {
+    await supabase.from("participants").upsert(
+      {
+        participant_id: record.participantId.trim().toUpperCase(),
+        full_name: record.fullName,
+        dob: record.dob ?? null,
+        mobile: record.maskedMobile,
+        gender: record.gender ?? null,
+        college_name: record.collegeName,
+        department: record.department,
+        year_of_study: record.yearOfStudy,
+        team_name: record.teamName,
+        team_members: record.teamMembers ?? [],
+        sheet_event_titles: record.sheetEventTitles ?? [],
+        selected_events: record.lockedSlugs,
+        is_locked: isLocked,
+        locked_at: isLocked ? record.lockedAt || new Date().toISOString() : null,
+        accommodation_required: record.accommodationRequired ?? null,
+        payment_status: record.paymentStatus ?? null,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "participant_id" }
+    );
+  } catch {
+    // Graceful fallback to localStorage
+  }
+}
+
+export async function syncParticipantsFromSupabase(): Promise<SupabaseParticipantRow[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase
+      .from("participants")
+      .select("*")
+      .order("college_name", { ascending: true });
+    if (error || !Array.isArray(data)) return [];
+    const rows = data as SupabaseParticipantRow[];
+    const db = loadLockedDb();
+    let changed = false;
+    for (const r of rows) {
+      if (r.is_locked) {
+        const pid = r.participant_id.trim().toUpperCase();
+        db[pid] = {
+          participantId: pid,
+          fullName: r.full_name,
+          dob: r.dob ?? undefined,
+          collegeName: r.college_name,
+          teamName: r.team_name?.trim() || `${r.full_name} (${pid})`,
+          teamMembers: Array.isArray(r.team_members) ? r.team_members : [],
+          department: r.department ?? "",
+          yearOfStudy: r.year_of_study ?? "",
+          gender: r.gender ?? undefined,
+          maskedMobile: r.mobile ?? "Not provided",
+          sheetEventTitles: Array.isArray(r.sheet_event_titles) ? r.sheet_event_titles : [],
+          lockedSlugs: Array.isArray(r.selected_events) ? r.selected_events : [],
+          lockedAt: r.locked_at ?? new Date().toISOString(),
+          accommodationRequired: r.accommodation_required ?? undefined,
+          paymentStatus: r.payment_status ?? undefined,
+        };
+        changed = true;
+      }
+    }
+    if (changed) {
+      saveLockedDb(db);
+    }
+    return rows;
+  } catch {
+    return [];
+  }
 }
 
 export function getLockedParticipantRecord(
@@ -67,6 +175,48 @@ export function getLockedParticipantRecord(
 ): LockedParticipantRecord | null {
   const db = loadLockedDb();
   return db[participantId] ?? null;
+}
+
+export function adminSaveParticipantRecord(
+  record: LockedParticipantRecord
+): LockedParticipantRecord {
+  const db = loadLockedDb();
+  const normalizedId = record.participantId.trim().toUpperCase();
+  const saved: LockedParticipantRecord = {
+    ...record,
+    participantId: normalizedId,
+    fullName: record.fullName.trim() || normalizedId,
+    collegeName: record.collegeName.trim() || "Participating College",
+    teamName: record.teamName.trim() || `${record.fullName.trim() || normalizedId} (${normalizedId})`,
+    department: record.department.trim(),
+    yearOfStudy: record.yearOfStudy.trim(),
+    maskedMobile: record.maskedMobile.trim() || "Not provided",
+    lockedSlugs: Array.from(new Set(record.lockedSlugs)),
+    lockedAt: record.lockedAt || new Date().toISOString(),
+  };
+  db[normalizedId] = saved;
+  saveLockedDb(db);
+  void upsertParticipantToSupabase(saved, true);
+  try {
+    window.localStorage.setItem(
+      `traces_selected_missions_v2:${normalizedId}`,
+      JSON.stringify(saved.lockedSlugs)
+    );
+  } catch {
+    // Ignore storage errors
+  }
+  return saved;
+}
+
+export function adminUnlockParticipantRecord(participantId: string): void {
+  const db = loadLockedDb();
+  const normalizedId = participantId.trim().toUpperCase();
+  const existing = db[normalizedId];
+  if (existing) {
+    delete db[normalizedId];
+    saveLockedDb(db);
+    void upsertParticipantToSupabase({ ...existing, lockedSlugs: [] }, false);
+  }
 }
 
 export interface CollegeTeamGroup {

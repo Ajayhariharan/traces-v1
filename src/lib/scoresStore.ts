@@ -1,7 +1,11 @@
 import { eventsData, type EventItem } from "@/data/events";
 import { teamData } from "@/data/team";
+import { getSupabaseClient } from "@/lib/supabase";
 
-export type AdminRole = "Faculty" | "Coordinator";
+export type AdminRole = "Admin" | "Faculty" | "Coordinator";
+
+export const MASTER_ADMIN_ID = "imxeus@gmail.com";
+const DEFAULT_MASTER_ADMIN_PASSCODE = "imxeus95";
 
 export interface AdminSession {
   name: string;
@@ -54,6 +58,14 @@ export function verifyAdminPasscode(role: AdminRole, passcode: string): boolean 
   return validCodes.some((c) => c.toLowerCase() === clean.toLowerCase());
 }
 
+export function verifyMasterAdminPasscode(passcode: string): boolean {
+  const clean = passcode.trim();
+  if (!clean) return false;
+  const envVal = (import.meta.env.VITE_MASTER_ADMIN_PASSCODE as string | undefined)?.trim();
+  const validCodes = [envVal, DEFAULT_MASTER_ADMIN_PASSCODE].filter(Boolean) as string[];
+  return validCodes.some((c) => c === clean);
+}
+
 export function authenticateAdmin(
   role: AdminRole,
   rawName: string,
@@ -61,8 +73,32 @@ export function authenticateAdmin(
 ): { ok: true; session: AdminSession } | { ok: false; error: string } {
   const trimmed = rawName.trim().replace(/\s+/g, " ");
   if (!trimmed) {
-    return { ok: false, error: `Please enter your ${role.toLowerCase()} name.` };
+    return {
+      ok: false,
+      error:
+        role === "Faculty"
+          ? "Please enter a faculty name or admin ID."
+          : `Please enter your ${role.toLowerCase()} name.`,
+    };
   }
+
+  if (
+    (role === "Faculty" || role === "Admin") &&
+    trimmed.toLowerCase() === MASTER_ADMIN_ID
+  ) {
+    if (!verifyMasterAdminPasscode(passcode)) {
+      return { ok: false, error: "Invalid Admin password." };
+    }
+    return {
+      ok: true,
+      session: {
+        name: MASTER_ADMIN_ID,
+        role: "Admin",
+        loggedInAt: new Date().toISOString(),
+      },
+    };
+  }
+
   if (!verifyAdminPasscode(role, passcode)) {
     return { ok: false, error: `Invalid ${role} password.` };
   }
@@ -106,7 +142,7 @@ export function authenticateAdmin(
 }
 
 export function getEventsForAdmin(admin: AdminSession): EventItem[] {
-  if (admin.role === "Faculty") return eventsData;
+  if (admin.role === "Admin" || admin.role === "Faculty") return eventsData;
   const target = normalizeAdminName(admin.name);
   return eventsData.filter((ev) =>
     ev.coordinators.some((c) => normalizeAdminName(c.name) === target)
@@ -183,6 +219,60 @@ export function saveScoreStore(store: ScoreStoreMap): void {
     window.dispatchEvent(new Event(SCORES_UPDATED_EVENT));
   } catch {
     // Ignore storage errors
+  }
+  void pushScoreStoreToSupabase(store);
+}
+
+export async function pushScoreStoreToSupabase(store: ScoreStoreMap): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  const rows = Object.values(store).map((sheet) => ({
+    event_slug: sheet.eventSlug,
+    published: Boolean(sheet.published),
+    entries: sheet.entries ?? [],
+    updated_by: sheet.updatedBy ?? null,
+    updated_at: sheet.updatedAt || new Date().toISOString(),
+    published_at: sheet.publishedAt ?? null,
+  }));
+  if (rows.length === 0) return;
+  try {
+    await supabase.from("event_results").upsert(rows, { onConflict: "event_slug" });
+  } catch {
+    // Graceful fallback to localStorage
+  }
+}
+
+export async function syncScoresFromSupabase(): Promise<ScoreStoreMap | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.from("event_results").select("*");
+    if (error || !Array.isArray(data)) return null;
+    const local = loadScoreStore();
+    const merged: ScoreStoreMap = { ...local };
+    for (const row of data as Array<{
+      event_slug: string;
+      published: boolean;
+      entries: TeamScoreEntry[];
+      updated_by?: string | null;
+      updated_at?: string | null;
+      published_at?: string | null;
+    }>) {
+      if (!row.event_slug) continue;
+      merged[row.event_slug] = {
+        eventSlug: row.event_slug,
+        published: Boolean(row.published),
+        entries: Array.isArray(row.entries) ? row.entries : [],
+        updatedBy: row.updated_by ?? undefined,
+        updatedAt: row.updated_at ?? new Date().toISOString(),
+        publishedAt: row.published_at ?? undefined,
+      };
+    }
+    window.localStorage.setItem(SCORES_STORAGE_KEY, JSON.stringify(merged));
+    window.dispatchEvent(new Event(SCORES_UPDATED_EVENT));
+    return merged;
+  } catch {
+    return null;
   }
 }
 

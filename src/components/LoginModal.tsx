@@ -52,7 +52,7 @@ export function LoginModal({
   const [participantId, setParticipantId] = useState("");
   const [secret, setSecret] = useState("");
   const [adminRole, setAdminRole] = useState<AdminRole>("Faculty");
-  const [adminName, setAdminName] = useState(() => getFacultyAdminNames()[0] ?? "");
+  const [adminName, setAdminName] = useState("");
   const [adminPasscode, setAdminPasscode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,10 +67,10 @@ export function LoginModal({
   useEffect(() => {
     setAdminName(
       adminRole === "Faculty"
-        ? (facultyOptions[0] ?? "")
+        ? ""
         : (coordinatorOptions[0]?.name ?? "")
     );
-  }, [adminRole, facultyOptions, coordinatorOptions]);
+  }, [adminRole, coordinatorOptions]);
 
   useEffect(() => {
     if (!open) return;
@@ -122,6 +122,13 @@ export function LoginModal({
     if (!result.ok) {
       setError(result.error);
       return;
+    }
+    if (result.session.role === "Admin") {
+      try {
+        window.sessionStorage.setItem("traces_admin_api_key", adminPasscode.trim());
+      } catch {
+        // Ignore storage errors
+      }
     }
     setAdminName("");
     setAdminPasscode("");
@@ -317,29 +324,44 @@ export function LoginModal({
                   htmlFor="adm-name"
                   className="block text-[11px] font-semibold text-[#E2E8F0]"
                 >
-                  {adminRole} Username
+                  {adminRole === "Faculty" ? "Faculty Name or Admin ID" : "Coordinator Username"}
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6EE7B7]" />
-                  <select
-                    id="adm-name"
-                    required
-                    value={adminName}
-                    onChange={(e) => setAdminName(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/95 pr-3 pl-9 text-xs text-[#F2ECE1] focus:border-[#D4B074] focus:outline-none"
-                  >
-                    {adminRole === "Faculty"
-                      ? facultyOptions.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
-                          </option>
-                        ))
-                      : coordinatorOptions.map((opt) => (
-                          <option key={opt.name} value={opt.name}>
-                            {opt.name} — {opt.eventsLabel}
-                          </option>
+                  {adminRole === "Faculty" ? (
+                    <>
+                      <input
+                        id="adm-name"
+                        type="text"
+                        list="faculty-admin-options"
+                        required
+                        autoComplete="username"
+                        value={adminName}
+                        onChange={(e) => setAdminName(e.target.value)}
+                        placeholder="Select faculty or enter Admin ID"
+                        className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/95 pr-3 pl-9 text-xs text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#D4B074] focus:outline-none"
+                      />
+                      <datalist id="faculty-admin-options">
+                        {facultyOptions.map((name) => (
+                          <option key={name} value={name} />
                         ))}
-                  </select>
+                      </datalist>
+                    </>
+                  ) : (
+                    <select
+                      id="adm-name"
+                      required
+                      value={adminName}
+                      onChange={(e) => setAdminName(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/95 pr-3 pl-9 text-xs text-[#F2ECE1] focus:border-[#D4B074] focus:outline-none"
+                    >
+                      {coordinatorOptions.map((opt) => (
+                        <option key={opt.name} value={opt.name}>
+                          {opt.name} — {opt.eventsLabel}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               </div>
 
