@@ -119,7 +119,7 @@
   transform-origin: 48% 66%;
   z-index: 16;
   pointer-events: none;
-  mix-blend-mode: screen;
+  mix-blend-mode: normal;
   will-change: transform, opacity;
 }
 
@@ -127,7 +127,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: contrast(1.16) brightness(1.06) saturate(1.08);
+  filter: contrast(1.12) saturate(1.06) drop-shadow(0 14px 24px rgba(0, 0, 0, 0.85));
   pointer-events: none;
 }
 

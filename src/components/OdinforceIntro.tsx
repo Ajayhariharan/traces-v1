@@ -5,7 +5,6 @@ import {
   WorthinessFxCanvas,
   type WorthinessFxController,
 } from "@/components/worthiness/WorthinessFxCanvas";
-import { WorthinessHoldButton } from "@/components/worthiness/WorthinessHoldButton";
 import { WorthinessRuneCircle } from "@/components/worthiness/WorthinessRuneCircle";
 
 export interface OdinforceIntroProps {
@@ -16,46 +15,38 @@ export interface OdinforceIntroProps {
 type WorthinessState =
   | "INITIALISING"
   | "LOADING"
-  | "READY"
-  | "CHARGING"
-  | "RELEASING"
   | "LAUNCHING"
   | "BLACKOUT"
   | "HOMEPAGE_ACTIVE";
 
-const HOLD_DURATION_MS = 1800;
-const RELEASE_DECAY_MS = 360;
-const MAX_PRELOAD_WAIT_MS = 9000;
+const MIN_LOAD_DISPLAY_MS = 1400;
+const MAX_PRELOAD_WAIT_MS = 10000;
 
 /**
- * Critical Stage 1 assets (weighted real loading progress for the golden rune circle).
- * Non-critical routes & assets load lazily in the background after READY.
+ * Full website assets preloaded during the 0% -> 100% intro sequence.
  */
-const CRITICAL_ASSETS: { src: string; weight: number }[] = [
-  { src: "/assets/worthiness/storm-plate.jpg", weight: 22 },
-  { src: "/assets/home/awakening/mjolnir.jpg", weight: 18 },
-  { src: "/brand/background.jpg", weight: 14 },
-  { src: "/brand/mountain.png", weight: 14 },
-  { src: "/brand/stone.png", weight: 12 },
-  { src: "/brand/tr.png", weight: 6 },
-  { src: "/brand/ces.png", weight: 6 },
-  { src: "/brand/traces-triangle.png", weight: 4 },
-  { src: "/brand/traces-logo.png", weight: 4 },
-];
-
-const BACKGROUND_PRELOAD_ASSETS = [
-  "/brand/sbg.jpg",
-  "/brand/temple-door.jpg",
-  "/brand/temple-door-frame.png",
-  "/brand/temple-door-left.png",
-  "/brand/temple-door-right.png",
-  "/brand/tce-mythic-building.jpg",
-  "/brand/tce-mythic-building-fg.png",
-  "/brand/tce-top-banner.png",
-  "/brand/shrishti-logo.png",
-  "/brand/runestone-card.png",
-  "/brand/mission-scroll.png",
-  "/brand/dossier-scroll.png",
+const ALL_PRELOAD_ASSETS: { src: string; weight: number }[] = [
+  { src: "/assets/worthiness/storm-plate.jpg", weight: 16 },
+  { src: "/assets/home/awakening/mjolnir.png", weight: 14 },
+  { src: "/brand/background.jpg", weight: 10 },
+  { src: "/brand/mountain.png", weight: 10 },
+  { src: "/brand/stone.png", weight: 9 },
+  { src: "/brand/tr.png", weight: 4 },
+  { src: "/brand/ces.png", weight: 4 },
+  { src: "/brand/traces-triangle.png", weight: 3 },
+  { src: "/brand/traces-logo.png", weight: 3 },
+  { src: "/brand/sbg.jpg", weight: 5 },
+  { src: "/brand/temple-door.jpg", weight: 3 },
+  { src: "/brand/temple-door-frame.png", weight: 2 },
+  { src: "/brand/temple-door-left.png", weight: 2 },
+  { src: "/brand/temple-door-right.png", weight: 2 },
+  { src: "/brand/tce-mythic-building.jpg", weight: 3 },
+  { src: "/brand/tce-mythic-building-fg.png", weight: 2 },
+  { src: "/brand/tce-top-banner.png", weight: 2 },
+  { src: "/brand/shrishti-logo.png", weight: 2 },
+  { src: "/brand/runestone-card.png", weight: 2 },
+  { src: "/brand/mission-scroll.png", weight: 1 },
+  { src: "/brand/dossier-scroll.png", weight: 1 },
 ];
 
 /**
@@ -244,73 +235,7 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
     );
   }, [stopChargeLoop]);
 
-  const startHold = useCallback(() => {
-    if (stateRef.current !== "READY" && stateRef.current !== "RELEASING") return;
-    stopChargeLoop();
-    setMachineState("CHARGING");
-
-    const startCharge = chargeRef.current;
-    const startTime = performance.now() - startCharge * HOLD_DURATION_MS;
-
-    const tick = (now: number) => {
-      if (launchStartedRef.current || doneRef.current) return;
-      const elapsed = now - startTime;
-      const p = Math.min(1, Math.max(0, elapsed / HOLD_DURATION_MS));
-      chargeRef.current = p;
-      setChargeProgress(p);
-      applyHammerIdleTransform(p, now);
-
-      const rect = hammerRef.current?.getBoundingClientRect();
-      fxRef.current?.setState({
-        charge: p,
-        phase: "charging",
-        hammerX: rect ? rect.left + rect.width * 0.46 : window.innerWidth * 0.5,
-        hammerY: rect ? rect.top + rect.height * 0.62 : window.innerHeight * 0.48,
-      });
-
-      if (p >= 1) {
-        triggerLaunch();
-        return;
-      }
-      rafRef.current = window.requestAnimationFrame(tick);
-    };
-
-    rafRef.current = window.requestAnimationFrame(tick);
-  }, [applyHammerIdleTransform, stopChargeLoop, triggerLaunch]);
-
-  const cancelHold = useCallback(() => {
-    if (launchStartedRef.current || doneRef.current) return;
-    if (stateRef.current !== "CHARGING") return;
-    stopChargeLoop();
-    setMachineState("RELEASING");
-
-    const from = chargeRef.current;
-    const decayStart = performance.now();
-
-    const decay = (now: number) => {
-      if (launchStartedRef.current || doneRef.current) return;
-      const t = Math.min(1, (now - decayStart) / RELEASE_DECAY_MS);
-      const next = from * (1 - t * t);
-      chargeRef.current = next;
-      setChargeProgress(next);
-      applyHammerIdleTransform(next, now);
-      fxRef.current?.setState({ charge: next, phase: next > 0.02 ? "charging" : "ready" });
-
-      if (t >= 1) {
-        chargeRef.current = 0;
-        setChargeProgress(0);
-        setMachineState("READY");
-        fxRef.current?.setState({ charge: 0, phase: "ready" });
-        rafRef.current = null;
-        return;
-      }
-      rafRef.current = window.requestAnimationFrame(decay);
-    };
-
-    rafRef.current = window.requestAnimationFrame(decay);
-  }, [applyHammerIdleTransform, stopChargeLoop]);
-
-  // Real weighted Stage 1 asset preloading + scroll lock during loading screen
+  // Preload all website assets while smoothly advancing 0 -> 100%, then auto-launch Mjölnir top-right
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
@@ -325,38 +250,24 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
 
     let cancelled = false;
     let earnedWeight = 0;
-    const totalWeight = CRITICAL_ASSETS.reduce((sum, a) => sum + a.weight, 0);
-
-    const markReady = () => {
-      if (cancelled || stateRef.current === "LAUNCHING" || stateRef.current === "BLACKOUT") return;
-      setLoadProgress(100);
-      setReadyPulse(true);
-      setMachineState("READY");
-      fxRef.current?.setState({ charge: 0, phase: "ready" });
-      window.setTimeout(() => {
-        if (!cancelled) setReadyPulse(false);
-      }, 900);
-
-      // Silently warm secondary assets in background without blocking entry
-      BACKGROUND_PRELOAD_ASSETS.forEach((src) => {
-        const bgImg = new Image();
-        bgImg.src = src;
-      });
-    };
-
+    const totalWeight = ALL_PRELOAD_ASSETS.reduce((sum, a) => sum + a.weight, 0);
+    let realTargetPct = 0;
+    let assetsSettled = false;
     let doneCount = 0;
+    const startTime = performance.now();
+
     const onItemSettled = (weight: number) => {
       if (cancelled) return;
       doneCount += 1;
       earnedWeight += weight;
-      const pct = Math.min(100, Math.round((earnedWeight / totalWeight) * 100));
-      setLoadProgress(pct);
-      if (doneCount >= CRITICAL_ASSETS.length) {
-        markReady();
+      realTargetPct = Math.min(100, Math.round((earnedWeight / totalWeight) * 100));
+      if (doneCount >= ALL_PRELOAD_ASSETS.length) {
+        assetsSettled = true;
+        realTargetPct = 100;
       }
     };
 
-    const imgs: HTMLImageElement[] = CRITICAL_ASSETS.map(({ src, weight }) => {
+    const imgs: HTMLImageElement[] = ALL_PRELOAD_ASSETS.map(({ src, weight }) => {
       const img = new Image();
       img.onload = () => {
         if (typeof img.decode === "function") {
@@ -370,10 +281,51 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
       return img;
     });
 
-    const fallbackTimer = window.setTimeout(markReady, MAX_PRELOAD_WAIT_MS);
+    const fallbackTimer = window.setTimeout(() => {
+      assetsSettled = true;
+      realTargetPct = 100;
+    }, MAX_PRELOAD_WAIT_MS);
+
+    let animRaf = 0;
+    let currentDisplay = 0;
+
+    const tickProgress = (now: number) => {
+      if (cancelled || launchStartedRef.current || doneRef.current) return;
+      const timePct = Math.min(100, ((now - startTime) / MIN_LOAD_DISPLAY_MS) * 100);
+      const allowedTarget = assetsSettled ? Math.min(100, timePct) : Math.min(realTargetPct, timePct, 96);
+
+      currentDisplay = Math.min(100, currentDisplay + Math.max(0.8, (allowedTarget - currentDisplay) * 0.2));
+      const rounded = Math.min(100, Math.round(currentDisplay));
+      setLoadProgress(rounded);
+
+      const chargeRatio = Math.max(0, (rounded - 35) / 65);
+      chargeRef.current = chargeRatio;
+      setChargeProgress(chargeRatio);
+      applyHammerIdleTransform(chargeRatio, now);
+
+      const rect = hammerRef.current?.getBoundingClientRect();
+      fxRef.current?.setState({
+        charge: chargeRatio,
+        phase: rounded > 40 ? "charging" : "ready",
+        hammerX: rect ? rect.left + rect.width * 0.46 : window.innerWidth * 0.5,
+        hammerY: rect ? rect.top + rect.height * 0.62 : window.innerHeight * 0.48,
+      });
+
+      if (assetsSettled && timePct >= 100 && rounded >= 100) {
+        setLoadProgress(100);
+        setReadyPulse(true);
+        triggerLaunch();
+        return;
+      }
+
+      animRaf = window.requestAnimationFrame(tickProgress);
+    };
+
+    animRaf = window.requestAnimationFrame(tickProgress);
 
     return () => {
       cancelled = true;
+      window.cancelAnimationFrame(animRaf);
       stopChargeLoop();
       window.clearTimeout(fallbackTimer);
       imgs.forEach((img) => {
@@ -384,29 +336,7 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
       body.style.overflow = prevBodyOverflow;
       html.removeAttribute("data-intro-active");
     };
-  }, [stopChargeLoop]);
-
-  // Cancel incomplete hold cleanly on blur, tab hide, or mobile orientation change
-  useEffect(() => {
-    const onInterrupt = () => {
-      if (stateRef.current === "CHARGING") cancelHold();
-    };
-    window.addEventListener("blur", onInterrupt);
-    window.addEventListener("orientationchange", onInterrupt);
-    document.addEventListener("visibilitychange", onInterrupt);
-    return () => {
-      window.removeEventListener("blur", onInterrupt);
-      window.removeEventListener("orientationchange", onInterrupt);
-      document.removeEventListener("visibilitychange", onInterrupt);
-    };
-  }, [cancelHold]);
-
-  const isLoaded =
-    machineState === "READY" ||
-    machineState === "CHARGING" ||
-    machineState === "RELEASING" ||
-    machineState === "LAUNCHING" ||
-    machineState === "BLACKOUT";
+  }, [applyHammerIdleTransform, stopChargeLoop, triggerLaunch]);
 
   const isLocked = machineState === "LAUNCHING" || machineState === "BLACKOUT";
 
@@ -453,7 +383,7 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
         {/* Independent Photorealistic Mjölnir (reuses exact homepage render!) */}
         <div ref={hammerRef} className="worthiness-hammer-anchor" aria-hidden="true">
           <img
-            src="/assets/home/awakening/mjolnir.jpg"
+            src="/assets/home/awakening/mjolnir.png"
             alt=""
             draggable={false}
             className="worthiness-hammer-img"
@@ -471,37 +401,32 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
         <span className="worthiness-brand__rule worthiness-brand__rule--right" />
       </div>
 
-      {/* Bottom Interactive Typography & Hold Control */}
+      {/* Bottom Loading Progress (0% -> 100%, auto-launches Mjölnir on completion) */}
       <div ref={uiRef} className="worthiness-ui">
-        {!isLoaded ? (
-          <div
-            role="progressbar"
-            aria-label="Awakening the storm"
-            aria-valuenow={loadProgress}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="flex flex-col items-center gap-1.5"
-          >
-            <p className="font-mono-hud text-[11px] font-semibold tracking-[0.3em] text-[#E7BC68] uppercase">
-              Awakening the Storm
-            </p>
-            <p className="font-mono-hud text-sm font-bold tracking-[0.24em] text-[#FFF1C7]">
-              {loadProgress}%
-            </p>
-          </div>
-        ) : (
-          <>
-            <h1 className="worthiness-title">Are You Worthy?</h1>
-            <WorthinessHoldButton
-              chargeProgress={chargeProgress}
-              charging={machineState === "CHARGING"}
-              disabled={isLocked}
-              onHoldStart={startHold}
-              onHoldCancel={cancelHold}
-              onSkipHold={triggerLaunch}
+        <div
+          role="progressbar"
+          aria-label="Loading TRACES'27"
+          aria-valuenow={loadProgress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="flex w-64 flex-col items-center gap-2 sm:w-72"
+        >
+          <p className="font-mono-hud text-[11px] font-semibold tracking-[0.3em] text-[#E7BC68] uppercase">
+            Awakening the Storm
+          </p>
+          <div className="h-1.5 w-full overflow-hidden rounded-full border border-[#D4B074]/35 bg-black/60">
+            <div
+              style={{
+                width: `${loadProgress}%`,
+                background: "linear-gradient(90deg, #0b4f40 0%, #6EE7B7 50%, #FFD166 100%)",
+              }}
+              className="h-full transition-[width] duration-75"
             />
-          </>
-        )}
+          </div>
+          <p className="font-mono-hud text-sm font-bold tracking-[0.24em] text-[#FFF1C7]">
+            {loadProgress}%
+          </p>
+        </div>
       </div>
 
       {/* Pure #000000 blackout veil for seamless handoff to the homepage's black scroll start */}

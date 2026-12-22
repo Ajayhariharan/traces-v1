@@ -32,6 +32,7 @@ import {
 import { CartPage } from "@/pages/CartPage";
 import { Dashboard } from "@/pages/Dashboard";
 import { ResultsPage } from "@/pages/ResultsPage";
+import { SpecialAppearancePage } from "@/pages/SpecialAppearancePage";
 import { SponsorsPage } from "@/pages/SponsorsPage";
 import { TeamPage } from "@/pages/TeamPage";
 import { Home } from "@/pages/Home";
@@ -65,6 +66,7 @@ const PAGE_TITLES: Partial<Record<PageRoute, string>> = {
   cart: "Mission Cart",
   results: "Results",
   sponsors: "Sponsors",
+  special: "Special Appearance",
   register: "Registration",
   dashboard: "Profile",
 };
@@ -450,6 +452,8 @@ export default function App() {
         return <ResultsPage />;
       case "sponsors":
         return <SponsorsPage onNavigatePage={navigateTo} />;
+      case "special":
+        return <SpecialAppearancePage onNavigatePage={navigateTo} />;
       case "dashboard":
         if (participant) {
           return (

@@ -8,7 +8,6 @@ import type { LoggedInParticipant } from "@/components/LoginModal";
 import { SkyAtmosphere } from "@/components/SkyAtmosphere";
 import { TracesLogoAssembly } from "@/components/TracesLogoAssembly";
 import { AwakeningFxCanvas, type FxController } from "@/components/home/awakening/AwakeningFxCanvas";
-import { PedestalEnergySvg } from "@/components/home/awakening/PedestalEnergySvg";
 import { AsgardEnergySvg, type AsgardEnergyRefs } from "@/components/home/asgard/AsgardEnergySvg";
 import {
   AsgardParticlesCanvas,
@@ -145,9 +144,6 @@ export function Home({
   const awakeningShadowRef = useRef<HTMLDivElement | null>(null);
   const awakeningMjolnirRef = useRef<HTMLDivElement | null>(null);
   const awakeningTitleRef = useRef<HTMLDivElement | null>(null);
-  const awakeningPedestalFxRef = useRef<HTMLDivElement | null>(null);
-  const awakeningCracksRef = useRef<SVGPathElement[]>([]);
-  const awakeningHandprintRef = useRef<SVGGElement | null>(null);
   const awakeningHintRef = useRef<HTMLDivElement | null>(null);
   const awakeningFxRef = useRef<FxController | null>(null);
   const awakeningImpactFiredRef = useRef(false);
@@ -293,13 +289,6 @@ export function Home({
         autoAlpha: 0,
       });
       gsap.set(awakeningTitleRef.current, { yPercent: 62, opacity: 0 });
-      gsap.set(awakeningPedestalFxRef.current, { opacity: 1, yPercent: 0, scale: 1 });
-      gsap.set(awakeningHandprintRef.current, { opacity: 0 });
-      awakeningCracksRef.current.forEach((el) => {
-        if (!el) return;
-        const len = el.getTotalLength?.() || 180;
-        gsap.set(el, { strokeDasharray: len, strokeDashoffset: len, opacity: 0 });
-      });
       gsap.set(fadeBottomRef.current, { opacity: 0 });
       gsap.set(sec1CueRef.current, { opacity: 0, y: 0 });
       gsap.set(awakeningHintRef.current, { opacity: 1, y: 0 });
@@ -490,16 +479,6 @@ export function Home({
           { "--illu-r": "135%", duration: 4.86, ease: "power1.inOut" },
           6.84
         )
-        .to(
-          awakeningCracksRef.current,
-          { strokeDashoffset: 0, opacity: 0.9, duration: 3.2, stagger: 0.25, ease: "none" },
-          6.84
-        )
-        .to(
-          awakeningHandprintRef.current,
-          { opacity: 0.95, duration: 2.2, ease: "none" },
-          8.4
-        )
         // Full valley illuminated briefly before logo rises: t = 11.7 -> 12.6
         .to(
           fadeBottomRef.current,
@@ -516,16 +495,6 @@ export function Home({
         .to(
           awakeningMaskRef.current,
           { opacity: 0, duration: 1.2, ease: "none" },
-          16.56
-        )
-        .to(
-          awakeningCracksRef.current,
-          { opacity: 0.36, duration: 1.2, ease: "none" },
-          16.56
-        )
-        .to(
-          awakeningHandprintRef.current,
-          { opacity: 0.85, duration: 1.2, ease: "none" },
           16.56
         )
         .to(
@@ -578,11 +547,6 @@ export function Home({
         .to(
           awakeningShadowRef.current,
           { opacity: 0, duration: 2.0, ease: "power1.out" },
-          INTRO_OFFSET + 0
-        )
-        .to(
-          awakeningPedestalFxRef.current,
-          { yPercent: 78, scale: 1.38, opacity: 0, duration: 5.2, ease: "power1.inOut" },
           INTRO_OFFSET + 0
         )
         .to(
@@ -978,13 +942,19 @@ export function Home({
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#6EE7B7]/55 bg-[#0b2a22]/90 px-3 py-1.5 font-semibold text-[#BFF0D5] sm:backdrop-blur-[2px] sm:px-3.5 sm:py-2">
               {REGISTRATION_FEE_DISPLAY} · All Events
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4B074]/55 bg-[#1b140d]/88 px-3 py-1.5 font-semibold text-[#FFE099] sm:backdrop-blur-[2px] sm:px-3.5 sm:py-2">
-              <Users className="h-3.5 w-3.5 text-[#D4B074]" />
-              {registeredCount !== null
-                ? `${registeredCount} Participants Registered`
-                : "Registrations Open"}
-            </span>
           </div>
+
+          <p className="mt-3 flex items-center justify-center gap-2 text-xs font-medium text-[#E2E8F0] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] sm:text-sm">
+            <Users className="h-4 w-4 text-[#D4B074]" />
+            {registeredCount !== null ? (
+              <span>
+                <strong className="font-bold text-[#E4B669]">{registeredCount}</strong>{" "}
+                Warriors Assembled 
+              </span>
+            ) : (
+              <span>Warriors Registering Live</span>
+            )}
+          </p>
         </div>
       </div>
 
@@ -1118,14 +1088,6 @@ export function Home({
             className="awakening-contact-shadow"
           />
 
-          {/* Engraved pedestal crack energy & TRACES handprint glow */}
-          <div ref={awakeningPedestalFxRef} className="awakening-pedestal-fx">
-            <PedestalEnergySvg
-              cracksRef={awakeningCracksRef}
-              handprintRef={awakeningHandprintRef}
-            />
-          </div>
-
           {/* Perspective elliptical impact shockwave */}
           <div
             ref={awakeningShockwaveRef}
@@ -1149,7 +1111,7 @@ export function Home({
             className="awakening-mjolnir-wrap"
           >
             <img
-              src="/assets/home/awakening/mjolnir.jpg"
+              src="/assets/home/awakening/mjolnir.png"
               alt=""
               draggable={false}
               className="awakening-mjolnir-img"
@@ -1552,7 +1514,7 @@ export function Home({
         {/* Giant subtle medieval serif watermark stretching behind the footer content */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-[56%] -translate-y-1/2 select-none font-display text-[clamp(4.8rem,15vw,13rem)] leading-none font-black tracking-[0.06em] whitespace-nowrap text-white/[0.06] uppercase"
+          className="pointer-events-none absolute inset-x-0 top-[56%] -translate-y-1/2 select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,13rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap text-white/[0.06] uppercase"
         >
           TRACES’27
         </span>
@@ -1645,21 +1607,6 @@ export function Home({
                 Gokul
               </span>
             </p>
-          </div>
-
-          {/* Official Enquiry Contact */}
-          <div className="mt-8 flex w-full max-w-4xl justify-center">
-            <div className="text-center">
-              <p className="font-display text-base font-bold tracking-wide text-[#F2ECE1] sm:text-lg">
-                Enquiry Desk
-              </p>
-              <a
-                href={siteConfig.contact.enquiryPhone.tel}
-                className="mt-1 inline-block font-mono-hud text-sm tracking-wider text-[#CFD9D2] transition hover:text-[#6EE7B7]"
-              >
-                {siteConfig.contact.enquiryPhone.display}
-              </a>
-            </div>
           </div>
         </div>
       </footer>
