@@ -75,7 +75,10 @@ export function Dashboard({
   const [memberIdInput, setMemberIdInput] = useState("");
   const [memberEmailInput, setMemberEmailInput] = useState("");
   const [pendingMembers, setPendingMembers] = useState<ResolvedParticipantInfo[]>([]);
-  const [teamBusy, setTeamBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<
+    null | "create" | "add" | "remove" | "rename" | "disband"
+  >(null);
+  const teamBusy = busyAction !== null;
   const [teamError, setTeamError] = useState<string | null>(null);
   const [teamNotice, setTeamNotice] = useState<string | null>(null);
   const [addMemberInput, setAddMemberInput] = useState("");
@@ -175,9 +178,9 @@ export function Dashboard({
       setTeamError(`${pid} is already in your list.`);
       return;
     }
-    setTeamBusy(true);
+    setBusyAction("create");
     const res = await lookupParticipantById(pid, email);
-    setTeamBusy(false);
+    setBusyAction(null);
     if (!res.ok) {
       setTeamError(res.error);
       return;
@@ -190,9 +193,9 @@ export function Dashboard({
   const handleCreateTeamSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTeamError(null);
-    setTeamBusy(true);
+    setBusyAction("create");
     const res = await createTeamWithMembers(participant, newTeamName, pendingMembers);
-    setTeamBusy(false);
+    setBusyAction(null);
     if (!res.ok) {
       setTeamError(res.error);
       return;
@@ -217,15 +220,15 @@ export function Dashboard({
     }
     setTeamError(null);
     setTeamNotice(null);
-    setTeamBusy(true);
+    setBusyAction("add");
     const lookup = await lookupParticipantById(pid, email);
     if (!lookup.ok) {
-      setTeamBusy(false);
+      setBusyAction(null);
       setTeamError(lookup.error);
       return;
     }
     const res = await addMemberToTeam(team, lookup.participant);
-    setTeamBusy(false);
+    setBusyAction(null);
     if (!res.ok) {
       setTeamError(res.error);
       return;
@@ -240,9 +243,9 @@ export function Dashboard({
     if (!team || !isTeamLeader) return;
     setTeamError(null);
     setTeamNotice(null);
-    setTeamBusy(true);
+    setBusyAction("remove");
     const res = await removeMemberFromTeam(team, pid);
-    setTeamBusy(false);
+    setBusyAction(null);
     if (!res.ok) {
       setTeamError(res.error);
       return;
@@ -255,9 +258,9 @@ export function Dashboard({
     e.preventDefault();
     if (!team || !isTeamLeader) return;
     setTeamError(null);
-    setTeamBusy(true);
+    setBusyAction("rename");
     const res = await renameTeam(team, renameInput);
-    setTeamBusy(false);
+    setBusyAction(null);
     if (!res.ok) {
       setTeamError(res.error);
       return;
@@ -271,9 +274,9 @@ export function Dashboard({
     if (!team || !isTeamLeader) return;
     setTeamError(null);
     setTeamNotice(null);
-    setTeamBusy(true);
+    setBusyAction("disband");
     const res = await disbandTeam(team);
-    setTeamBusy(false);
+    setBusyAction(null);
     setDisbandOpen(false);
     if (!res.ok) {
       setTeamError(res.error);
@@ -292,14 +295,8 @@ export function Dashboard({
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-[#6EE7B7]/50 bg-[#6EE7B7]/10 px-2 py-0.5 text-[11px] font-semibold text-[#BFF0D5]">
-                    <CheckCircle2 className="h-3 w-3" /> Signed In
-                  </span>
                   <span className="rounded-md border border-[#D4B074]/45 bg-[#0F6B56]/15 px-2 py-0.5 font-mono-hud text-[11px] font-semibold text-[#D4B074]">
                     {participant.participantId}
-                  </span>
-                  <span className="rounded-md border border-sky-300/20 bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-[#CBD5E1] uppercase">
-                    {participant.paymentStatus}
                   </span>
                 </div>
 
@@ -575,7 +572,7 @@ export function Dashboard({
                     className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#6EE7B7]/45 bg-[#0b4f40] px-4 text-xs font-semibold text-white transition hover:bg-[#0f6b56] disabled:opacity-50"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
-                    <span>{teamBusy ? "Adding..." : "Add Member"}</span>
+                    <span>{busyAction === "add" ? "Adding..." : "Add Member"}</span>
                   </button>
                 </form>
               ) : null}
@@ -891,7 +888,7 @@ export function Dashboard({
                   className="glow-btn-assemble inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg px-5 text-xs font-semibold disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>{teamBusy ? "Creating..." : "Confirm & Create Team"}</span>
+                  <span>{busyAction === "create" ? "Creating..." : "Confirm & Create Team"}</span>
                 </button>
               </div>
             </form>
@@ -963,7 +960,7 @@ export function Dashboard({
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-600 px-4 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>{teamBusy ? "Removing..." : "Yes, Remove"}</span>
+                <span>{busyAction === "remove" ? "Removing..." : "Yes, Remove"}</span>
               </button>
             </div>
           </div>
@@ -1027,7 +1024,7 @@ export function Dashboard({
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-600 px-4 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>{teamBusy ? "Disbanding..." : "Yes, Disband Group"}</span>
+                <span>{busyAction === "disband" ? "Disbanding..." : "Yes, Disband Group"}</span>
               </button>
             </div>
           </div>
