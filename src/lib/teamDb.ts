@@ -96,6 +96,55 @@ export function mergeSoloAndTeamSlugs(
 }
 
 /**
+ * Check if a participant is already in ANY team (as leader or member).
+ */
+async function checkParticipantTeamConflict(
+  rawPid: string
+): Promise<{ ok: true; conflictTeamName: string | null } | { ok: false; error: string }> {
+  const pid = rawPid.trim().toUpperCase();
+  const supabase = getSupabaseClient();
+
+  if (!supabase) {
+    const cached = findCachedTeamForParticipant(pid);
+    return { ok: true, conflictTeamName: cached ? cached.teamName : null };
+  }
+
+  try {
+    const [{ data: memRows, error: memErr }, { data: leadRows, error: leadErr }] =
+      await Promise.all([
+        supabase.from("team_members").select("team_id").eq("participant_id", pid).limit(1),
+        supabase.from("teams").select("id, team_name").eq("leader_id", pid).limit(1),
+      ]);
+
+    if (memErr || leadErr) {
+      return { ok: false, error: "Could not verify team membership status. Please try again." };
+    }
+
+    if (Array.isArray(leadRows) && leadRows.length > 0) {
+      return { ok: true, conflictTeamName: String(leadRows[0]!.team_name || "another team") };
+    }
+
+    if (Array.isArray(memRows) && memRows.length > 0) {
+      const teamId = String(memRows[0]!.team_id);
+      const { data: teamRow } = await supabase
+        .from("teams")
+        .select("team_name")
+        .eq("id", teamId)
+        .limit(1);
+      const name =
+        Array.isArray(teamRow) && teamRow[0]?.team_name
+          ? String(teamRow[0].team_name)
+          : "another team";
+      return { ok: true, conflictTeamName: name };
+    }
+
+    return { ok: true, conflictTeamName: null };
+  } catch {
+    return { ok: false, error: "Could not verify team membership status. Please try again." };
+  }
+}
+
+/**
  * Verify and look up a participant by BOTH TRACES ID and registered Gmail ID.
  */
 export async function lookupParticipantById(
@@ -122,13 +171,25 @@ export async function lookupParticipantById(
       participant?: ResolvedParticipantInfo;
       error?: string;
     };
-    if (res.ok && json.found && json.participant) {
-      return { ok: true, participant: json.participant };
+    if (!res.ok || !json.found || !json.participant) {
+      return {
+        ok: false,
+        error: json.error || "TRACES ID and Gmail ID do not match our registration records.",
+      };
     }
-    return {
-      ok: false,
-      error: json.error || "TRACES ID and Gmail ID do not match our registration records.",
-    };
+
+    const conflict = await checkParticipantTeamConflict(pid);
+    if (!conflict.ok) {
+      return { ok: false, error: conflict.error };
+    }
+    if (conflict.conflictTeamName) {
+      return {
+        ok: false,
+        error: `${json.participant.fullName} (${pid}) is already in team "${conflict.conflictTeamName}".`,
+      };
+    }
+
+    return { ok: true, participant: json.participant };
   } catch {
     return {
       ok: false,
@@ -313,24 +374,23 @@ export async function createTeamWithMembers(
   }));
 
   const allMembers = [leaderMember, ...otherMembers];
+  for (const m of allMembers) {
+    const conflict = await checkParticipantTeamConflict(m.participantId);
+    if (!conflict.ok) {
+      return { ok: false, error: conflict.error };
+    }
+    if (conflict.conflictTeamName) {
+      return {
+        ok: false,
+        error: `${m.fullName} (${m.participantId}) is already in team "${conflict.conflictTeamName}".`,
+      };
+    }
+  }
+
   const supabase = getSupabaseClient();
 
   if (supabase) {
     try {
-      // Check if any invited member is already in another team
-      const memberIds = allMembers.map((m) => m.participantId);
-      const { data: conflicts } = await supabase
-        .from("team_members")
-        .select("participant_id, full_name")
-        .in("participant_id", memberIds);
-
-      if (Array.isArray(conflicts) && conflicts.length > 0) {
-        const first = conflicts[0]!;
-        return {
-          ok: false,
-          error: `${first.full_name || first.participant_id} (${first.participant_id}) is already in another team.`,
-        };
-      }
 
       const { data: insertedTeam, error: teamErr } = await supabase
         .from("teams")
@@ -410,6 +470,17 @@ export async function addMemberToTeam(
     return { ok: false, error: `${member.fullName} (${pid}) is already in your team.` };
   }
 
+  const conflict = await checkParticipantTeamConflict(pid);
+  if (!conflict.ok) {
+    return { ok: false, error: conflict.error };
+  }
+  if (conflict.conflictTeamName) {
+    return {
+      ok: false,
+      error: `${member.fullName} (${pid}) is already in team "${conflict.conflictTeamName}".`,
+    };
+  }
+
   const newMember: TeamMemberRecord = {
     participantId: pid,
     fullName: member.fullName,
@@ -422,16 +493,6 @@ export async function addMemberToTeam(
   const supabase = getSupabaseClient();
   if (supabase) {
     try {
-      const { data: existing } = await supabase
-        .from("team_members")
-        .select("participant_id, team_id")
-        .eq("participant_id", pid)
-        .maybeSingle();
-
-      if (existing) {
-        return { ok: false, error: `${member.fullName} (${pid}) is already in another team.` };
-      }
-
       const { error } = await supabase.from("team_members").insert({
         team_id: team.id,
         participant_id: pid,
