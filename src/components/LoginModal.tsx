@@ -158,7 +158,7 @@ export function LoginModal({
                   autoComplete="username"
                   value={participantId}
                   onChange={(e) => setParticipantId(e.target.value)}
-                  placeholder="e.g. TRACES27XX00000"
+                  placeholder="e.g. TX00000"
                   className="h-10 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-sm text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none"
                 />
               </div>

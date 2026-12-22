@@ -559,7 +559,7 @@ export function Dashboard({
                     type="text"
                     value={addMemberInput}
                     onChange={(e) => setAddMemberInput(e.target.value)}
-                    placeholder="Teammate TRACES ID (e.g. TRACES27XX00000)"
+                    placeholder="Teammate TRACES ID (e.g. TX00000)"
                     className="h-9 flex-1 rounded-lg border border-sky-300/25 bg-[#071011]/85 px-3 text-xs text-white placeholder:text-slate-500 focus:border-[#6EE7B7] focus:outline-none"
                   />
                   <input
@@ -814,7 +814,7 @@ export function Dashboard({
                     type="text"
                     value={memberIdInput}
                     onChange={(e) => setMemberIdInput(e.target.value)}
-                    placeholder="TRACES ID (e.g. TRACES27XX00000)"
+                    placeholder="TRACES ID (e.g. TX00000)"
                     className="h-10 flex-1 rounded-lg border border-sky-300/25 bg-[#071011] px-3 text-xs text-white placeholder:text-slate-500 focus:border-[#6EE7B7] focus:outline-none"
                   />
                   <input
