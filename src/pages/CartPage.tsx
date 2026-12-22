@@ -87,9 +87,13 @@ export function CartPage({
 
   const missions = getSortedMissions(selectedSlugs);
   const soloCount = missions.filter((m) => m.mode === "solo").length;
-  const teamCount = missions.filter((m) => m.mode === "team").length;
+  const teamCount = missions.filter((m) => m.mode !== "solo").length;
   const visibleMissions =
-    modeFilter === "all" ? missions : missions.filter((m) => m.mode === modeFilter);
+    modeFilter === "all"
+      ? missions
+      : modeFilter === "solo"
+        ? missions.filter((m) => m.mode === "solo")
+        : missions.filter((m) => m.mode !== "solo");
   const day1Count = missions.filter((m) => m.day === 1).length;
   const day2Count = missions.filter((m) => m.day === 2).length;
 

@@ -20,6 +20,7 @@ import {
   readStoredMissionSlugs,
   seedRegisteredMissionSlugs,
 } from "@/lib/missionSchedule";
+import { getSupabaseClient } from "@/lib/supabase";
 import {
   fetchTeamForParticipant,
   isSoloEventSlug,
@@ -226,15 +227,27 @@ export default function App() {
 
   useEffect(() => {
     if (!participant) return;
+    const soloOnly = personalMissionSlugs.filter(isSoloEventSlug);
     try {
       window.localStorage.setItem(
         getMissionStorageKey(participant.participantId),
-        JSON.stringify(personalMissionSlugs)
+        JSON.stringify(soloOnly)
       );
     } catch {
       // Ignore storage errors
     }
-  }, [participant, personalMissionSlugs]);
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const merged = mergeSoloAndTeamSlugs(soloOnly, team);
+      void supabase
+        .from("participants")
+        .update({
+          selected_events: merged,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("participant_id", participant.participantId.trim().toUpperCase());
+    }
+  }, [participant, personalMissionSlugs, team]);
 
   const handleToggleMission = useCallback(
     (ev: EventItem): { ok: boolean; error?: string } => {
@@ -328,8 +341,27 @@ export default function App() {
   const handleAuthenticated = useCallback(
     (p: LoggedInParticipant) => {
       setParticipant(p);
-      setPersonalMissionSlugs(readStoredMissionSlugs(p.participantId, p.eventTitles));
+      const localSolo = readStoredMissionSlugs(p.participantId, p.eventTitles).filter(
+        isSoloEventSlug
+      );
+      setPersonalMissionSlugs(localSolo);
       void fetchTeamForParticipant(p.participantId).then(setTeam);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        void supabase
+          .from("participants")
+          .select("selected_events")
+          .eq("participant_id", p.participantId.trim().toUpperCase())
+          .maybeSingle()
+          .then(({ data }) => {
+            if (data && Array.isArray(data.selected_events)) {
+              const remoteSolo = (data.selected_events as string[]).filter(isSoloEventSlug);
+              if (remoteSolo.length > 0 && localSolo.length === 0) {
+                setPersonalMissionSlugs(remoteSolo);
+              }
+            }
+          });
+      }
       try {
         window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(p));
       } catch {

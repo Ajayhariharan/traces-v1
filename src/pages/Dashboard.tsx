@@ -17,7 +17,6 @@ import {
   MapPin,
   Phone,
   QrCode,
-  RotateCcw,
   ShieldCheck,
   ShoppingBag,
   Trash2,
@@ -33,7 +32,6 @@ import type { EventItem } from "@/data/events";
 import {
   formatTimeRange,
   getSortedMissions,
-  seedRegisteredMissionSlugs,
 } from "@/lib/missionSchedule";
 import {
   addMemberToTeam,
@@ -93,11 +91,6 @@ export function Dashboard({
   const [disbandOpen, setDisbandOpen] = useState(false);
   const [missionModeFilter, setMissionModeFilter] = useState<"all" | "solo" | "team">("all");
 
-  const registeredSlugs = useMemo(
-    () => seedRegisteredMissionSlugs(participant.eventTitles),
-    [participant.eventTitles]
-  );
-
   useEffect(() => {
     const payload = JSON.stringify({
       id: participant.participantId,
@@ -117,22 +110,20 @@ export function Dashboard({
 
   const selectedEvents = useMemo(() => getSortedMissions(selectedSlugs), [selectedSlugs]);
   const soloEventsCount = selectedEvents.filter((e) => e.mode === "solo").length;
-  const teamEventsCount = selectedEvents.filter((e) => e.mode === "team").length;
+  const teamEventsCount = selectedEvents.filter((e) => e.mode !== "solo").length;
   const filteredSelectedEvents = useMemo(
     () =>
       missionModeFilter === "all"
         ? selectedEvents
-        : selectedEvents.filter((e) => e.mode === missionModeFilter),
+        : missionModeFilter === "solo"
+          ? selectedEvents.filter((e) => e.mode === "solo")
+          : selectedEvents.filter((e) => e.mode !== "solo"),
     [selectedEvents, missionModeFilter]
   );
 
   const handleToggleEvent = (ev: EventItem) => {
     const res = onToggleMission(ev);
     setMissionError(res.ok ? null : res.error ?? "Cannot modify this mission.");
-  };
-
-  const handleResetSelection = () => {
-    onResetMissions();
   };
 
   const day1Count = selectedEvents.filter((e) => e.day === 1).length;
@@ -484,44 +475,45 @@ export function Dashboard({
                 </div>
               ) : null}
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-4 space-y-2.5">
                 {teamMembers.map((member) => {
                   const isYou = member.participantId === participant.participantId;
                   const isLeaderMember =
                     team?.leaderId.toUpperCase() === member.participantId.toUpperCase() ||
                     member.role === "leader";
+                  const deptYear = [member.department, member.yearOfStudy]
+                    .filter(Boolean)
+                    .join(" · ");
                   return (
                     <div
                       key={member.participantId}
-                      className={`flex items-start justify-between gap-3 rounded-xl border p-4 ${
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 ${
                         isYou
                           ? "border-[#6EE7B7]/45 bg-[#6EE7B7]/8"
                           : "border-sky-300/20 bg-[#071011]/70"
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate font-display text-sm font-bold text-white">
-                            {member.fullName}
-                          </p>
-                          {isYou ? (
-                            <span className="rounded bg-[#6EE7B7]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#BFF0D5] uppercase">
-                              You
-                            </span>
-                          ) : null}
-                          {isLeaderMember ? (
-                            <span className="inline-flex items-center gap-0.5 rounded bg-[#D4B074]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#FFD166] uppercase">
-                              <Crown className="h-2.5 w-2.5" /> Leader
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 font-mono-hud text-[11px] text-[#D4B074]">
-                          {member.participantId}
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                        <p className="truncate font-display text-sm font-bold text-white">
+                          {member.fullName}
                         </p>
-                        {member.department || member.yearOfStudy ? (
-                          <p className="mt-0.5 text-xs text-[#94A3B8]">
-                            {[member.department, member.yearOfStudy].filter(Boolean).join(" · ")}
-                          </p>
+                        {isYou ? (
+                          <span className="shrink-0 rounded bg-[#6EE7B7]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#BFF0D5] uppercase">
+                            You
+                          </span>
+                        ) : null}
+                        {isLeaderMember ? (
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#D4B074]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#FFD166] uppercase">
+                            <Crown className="h-2.5 w-2.5" /> Leader
+                          </span>
+                        ) : null}
+                        <span className="shrink-0 font-mono-hud text-xs font-semibold text-[#D4B074]">
+                          {member.participantId}
+                        </span>
+                        {deptYear ? (
+                          <span className="truncate text-xs text-[#94A3B8]">
+                            {deptYear}
+                          </span>
                         ) : null}
                       </div>
 
@@ -597,16 +589,6 @@ export function Dashboard({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {registeredSlugs.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={handleResetSelection}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300/20 bg-white/5 px-3 py-1.5 text-xs font-semibold text-[#CBD5E1] hover:border-[#6EE7B7] hover:text-white"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Reset to Registered</span>
-                    </button>
-                  ) : null}
                   <button
                     type="button"
                     onClick={onBackHome}
