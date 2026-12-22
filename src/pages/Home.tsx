@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { ArrowRight, Calendar, ChevronDown, ExternalLink, Instagram, LogIn, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowRight, Calendar, ChevronDown, ExternalLink, Instagram, LogIn, Mail, MapPin, Phone, Users } from "lucide-react";
 import { Countdown } from "@/components/Countdown";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import { SkyAtmosphere } from "@/components/SkyAtmosphere";
@@ -20,6 +20,7 @@ import { REGISTRATION_FEE_DISPLAY } from "@/config/pricing";
 import { isRegistrationClosed, siteConfig } from "@/config/site";
 import { eventsData } from "@/data/events";
 import { CLUB_NAMES } from "@/data/team";
+import { getSupabaseClient } from "@/lib/supabase";
 import type { PageRoute } from "@/types/navigation";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -194,6 +195,47 @@ export function Home({
   const lenisRef = useRef<Lenis | null>(null);
   const pinTriggerRef = useRef<ScrollTrigger | null>(null);
   const INTRO_OFFSET = 18;
+  const [registeredCount, setRegisteredCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadCount = async () => {
+      let sheetCount = 0;
+      let sbCount = 0;
+      try {
+        const res = await fetch("/api/lookup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "participant_count" }),
+        });
+        if (res.ok) {
+          const json = (await res.json().catch(() => ({}))) as { count?: number };
+          if (typeof json.count === "number") sheetCount = json.count;
+        }
+      } catch {
+        // Ignore
+      }
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        try {
+          const { count } = await supabase
+            .from("participants")
+            .select("*", { count: "exact", head: true });
+          if (typeof count === "number") sbCount = count;
+        } catch {
+          // Ignore
+        }
+      }
+      if (active) {
+        const best = Math.max(sheetCount, sbCount);
+        setRegisteredCount(best);
+      }
+    };
+    void loadCount();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -936,6 +978,12 @@ export function Home({
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#6EE7B7]/55 bg-[#0b2a22]/90 px-3 py-1.5 font-semibold text-[#BFF0D5] sm:backdrop-blur-[2px] sm:px-3.5 sm:py-2">
               {REGISTRATION_FEE_DISPLAY} · All Events
             </span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4B074]/55 bg-[#1b140d]/88 px-3 py-1.5 font-semibold text-[#FFE099] sm:backdrop-blur-[2px] sm:px-3.5 sm:py-2">
+              <Users className="h-3.5 w-3.5 text-[#D4B074]" />
+              {registeredCount !== null
+                ? `${registeredCount} Participants Registered`
+                : "Registrations Open"}
+            </span>
           </div>
         </div>
       </div>
@@ -1599,19 +1647,8 @@ export function Home({
             </p>
           </div>
 
-          {/* 3-Column Horizontal Contact Row */}
-          <div className="mt-8 grid w-full max-w-4xl grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-8">
-            <div className="text-center">
-              <p className="font-display text-base font-bold tracking-wide text-[#F2ECE1] sm:text-lg">
-                Demo 1
-              </p>
-              <a
-                href="tel:11111"
-                className="mt-1 inline-block font-mono-hud text-sm tracking-wider text-[#CFD9D2] transition hover:text-[#6EE7B7]"
-              >
-                11111
-              </a>
-            </div>
+          {/* Official Enquiry Contact */}
+          <div className="mt-8 flex w-full max-w-4xl justify-center">
             <div className="text-center">
               <p className="font-display text-base font-bold tracking-wide text-[#F2ECE1] sm:text-lg">
                 Enquiry Desk
@@ -1621,17 +1658,6 @@ export function Home({
                 className="mt-1 inline-block font-mono-hud text-sm tracking-wider text-[#CFD9D2] transition hover:text-[#6EE7B7]"
               >
                 {siteConfig.contact.enquiryPhone.display}
-              </a>
-            </div>
-            <div className="text-center">
-              <p className="font-display text-base font-bold tracking-wide text-[#F2ECE1] sm:text-lg">
-                Demo 2
-              </p>
-              <a
-                href="tel:11111"
-                className="mt-1 inline-block font-mono-hud text-sm tracking-wider text-[#CFD9D2] transition hover:text-[#6EE7B7]"
-              >
-                11111
               </a>
             </div>
           </div>

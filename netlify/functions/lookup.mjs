@@ -61,8 +61,19 @@ function parseRows(values) {
   const col = (fn) => headers.findIndex(fn);
   const iId = col((h) => h.includes("participant id"));
   const iName = col((h) => h === "name of the participant" || h === "full name");
+  const iEmail = col((h) => h === "email address" || h === "email" || h.includes("mail"));
   const iGender = col((h) => h === "gender");
-  const iCollege = col((h) => h.startsWith("college/institution") || h === "college");
+  const iCollege = (() => {
+    const exact = col(
+      (h) =>
+        h.startsWith("college/institution") ||
+        h === "college name" ||
+        h === "name of the college" ||
+        h === "institution name" ||
+        h === "college"
+    );
+    return exact !== -1 ? exact : col((h) => h.includes("college") || h.includes("institution"));
+  })();
   const iDept = col((h) => h === "department");
   const iYear = col((h) => h === "year of study" || h === "year");
   const iPhone = col((h) => h === "mobile number" || h === "phone number");
@@ -83,6 +94,7 @@ function parseRows(values) {
     list.push({
       participantId: pid,
       fullName: (iName !== -1 ? String(r[iName] ?? "").trim() : "") || pid,
+      email: iEmail !== -1 ? String(r[iEmail] ?? "").trim().toLowerCase() : "",
       gender: iGender !== -1 ? String(r[iGender] ?? "").trim() : "",
       collegeName: (iCollege !== -1 ? String(r[iCollege] ?? "").trim() : "") || "Participating College",
       department: iDept !== -1 ? String(r[iDept] ?? "").trim() : "",
@@ -283,6 +295,104 @@ export async function handler(event) {
         statusCode: 200,
         headers: jsonHeaders,
         body: JSON.stringify({ authenticated: true, participants }),
+      };
+    }
+
+    if (body.action === "participant_count") {
+      const token = await getAccessToken(email, privateKey);
+      const url = new URL(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}`
+      );
+      url.searchParams.set("valueRenderOption", "FORMATTED_VALUE");
+      const sRes = await fetch(url.toString(), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!sRes.ok) {
+        return {
+          statusCode: 503,
+          headers: jsonHeaders,
+          body: JSON.stringify({ error: `Google Sheets API error (${sRes.status})` }),
+        };
+      }
+      const data = await sRes.json();
+      const participants = parseRows(data.values ?? []);
+      return {
+        statusCode: 200,
+        headers: jsonHeaders,
+        body: JSON.stringify({ count: participants.length }),
+      };
+    }
+
+    if (body.action === "participant_info") {
+      const targetPid = String(body.participantId ?? "").trim().toUpperCase();
+      const targetEmail = String(body.email ?? "").trim().toLowerCase();
+      if (!targetPid || !targetEmail) {
+        return {
+          statusCode: 400,
+          headers: jsonHeaders,
+          body: JSON.stringify({
+            found: false,
+            error: "Both TRACES ID and Gmail ID are required.",
+          }),
+        };
+      }
+      const token = await getAccessToken(email, privateKey);
+      const url = new URL(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}`
+      );
+      url.searchParams.set("valueRenderOption", "FORMATTED_VALUE");
+      const sRes = await fetch(url.toString(), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!sRes.ok) {
+        return {
+          statusCode: 503,
+          headers: jsonHeaders,
+          body: JSON.stringify({ error: `Google Sheets API error (${sRes.status})` }),
+        };
+      }
+      const data = await sRes.json();
+      const participants = parseRows(data.values ?? []);
+      const found = participants.find((p) => p.participantId === targetPid);
+      if (!found || !found.email || !safeEqual(targetEmail, found.email)) {
+        return {
+          statusCode: 401,
+          headers: jsonHeaders,
+          body: JSON.stringify({
+            found: false,
+            error: "TRACES ID and Gmail ID do not match our registration records.",
+          }),
+        };
+      }
+      await upsertParticipantsToSupabase([
+        {
+          participant_id: found.participantId,
+          full_name: found.fullName,
+          dob: found.dob || null,
+          mobile: found.phoneLast10 ? `+91 ••••••${found.phoneLast10.slice(-4)}` : "Not provided",
+          gender: found.gender || null,
+          college_name: found.collegeName,
+          department: found.department || null,
+          year_of_study: found.yearOfStudy || null,
+          sheet_event_titles: found.eventTitles ?? [],
+          accommodation_required: found.accommodationRequired || null,
+          payment_status: found.paymentStatus || null,
+          updated_at: new Date().toISOString(),
+        },
+      ]);
+      return {
+        statusCode: 200,
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          found: true,
+          participant: {
+            participantId: found.participantId,
+            fullName: found.fullName,
+            collegeName: found.collegeName,
+            department: found.department,
+            yearOfStudy: found.yearOfStudy,
+          },
+        }),
       };
     }
 

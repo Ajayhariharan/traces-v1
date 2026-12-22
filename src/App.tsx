@@ -21,11 +21,14 @@ import {
   seedRegisteredMissionSlugs,
 } from "@/lib/missionSchedule";
 import {
-  type AdminSession,
-  readAdminSession,
-  writeAdminSession,
-} from "@/lib/scoresStore";
-import { AdminPage } from "@/pages/AdminPage";
+  fetchTeamForParticipant,
+  isSoloEventSlug,
+  isTeamEventSlug,
+  mergeSoloAndTeamSlugs,
+  TEAM_UPDATED_EVENT,
+  type TeamRecord,
+  updateTeamSelectedEvents,
+} from "@/lib/teamDb";
 import { CartPage } from "@/pages/CartPage";
 import { Dashboard } from "@/pages/Dashboard";
 import { ResultsPage } from "@/pages/ResultsPage";
@@ -64,7 +67,6 @@ const PAGE_TITLES: Partial<Record<PageRoute, string>> = {
   sponsors: "Sponsors",
   register: "Registration",
   dashboard: "Profile",
-  admin: "Admin Portal",
 };
 
 function readStoredParticipant(): LoggedInParticipant | null {
@@ -90,14 +92,13 @@ export default function App() {
   const [introExiting, setIntroExiting] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [loginMode, setLoginMode] = useState<"participant" | "admin">("participant");
-  const [adminSession, setAdminSession] = useState<AdminSession | null>(() => readAdminSession());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventPreset, setEventPreset] = useState<EventFilterPreset>({});
   const [participant, setParticipant] = useState<LoggedInParticipant | null>(() =>
     readStoredParticipant()
   );
-  const [selectedMissionSlugs, setSelectedMissionSlugs] = useState<string[]>(() => {
+  const [team, setTeam] = useState<TeamRecord | null>(null);
+  const [personalMissionSlugs, setPersonalMissionSlugs] = useState<string[]>(() => {
     const p = readStoredParticipant();
     return p ? readStoredMissionSlugs(p.participantId, p.eventTitles) : [];
   });
@@ -191,17 +192,47 @@ export default function App() {
     setEventPreset({});
   }, []);
 
+  const isTeamLeader = Boolean(
+    participant &&
+      team &&
+      team.leaderId.trim().toUpperCase() === participant.participantId.trim().toUpperCase()
+  );
+
+  const selectedMissionSlugs = mergeSoloAndTeamSlugs(personalMissionSlugs, team);
+
+  useEffect(() => {
+    if (!participant) {
+      setTeam(null);
+      return;
+    }
+    let active = true;
+    const loadTeam = () => {
+      void fetchTeamForParticipant(participant.participantId).then((loaded) => {
+        if (active) setTeam(loaded);
+      });
+    };
+    loadTeam();
+    const onFocus = () => loadTeam();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener(TEAM_UPDATED_EVENT, onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener(TEAM_UPDATED_EVENT, onFocus);
+    };
+  }, [participant]);
+
   useEffect(() => {
     if (!participant) return;
     try {
       window.localStorage.setItem(
         getMissionStorageKey(participant.participantId),
-        JSON.stringify(selectedMissionSlugs)
+        JSON.stringify(personalMissionSlugs)
       );
     } catch {
       // Ignore storage errors
     }
-  }, [participant, selectedMissionSlugs]);
+  }, [participant, personalMissionSlugs]);
 
   const handleToggleMission = useCallback(
     (ev: EventItem): { ok: boolean; error?: string } => {
@@ -211,8 +242,51 @@ export default function App() {
           error: "Your missions are already confirmed & locked. No further changes or additions are allowed.",
         };
       }
-      if (selectedMissionSlugs.includes(ev.slug)) {
-        setSelectedMissionSlugs((prev) => prev.filter((s) => s !== ev.slug));
+
+      if (ev.mode === "team") {
+        if (!team) {
+          return {
+            ok: false,
+            error: `Create a team in your Profile first to select Team events like "${ev.title}" (the creator becomes Team Leader).`,
+          };
+        }
+        if (!isTeamLeader) {
+          const leader = team.members.find(
+            (m) => m.participantId.toUpperCase() === team.leaderId.toUpperCase()
+          );
+          return {
+            ok: false,
+            error: `Only your Team Leader (${leader?.fullName ?? team.leaderId}) can select or remove Team events. You can select Solo events for yourself.`,
+          };
+        }
+        if (team.isLocked) {
+          return {
+            ok: false,
+            error: "Your team's missions are already confirmed & locked.",
+          };
+        }
+        const currentTeamSlugs = team.selectedEvents.filter(isTeamEventSlug);
+        if (currentTeamSlugs.includes(ev.slug)) {
+          const nextSlugs = currentTeamSlugs.filter((s) => s !== ev.slug);
+          void updateTeamSelectedEvents(team, nextSlugs).then(setTeam);
+          return { ok: true };
+        }
+        const clash = findClashingMission(ev, selectedMissionSlugs);
+        if (clash) {
+          return {
+            ok: false,
+            error: `Cannot add "${ev.title}" — overlaps with "${clash.title}" (Day ${clash.day}, ${formatTimeRange(clash)}).`,
+          };
+        }
+        const nextSlugs = [...currentTeamSlugs, ev.slug];
+        void updateTeamSelectedEvents(team, nextSlugs).then(setTeam);
+        return { ok: true };
+      }
+
+      // Solo event: current logged-in user only
+      const currentSoloSlugs = personalMissionSlugs.filter(isSoloEventSlug);
+      if (currentSoloSlugs.includes(ev.slug)) {
+        setPersonalMissionSlugs((prev) => prev.filter((s) => s !== ev.slug));
         return { ok: true };
       }
       const clash = findClashingMission(ev, selectedMissionSlugs);
@@ -222,30 +296,38 @@ export default function App() {
           error: `Cannot add "${ev.title}" — overlaps with "${clash.title}" (Day ${clash.day}, ${formatTimeRange(clash)}).`,
         };
       }
-      setSelectedMissionSlugs((prev) => [...prev, ev.slug]);
+      setPersonalMissionSlugs((prev) => [...prev.filter(isSoloEventSlug), ev.slug]);
       return { ok: true };
     },
-    [participant, selectedMissionSlugs]
+    [participant, team, isTeamLeader, personalMissionSlugs, selectedMissionSlugs]
   );
 
   const handleRemoveMission = useCallback(
     (slug: string) => {
       if (participant && getLockedParticipantRecord(participant.participantId)) return;
-      setSelectedMissionSlugs((prev) => prev.filter((s) => s !== slug));
+      if (isTeamEventSlug(slug)) {
+        if (!team || !isTeamLeader || team.isLocked) return;
+        const nextSlugs = team.selectedEvents.filter((s) => s !== slug);
+        void updateTeamSelectedEvents(team, nextSlugs).then(setTeam);
+        return;
+      }
+      setPersonalMissionSlugs((prev) => prev.filter((s) => s !== slug));
     },
-    [participant]
+    [participant, team, isTeamLeader]
   );
 
   const handleResetMissions = useCallback(() => {
     if (!participant) return;
     if (getLockedParticipantRecord(participant.participantId)) return;
-    setSelectedMissionSlugs(seedRegisteredMissionSlugs(participant.eventTitles));
+    const seededSolo = seedRegisteredMissionSlugs(participant.eventTitles).filter(isSoloEventSlug);
+    setPersonalMissionSlugs(seededSolo);
   }, [participant]);
 
   const handleAuthenticated = useCallback(
     (p: LoggedInParticipant) => {
       setParticipant(p);
-      setSelectedMissionSlugs(readStoredMissionSlugs(p.participantId, p.eventTitles));
+      setPersonalMissionSlugs(readStoredMissionSlugs(p.participantId, p.eventTitles));
+      void fetchTeamForParticipant(p.participantId).then(setTeam);
       try {
         window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(p));
       } catch {
@@ -259,7 +341,8 @@ export default function App() {
 
   const handleSignOut = useCallback(() => {
     setParticipant(null);
-    setSelectedMissionSlugs([]);
+    setTeam(null);
+    setPersonalMissionSlugs([]);
     try {
       window.sessionStorage.removeItem(SESSION_KEY);
     } catch {
@@ -271,44 +354,10 @@ export default function App() {
   const handleOpenLoginOrDashboard = useCallback(() => {
     if (participant) {
       navigateTo("dashboard");
-    } else if (adminSession) {
-      navigateTo("admin");
     } else {
-      setLoginMode("participant");
       setLoginOpen(true);
     }
-  }, [participant, adminSession, navigateTo]);
-
-  useEffect(() => {
-    const syncAdmin = () => setAdminSession(readAdminSession());
-    window.addEventListener("storage", syncAdmin);
-    return () => window.removeEventListener("storage", syncAdmin);
-  }, []);
-
-  const handleSwitchToAdmin = useCallback(() => {
-    if (adminSession) {
-      navigateTo("admin");
-    } else {
-      setLoginMode("admin");
-      setLoginOpen(true);
-    }
-  }, [adminSession, navigateTo]);
-
-  const handleAdminAuthenticated = useCallback(
-    (session: AdminSession) => {
-      setAdminSession(session);
-      writeAdminSession(session);
-      setLoginOpen(false);
-      navigateTo("admin");
-    },
-    [navigateTo]
-  );
-
-  const handleAdminSignOut = useCallback(() => {
-    setAdminSession(null);
-    writeAdminSession(null);
-    navigateTo("home");
-  }, [navigateTo]);
+  }, [participant, navigateTo]);
 
   const renderPage = () => {
     switch (page) {
@@ -327,6 +376,8 @@ export default function App() {
             preset={eventPreset}
             onClearPreset={clearEventPreset}
             participant={participant}
+            team={team}
+            isTeamLeader={isTeamLeader}
             selectedMissionSlugs={selectedMissionSlugs}
             onToggleMission={handleToggleMission}
             onSelectEvent={setSelectedEvent}
@@ -385,6 +436,8 @@ export default function App() {
         return (
           <CartPage
             participant={participant}
+            team={team}
+            isTeamLeader={isTeamLeader}
             selectedSlugs={selectedMissionSlugs}
             onRemoveMission={handleRemoveMission}
             onResetMissions={handleResetMissions}
@@ -397,44 +450,20 @@ export default function App() {
         return <ResultsPage />;
       case "sponsors":
         return <SponsorsPage onNavigatePage={navigateTo} />;
-      case "admin":
-        if (adminSession) {
-          return (
-            <AdminPage
-              admin={adminSession}
-              onNavigatePage={navigateTo}
-              onSignOut={handleAdminSignOut}
-            />
-          );
-        }
-        return (
-          <Home
-            participant={participant}
-            onOpenLogin={handleSwitchToAdmin}
-            onNavigatePage={navigateTo}
-          />
-        );
       case "dashboard":
         if (participant) {
           return (
             <Dashboard
               participant={participant}
+              team={team}
+              isTeamLeader={isTeamLeader}
+              onTeamChanged={setTeam}
               selectedSlugs={selectedMissionSlugs}
               onToggleMission={handleToggleMission}
               onResetMissions={handleResetMissions}
               onSelectEvent={setSelectedEvent}
               onBackHome={() => navigateTo("events")}
               onSignOut={handleSignOut}
-              onSwitchToAdmin={handleSwitchToAdmin}
-            />
-          );
-        }
-        if (adminSession) {
-          return (
-            <AdminPage
-              admin={adminSession}
-              onNavigatePage={navigateTo}
-              onSignOut={handleAdminSignOut}
             />
           );
         }
@@ -481,9 +510,11 @@ export default function App() {
       {/* Fixed Header: Top-Left TRACES Triangle Logo + Page Title + Top-Right Runic Sidebar Button */}
       <Navbar
         pageTitle={PAGE_TITLES[page]}
+        participant={participant}
         sidebarOpen={sidebarOpen}
         onOpenSidebar={() => setSidebarOpen((prev) => !prev)}
         onNavigateHome={() => navigateTo("home")}
+        onSignOut={handleSignOut}
       />
 
       {/* Right Sidebar Navigation Drawer */}
@@ -543,13 +574,11 @@ export default function App() {
       {/* Event Details Modal */}
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
 
-      {/* Participant / Admin Sign In Modal */}
+      {/* Participant Sign In Modal */}
       <LoginModal
         open={loginOpen}
-        initialMode={loginMode}
         onClose={() => setLoginOpen(false)}
         onAuthenticated={handleAuthenticated}
-        onAdminAuthenticated={handleAdminAuthenticated}
       />
 
       {/* Thor lightning + trailing sparks cursor (desktop fine pointer) & touch ripple (mobile) */}

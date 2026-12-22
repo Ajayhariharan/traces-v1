@@ -37,7 +37,7 @@ function getActiveIndex(page: PageRoute): number {
   if (page === "cart") return 4;
   if (page === "results") return 5;
   if (page === "dashboard") return 6;
-  return 0;
+  return -1;
 }
 
 export function BottomNav({
@@ -106,20 +106,22 @@ export function BottomNav({
         className="pointer-events-auto flex h-[52px] items-center gap-0.5 rounded-full border border-white/18 p-1 backdrop-blur-2xl sm:h-[62px] sm:gap-1 sm:p-1.5"
       >
         <div className="relative h-full w-[min(308px,calc(100vw-7.75rem))] sm:w-[392px]">
-          {/* Sliding frosted glass active pill */}
-          <div
-            aria-hidden="true"
-            style={{
-              width: `${slotWidth}%`,
-              transform: `translateX(${activeIdx * 100}%)`,
-              transition: "transform 360ms cubic-bezier(0.22, 1, 0.36, 1)",
-              background:
-                "linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.11) 100%)",
-              boxShadow:
-                "inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28)",
-            }}
-            className="absolute inset-y-0 left-0 rounded-full"
-          />
+          {/* Sliding frosted glass active pill (hidden on sidebar-only pages) */}
+          {activeIdx >= 0 ? (
+            <div
+              aria-hidden="true"
+              style={{
+                width: `${slotWidth}%`,
+                transform: `translateX(${activeIdx * 100}%)`,
+                transition: "transform 360ms cubic-bezier(0.22, 1, 0.36, 1)",
+                background:
+                  "linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.11) 100%)",
+                boxShadow:
+                  "inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28)",
+              }}
+              className="absolute inset-y-0 left-0 rounded-full"
+            />
+          ) : null}
 
           {/* 7 Equal Glass Icon Tabs */}
           <ul className="relative z-10 grid h-full grid-cols-7">

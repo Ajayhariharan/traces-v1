@@ -201,19 +201,16 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Madhumithaa P",
-        phone: "+91 93639 26863",
         photoUrl: "/coordinators/madhumithaa-p.webp",
         gender: "female",
       },
       {
         name: "Jifan Jinersha J C",
-        phone: "+91 94891 78700",
         photoUrl: "/coordinators/jifan-jinersha-jc.webp",
         gender: "female",
       },
       {
         name: "Valliyammai PL",
-        phone: "+91 86108 95148",
         photoUrl: "/coordinators/valliyammai-pl.webp",
         gender: "female",
       },
@@ -282,19 +279,16 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Janarthanan G",
-        phone: "+91 88381 25229",
         photoUrl: "/coordinators/janarthanan-g.webp",
         gender: "male",
       },
       {
         name: "Uma Parvathi V",
-        phone: "+91 93603 93846",
         photoUrl: "/coordinators/uma-parvathi-v.webp",
         gender: "female",
       },
       {
         name: "Gopika V",
-        phone: "+91 93444 91108",
         photoUrl: "/coordinators/gopika-v.webp",
         gender: "female",
       },
@@ -336,19 +330,16 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Venkateshwaran G S",
-        phone: "+91 99409 75286",
         photoUrl: "/coordinators/venkateshwaran-gs.webp",
         gender: "male",
       },
       {
         name: "Sri Rajarajeswari P",
-        phone: "+91 94860 05789",
         photoUrl: "/coordinators/sri-rajarajeswari-p.webp",
         gender: "female",
       },
       {
         name: "Harsheta V",
-        phone: "+91 83004 57985",
         photoUrl: "/coordinators/harsheta-v.webp",
         gender: "female",
       },
@@ -385,25 +376,21 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Yogeshwaran P",
-        phone: "+91 86103 79445",
         photoUrl: "/coordinators/yogeshwaran-p.webp",
         gender: "male",
       },
       {
         name: "Shravan Krisshna E",
-        phone: "+91 78458 20942",
         photoUrl: "/coordinators/shravan-krisshna-e.webp",
         gender: "male",
       },
       {
         name: "Jeya Pradeepa P",
-        phone: "+91 87549 02561",
         photoUrl: "/coordinators/jeya-pradeepa-p.webp",
         gender: "female",
       },
       {
         name: "Sreemathi R PA",
-        phone: "+91 86676 10063",
         photoUrl: "/coordinators/sreemathi-rpa.webp",
         gender: "female",
       },
@@ -438,31 +425,26 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "N. Akshay",
-        phone: "+91 90431 14526",
         photoUrl: "/coordinators/akshay-n.webp",
         gender: "male",
       },
       {
         name: "Mohammed Basith B",
-        phone: "+91 63790 80015",
         photoUrl: "/coordinators/mohammed-basith-b.webp",
         gender: "male",
       },
       {
         name: "Shrimathi V",
-        phone: "+91 75488 17210",
         photoUrl: "/coordinators/shrimathi-v.webp",
         gender: "female",
       },
       {
         name: "Hasvani K",
-        phone: "+91 84899 85069",
         photoUrl: "/coordinators/hasvani-k.webp",
         gender: "female",
       },
       {
         name: "Yogalakshmi M",
-        phone: "+91 63821 17712",
         photoUrl: "/coordinators/yogalakshmi-m.webp",
         gender: "female",
       },
@@ -497,38 +479,32 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Prajin S",
-        phone: "+91 76048 43113",
         photoUrl: "/coordinators/prajin-s.webp",
         gender: "male",
         role: "Dramatics",
       },
       {
         name: "Dinesh Kumaran K",
-        phone: "+91 63811 41553",
         photoUrl: "/coordinators/dinesh-kumaran-k.webp",
         gender: "male",
       },
       {
         name: "Hariharan M",
-        phone: "+91 86087 93848",
         photoUrl: "/coordinators/hariharan-m.webp",
         gender: "male",
       },
       {
         name: "Dharshini P",
-        phone: "+91 72002 38292",
         photoUrl: "/coordinators/dharshini-p.webp",
         gender: "female",
       },
       {
         name: "Janani G M",
-        phone: "+91 94880 55950",
         photoUrl: "/coordinators/janani-gm.webp",
         gender: "female",
       },
       {
         name: "Nishalee R",
-        phone: "+91 76048 85492",
         photoUrl: "/coordinators/nishalee-r.webp",
         gender: "female",
       },
@@ -571,13 +547,11 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Vennila P",
-        phone: "+91 93846 74727",
         photoUrl: "/coordinators/vennila-p.webp",
         gender: "female",
       },
       {
         name: "Manasha S",
-        phone: "+91 80986 60322",
         photoUrl: "/coordinators/manasha-s.webp",
         gender: "female",
       },
@@ -615,13 +589,11 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Rakshith Manimaran",
-        phone: "+91 63835 99511",
         photoUrl: "/coordinators/rakshith-manimaran.webp",
         gender: "male",
       },
       {
         name: "Hariraghavi S",
-        phone: "+91 90807 56927",
         photoUrl: "/coordinators/hariraghavi-s.webp",
         gender: "female",
       },
@@ -687,13 +659,11 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Shravandhika J",
-        phone: "+91 87785 75681",
         photoUrl: "/coordinators/shravandhika-j.webp",
         gender: "female",
       },
       {
         name: "Nagarani P B",
-        phone: "+91 99426 58398",
         photoUrl: "/coordinators/nagarani-pb.webp",
         gender: "female",
       },
@@ -731,13 +701,11 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Sundar Srinath K",
-        phone: "+91 63794 75654",
         photoUrl: "/coordinators/sundar-srinath-k.webp",
         gender: "male",
       },
       {
         name: "Abilash S",
-        phone: "+91 86081 68706",
         photoUrl: "/coordinators/abilash-s.webp",
         gender: "male",
       },
@@ -777,7 +745,6 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Harivardhan S",
-        phone: "+91 78100 64759",
         photoUrl: "/coordinators/harivardhan-s.webp",
         gender: "male",
       },
@@ -817,7 +784,6 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Mohammed Sameer",
-        phone: "+91 63857 74085",
         photoUrl: "/coordinators/mohammed-sameer.webp",
         gender: "male",
       },
@@ -887,13 +853,11 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "அறிவானந்தபாண்டியன் அ",
-        phone: "+91 93458 98941",
         photoUrl: "/coordinators/arivananthapandian-a.webp",
         gender: "male",
       },
       {
         name: "Venu Prasath M",
-        phone: "+91 93608 81431",
         photoUrl: "/coordinators/venu-prasath-m.webp",
         gender: "male",
       },
@@ -954,14 +918,12 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Kayalvizhi M",
-        phone: "+91 89460 81164",
         photoUrl: "/coordinators/kayalvizhi-m.webp",
         gender: "female",
         role: "கவிப்போமா",
       },
       {
         name: "Gopika R",
-        phone: "+91 93443 69361",
         photoUrl: "/coordinators/gopika-r.webp",
         gender: "female",
         role: "தமிழோடு விளையாடு",
@@ -999,7 +961,6 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Rithiyga S",
-        phone: "+91 86374 66092",
         photoUrl: "/coordinators/rithiyga-s.webp",
         gender: "female",
       },
@@ -1032,7 +993,6 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Prakatheswar A",
-        phone: "+91 77088 64433",
         photoUrl: "/coordinators/prakatheswar-a.webp",
         gender: "male",
       },

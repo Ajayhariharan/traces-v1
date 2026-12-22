@@ -1,18 +1,28 @@
+import { useState } from "react";
+import { LogOut, X } from "lucide-react";
+import type { LoggedInParticipant } from "@/components/LoginModal";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
 
 export function Navbar({
   pageTitle,
+  participant,
   sidebarOpen,
   onOpenSidebar,
   onNavigateHome,
+  onSignOut,
 }: {
   pageTitle?: string;
+  participant?: LoggedInParticipant | null;
   sidebarOpen: boolean;
   onOpenSidebar: () => void;
   onNavigateHome: () => void;
+  onSignOut?: () => void;
 }) {
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
   return (
+    <>
     <header
       style={{ backgroundColor: "transparent" }}
       className={`safe-top-pad fixed inset-x-0 top-0 w-full ${sidebarOpen ? "z-[60]" : "z-40"}`}
@@ -55,10 +65,26 @@ export function Navbar({
           ) : null}
         </div>
 
-        {/* Top-Right Fixed: Forged Runic 3-Line Sidebar Button (morphs into X when open) */}
-        <button
-          type="button"
-          aria-label={sidebarOpen ? "Close navigation sidebar" : "Open navigation sidebar"}
+        {/* Top-Right Fixed: Logout (when logged in) + Forged Runic 3-Line Sidebar Button */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {participant && onSignOut ? (
+            <button
+              type="button"
+              onClick={() => setLogoutConfirmOpen(true)}
+              aria-label="Logout"
+              style={{
+                background: "linear-gradient(180deg, rgba(139, 38, 53, 0.9) 0%, rgba(74, 16, 25, 0.95) 100%)",
+              }}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4B074]/55 px-3.5 font-mono-hud text-[11px] font-bold tracking-wider text-[#FFE4E6] uppercase shadow-[0_0_16px_rgba(139,38,53,0.45)] backdrop-blur-sm transition hover:border-[#FFD166] hover:brightness-110"
+            >
+              <LogOut className="h-3.5 w-3.5 text-[#FFD166]" />
+              <span>Logout</span>
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            aria-label={sidebarOpen ? "Close navigation sidebar" : "Open navigation sidebar"}
           aria-expanded={sidebarOpen}
           aria-controls="traces-navigation-sidebar"
           onClick={onOpenSidebar}
@@ -120,7 +146,77 @@ export function Navbar({
             />
           </svg>
         </button>
+        </div>
       </div>
     </header>
+
+      {logoutConfirmOpen && onSignOut ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="navbar-logout-title"
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setLogoutConfirmOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-sm rounded-2xl border border-[#D4B074]/50 bg-[#0d1416] p-6 text-[#F2ECE1] shadow-[0_24px_60px_rgba(0,0,0,0.88)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setLogoutConfirmOpen(false)}
+              aria-label="Close logout confirmation"
+              className="absolute top-4 right-4 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-300 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#8b2635]/70 bg-[#8b2635]/25 text-[#FDA4AF]">
+                <LogOut className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-mono-hud text-[10px] font-bold tracking-[0.16em] text-[#D4B074] uppercase">
+                  Session
+                </p>
+                <h2 id="navbar-logout-title" className="font-display text-lg font-bold text-white">
+                  Confirm Logout?
+                </h2>
+              </div>
+            </div>
+
+            <p className="mt-3.5 text-xs leading-relaxed text-[#CBD5E1]">
+              Are you sure you want to sign out of{" "}
+              <strong className="text-white">{participant?.fullName}</strong> (
+              <span className="font-mono-hud text-[#D4B074]">{participant?.participantId}</span>)?
+            </p>
+
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-white/15 bg-white/5 px-4 text-xs font-semibold text-slate-300 hover:bg-white/10"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLogoutConfirmOpen(false);
+                  onSignOut();
+                }}
+                style={{
+                  background: "linear-gradient(180deg, rgba(139, 38, 53, 0.95) 0%, rgba(74, 16, 25, 0.98) 100%)",
+                }}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4B074]/55 px-4 text-xs font-semibold text-[#FFE4E6] transition hover:border-[#FFD166] hover:brightness-110"
+              >
+                <LogOut className="h-3.5 w-3.5 text-[#FFD166]" />
+                <span>Yes, Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
