@@ -426,7 +426,7 @@ export function EventsPage({
       }
       if (selectedVenue !== "all" && (ev.venue ?? "TCE Campus") !== selectedVenue) return false;
       if (selectedDay !== "all" && ev.day !== selectedDay) return false;
-      if (selectedMode === "solo" && ev.mode === "team") return false;
+      if (selectedMode === "solo" && ev.mode !== "solo") return false;
       if (selectedMode === "team" && ev.mode === "solo") return false;
       if (q) {
         const hay = `${ev.title} ${ev.tagline} ${ev.club ?? ""} ${ev.venue ?? ""}`.toLowerCase();
@@ -1105,7 +1105,7 @@ export function ClubsPage({
       }
       if (selectedVenue !== "all" && (ev.venue ?? "TCE Campus") !== selectedVenue) return false;
       if (selectedDay !== "all" && ev.day !== selectedDay) return false;
-      if (selectedMode === "solo" && ev.mode === "team") return false;
+      if (selectedMode === "solo" && ev.mode !== "solo") return false;
       if (selectedMode === "team" && ev.mode === "solo") return false;
       if (q) {
         const hay = `${ev.title} ${ev.tagline} ${ev.club ?? ""} ${ev.venue ?? ""}`.toLowerCase();

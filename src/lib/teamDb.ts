@@ -75,7 +75,7 @@ function findCachedTeamForParticipant(participantId: string): TeamRecord | null 
 
 export function isTeamEventSlug(slug: string): boolean {
   const ev = eventsData.find((e) => e.slug === slug);
-  return ev?.mode === "team";
+  return Boolean(ev && ev.mode !== "solo");
 }
 
 export function isSoloEventSlug(slug: string): boolean {

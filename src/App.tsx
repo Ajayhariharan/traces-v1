@@ -243,7 +243,7 @@ export default function App() {
         };
       }
 
-      if (ev.mode === "team") {
+      if (ev.mode !== "solo") {
         if (!team) {
           return {
             ok: false,
