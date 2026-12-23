@@ -55,12 +55,10 @@ import {
   addMemberToTeam,
   disbandTeam,
   fetchAllTeamsFromSupabase,
-  lockTeamRecord,
   lookupParticipantById,
   removeMemberFromTeam,
   renameTeam,
   type TeamRecord,
-  unlockTeamRecord,
   updateTeamSelectedEvents,
 } from "@/lib/teamDb";
 import {
@@ -194,6 +192,7 @@ export function AdminPage({
     "score" | "participants" | "teams" | "registered" | "overview" | "logs"
   >(admin.role === "Admin" ? "participants" : "score");
   const [draftEntries, setDraftEntries] = useState<TeamScoreEntry[]>([]);
+  const [expandedScoreEntryId, setExpandedScoreEntryId] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
@@ -340,7 +339,7 @@ export function AdminPage({
           collegeName: lp.collegeName,
           score: 0,
           rank: null,
-          remarks: lp.participantNames.join(", "),
+          remarks: "",
         }))
       );
     } else {
@@ -750,18 +749,18 @@ export function AdminPage({
     const existingKeys = new Set(
       draftEntries
         .filter((e) => e.teamName.trim())
-        .map((e) => `${e.collegeName.trim().toLowerCase()}::${e.teamName.trim().toLowerCase()}`)
+        .map((e) => e.teamName.trim().toLowerCase())
     );
     const additions: TeamScoreEntry[] = [];
     for (const lp of lockedPerformers) {
-      if (existingKeys.has(lp.key)) continue;
+      if (existingKeys.has(lp.teamName.trim().toLowerCase())) continue;
       additions.push({
         id: `locked-${activeEvent.slug}-${Date.now()}-${lp.key}`,
         teamName: lp.teamName,
         collegeName: lp.collegeName,
         score: 0,
         rank: null,
-        remarks: lp.participantNames.join(", "),
+        remarks: "",
       });
     }
     if (additions.length === 0) {
@@ -1171,37 +1170,6 @@ export function AdminPage({
     });
   };
 
-  const handleMasterToggleTeamLock = (team: TeamRecord) => {
-    if (!isMasterAdmin) return;
-    requestConfirmation({
-      title: team.isLocked ? "Confirm Unlock Team" : "Confirm Lock Team",
-      message: team.isLocked
-        ? `Unlock team "${team.teamName}" so roster and events can be modified?`
-        : `Lock team "${team.teamName}"?`,
-      confirmLabel: team.isLocked ? "Unlock Team" : "Lock Team",
-      tone: team.isLocked ? "amber" : "emerald",
-      onConfirm: async () => {
-        const updated = team.isLocked
-          ? await unlockTeamRecord(team)
-          : await lockTeamRecord(team);
-        setAllTeams((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-        if (editingTeam?.id === updated.id) setEditingTeam(updated);
-        void recordAuditLog({
-          actorName: admin.name,
-          actorRole: admin.role,
-          action: updated.isLocked ? "TEAM_LOCKED" : "TEAM_UNLOCKED",
-          category: "team",
-          targetLabel: `${updated.teamName} (${updated.id})`,
-          details: `Master Admin ${updated.isLocked ? "locked" : "unlocked"} team "${updated.teamName}".`,
-          metadata: { teamId: updated.id, isLocked: updated.isLocked },
-        });
-        setStatusNotice(
-          `Team "${updated.teamName}" ${updated.isLocked ? "locked" : "unlocked"}.`
-        );
-      },
-    });
-  };
-
   const handleMasterDisbandTeam = (team: TeamRecord) => {
     if (!isMasterAdmin) return;
     requestConfirmation({
@@ -1269,13 +1237,38 @@ export function AdminPage({
                     </span>
                   </div>
                 ) : null}
-                <h1 className="mt-0.5 text-base font-bold tracking-tight text-white sm:text-lg">
-                  {isMasterAdmin
-                    ? "Master Control"
-                    : admin.role === "Coordinator"
-                      ? `Welcome, ${admin.name}`
-                      : `${admin.role} Portal — Scoring & Results`}
-                </h1>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
+                    {isMasterAdmin
+                      ? "Master Control"
+                      : admin.role === "Coordinator"
+                        ? `Welcome, ${admin.name}`
+                        : `${admin.role} Portal — Scoring & Results`}
+                  </h1>
+                  {admin.role === "Coordinator"
+                    ? visibleEvents.map((ev) => (
+                        <span
+                          key={ev.slug}
+                          className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-indigo-500/35 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-200"
+                        >
+                          <span className="font-bold text-white">{ev.title}</span>
+                          <span className="text-slate-400">·</span>
+                          <span>Day {ev.day}</span>
+                          <span className="text-slate-400">·</span>
+                          <span className="text-sky-300">{formatTimeRange(ev)}</span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                              ev.mode === "solo"
+                                ? "bg-sky-500/20 text-sky-300"
+                                : "bg-amber-500/20 text-amber-300"
+                            }`}
+                          >
+                            {ev.mode === "solo" ? "Solo Event" : "Team Event"}
+                          </span>
+                        </span>
+                      ))
+                    : null}
+                </div>
               </div>
             </div>
 
@@ -1500,6 +1493,58 @@ export function AdminPage({
                   );
                 }
 
+                if (admin.role === "Coordinator") {
+                  return (
+                    <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 shadow-lg">
+                      <div className="admin-scrollbar overflow-x-auto">
+                        <table className="w-full min-w-[720px] border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-800 bg-slate-950/90 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                              <th className="w-10 px-3 py-2.5 text-center">#</th>
+                              <th className="px-3 py-2.5">Team Name</th>
+                              <th className="px-3 py-2.5">Team Members</th>
+                              <th className="px-3 py-2.5">College Name</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/80">
+                            {teamsList.map((team, idx) => (
+                              <tr key={team.id} className="transition hover:bg-slate-800/35">
+                                <td className="px-3 py-2.5 text-center font-mono text-[11px] text-slate-500">
+                                  {idx + 1}
+                                </td>
+                                <td className="px-3 py-2.5 font-semibold text-white">
+                                  {team.teamName}
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {team.members.map((m) => (
+                                      <span
+                                        key={m.participantId}
+                                        className="inline-flex items-center gap-1 rounded-md border border-slate-800 bg-slate-950/80 px-2 py-0.5 text-[11px] text-slate-200"
+                                      >
+                                        <span className="font-medium">{m.fullName}</span>
+                                        <span className="font-mono text-[10px] text-slate-400">
+                                          ({m.participantId})
+                                        </span>
+                                        {m.role === "leader" ? (
+                                          <Crown className="h-3 w-3 text-amber-300" />
+                                        ) : null}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </td>
+                                <td className="max-w-[240px] truncate px-3 py-2.5 text-indigo-300">
+                                  {team.collegeName}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 shadow-lg">
                     <div className="admin-scrollbar overflow-x-auto">
@@ -1512,7 +1557,6 @@ export function AdminPage({
                             <th className="px-3 py-2.5">Leader</th>
                             <th className="px-3 py-2.5 text-center">Members</th>
                             <th className="px-3 py-2.5">Team Events</th>
-                            <th className="px-3 py-2.5">Status</th>
                             {isMasterAdmin ? (
                               <th className="px-3 py-2.5 text-right">Actions</th>
                             ) : null}
@@ -1565,17 +1609,6 @@ export function AdminPage({
                                       );
                                     })()}
                                   </td>
-                                  <td className="px-3 py-2.5 whitespace-nowrap">
-                                    {team.isLocked ? (
-                                      <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-                                        <Lock className="h-3 w-3" /> Locked
-                                      </span>
-                                    ) : (
-                                      <span className="inline-flex items-center rounded bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-500/30">
-                                        Open
-                                      </span>
-                                    )}
-                                  </td>
                                   {isMasterAdmin ? (
                                     <td
                                       className="px-3 py-2.5 text-right whitespace-nowrap"
@@ -1589,17 +1622,6 @@ export function AdminPage({
                                         >
                                           <Edit3 className="h-3 w-3" />
                                           <span>Manage</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleMasterToggleTeamLock(team)}
-                                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
-                                        >
-                                          {team.isLocked ? (
-                                            <Unlock className="h-3 w-3 text-amber-300" />
-                                          ) : (
-                                            <Lock className="h-3 w-3 text-emerald-300" />
-                                          )}
                                         </button>
                                         <button
                                           type="button"
@@ -1627,17 +1649,23 @@ export function AdminPage({
             ) : (
               <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 shadow-lg">
                 <div className="admin-scrollbar overflow-x-auto">
-                  <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+                  <table className="w-full min-w-[700px] border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-800 bg-slate-950/90 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
                         <th className="w-10 px-3 py-3 text-center">#</th>
                         <th className="px-3 py-3">TRACES ID</th>
                         <th className="px-3 py-3">Participant Name</th>
-                        <th className="px-3 py-3">College &amp; Dept</th>
-                        <th className="px-3 py-3">Mobile</th>
-                        <th className="px-3 py-3">Selected Events</th>
+                        <th className="px-3 py-3">College Name</th>
+                        {admin.role !== "Coordinator" ? (
+                          <>
+                            <th className="px-3 py-3">Mobile</th>
+                            <th className="px-3 py-3">Selected Events</th>
+                          </>
+                        ) : null}
                         <th className="px-3 py-3">Status</th>
-                        <th className="px-3 py-3 text-right">Actions</th>
+                        {admin.role !== "Coordinator" ? (
+                          <th className="px-3 py-3 text-right">Actions</th>
+                        ) : null}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/80">
@@ -1665,45 +1693,49 @@ export function AdminPage({
                               </p>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 font-mono text-[11px] text-slate-300 whitespace-nowrap">
-                            {row.maskedMobile}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div className="flex max-w-[280px] flex-wrap gap-1">
-                              {row.lockedSlugs.length > 0 ? (
-                                row.lockedSlugs.map((slug) => {
-                                  const ev = eventsData.find((e) => e.slug === slug);
-                                  const isSoloEv = ev?.mode === "solo";
-                                  return (
-                                    <button
-                                      key={slug}
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedSlug(slug);
-                                        setTab("score");
-                                      }}
-                                      className="inline-flex cursor-pointer items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25"
-                                    >
-                                      <span className="max-w-[120px] truncate">
-                                        {ev?.title ?? slug}
-                                      </span>
-                                      <span
-                                        className={`rounded px-1 text-[9px] font-bold uppercase ${
-                                          isSoloEv
-                                            ? "bg-sky-500/20 text-sky-300"
-                                            : "bg-amber-500/20 text-amber-300"
-                                        }`}
-                                      >
-                                        {isSoloEv ? "S" : "T"}
-                                      </span>
-                                    </button>
-                                  );
-                                })
-                              ) : (
-                                <span className="text-[11px] text-slate-500">None</span>
-                              )}
-                            </div>
-                          </td>
+                          {admin.role !== "Coordinator" ? (
+                            <>
+                              <td className="px-3 py-2.5 font-mono text-[11px] text-slate-300 whitespace-nowrap">
+                                {row.maskedMobile}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <div className="flex max-w-[280px] flex-wrap gap-1">
+                                  {row.lockedSlugs.length > 0 ? (
+                                    row.lockedSlugs.map((slug) => {
+                                      const ev = eventsData.find((e) => e.slug === slug);
+                                      const isSoloEv = ev?.mode === "solo";
+                                      return (
+                                        <button
+                                          key={slug}
+                                          type="button"
+                                          onClick={() => {
+                                            setSelectedSlug(slug);
+                                            setTab("score");
+                                          }}
+                                          className="inline-flex cursor-pointer items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25"
+                                        >
+                                          <span className="max-w-[120px] truncate">
+                                            {ev?.title ?? slug}
+                                          </span>
+                                          <span
+                                            className={`rounded px-1 text-[9px] font-bold uppercase ${
+                                              isSoloEv
+                                                ? "bg-sky-500/20 text-sky-300"
+                                                : "bg-amber-500/20 text-amber-300"
+                                            }`}
+                                          >
+                                            {isSoloEv ? "S" : "T"}
+                                          </span>
+                                        </button>
+                                      );
+                                    })
+                                  ) : (
+                                    <span className="text-[11px] text-slate-500">None</span>
+                                  )}
+                                </div>
+                              </td>
+                            </>
+                          ) : null}
                           <td className="px-3 py-2.5 whitespace-nowrap">
                             {row.isLocked ? (
                               <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
@@ -1715,16 +1747,18 @@ export function AdminPage({
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => openParticipantEditor(row)}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                              <span>{isMasterAdmin ? "View / Edit" : "View"}</span>
-                            </button>
-                          </td>
+                          {admin.role !== "Coordinator" ? (
+                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => openParticipantEditor(row)}
+                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                                <span>{isMasterAdmin ? "View / Edit" : "View"}</span>
+                              </button>
+                            </td>
+                          ) : null}
                         </tr>
                       ))}
                     </tbody>
@@ -1735,6 +1769,9 @@ export function AdminPage({
           </section>
         ) : tab === "score" ? (
           <div className="grid gap-5 lg:grid-cols-12">
+            {/* Event Picker Rail (hidden when Coordinator has only 1 assigned event) */}
+            {!(admin.role === "Coordinator" && visibleEvents.length <= 1) ? (
+            <>
             {/* Mobile Event Dropdown */}
             <div className="rounded-xl border border-slate-800 bg-slate-900 p-3.5 lg:hidden">
               <label
@@ -1852,9 +1889,17 @@ export function AdminPage({
                   ))}
               </div>
             </aside>
+            </>
+            ) : null}
 
             {/* Right Scoring Workspace */}
-            <section className="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:p-6 lg:col-span-8">
+            <section
+              className={`flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:p-6 ${
+                admin.role === "Coordinator" && visibleEvents.length <= 1
+                  ? "lg:col-span-12"
+                  : "lg:col-span-8"
+              }`}
+            >
               <div className="flex flex-col gap-3 border-b border-slate-800 pb-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1919,140 +1964,197 @@ export function AdminPage({
                 </div>
               ) : null}
 
-              {/* Confirmed Locked Performers Chips */}
-              {lockedPerformers.length > 0 ? (
-                <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
-                  <p className="text-[11px] font-semibold text-sky-400">
-                    Confirmed Locked Performers ({lockedPerformers.length})
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {lockedPerformers.map((lp) => (
-                      <span
-                        key={lp.key}
-                        className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs text-slate-300"
-                      >
-                        <strong className="text-white">{lp.teamName}</strong> · {lp.collegeName}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
               {statusNotice ? (
                 <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-300">
                   {statusNotice}
                 </div>
               ) : null}
 
-              {/* Responsive Editable Score Cards / Rows */}
-              <div className="space-y-3">
-                {draftEntries.map((row, idx) => (
-                  <div
-                    key={row.id}
-                    className="grid gap-3 rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 sm:grid-cols-12 sm:items-end"
-                  >
-                    <div className="sm:col-span-3">
-                      <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                        #{idx + 1} Team / Participant
-                      </label>
-                      <input
-                        type="text"
-                        disabled={isCoordinatorPublishedLocked}
-                        value={row.teamName}
-                        onChange={(e) => updateEntry(row.id, "teamName", e.target.value)}
-                        placeholder="Team or participant"
-                        className="h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:h-9 sm:text-xs"
-                      />
-                    </div>
+              {/* Single-Row Scoring Table with Expandable Team Members */}
+              <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/80">
+                <div className="admin-scrollbar overflow-x-auto">
+                  <table className="w-full min-w-[860px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-800 bg-slate-900/90 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                        <th className="w-10 px-3 py-2.5 text-center">#</th>
+                        <th className="px-3 py-2.5">
+                          {activeEvent.mode === "solo" ? "Participant" : "Team Name"}
+                        </th>
+                        <th className="px-3 py-2.5">College</th>
+                        {activeEvent.mode !== "solo" ? (
+                          <th className="px-3 py-2.5">Team Members</th>
+                        ) : null}
+                        <th className="w-24 px-3 py-2.5">Score</th>
+                        <th className="w-28 px-3 py-2.5 text-center">Auto Place</th>
+                        <th className="px-3 py-2.5">Remarks / Rubrics</th>
+                        <th className="w-12 px-2 py-2.5 text-center">Del</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/80">
+                      {draftEntries.map((row, idx) => {
+                        const cleanName = row.teamName.trim().toLowerCase();
+                        const matchedTeam = allTeams.find(
+                          (t) => t.teamName.trim().toLowerCase() === cleanName
+                        );
+                        const matchedPerformer = lockedPerformers.find(
+                          (lp) => lp.teamName.trim().toLowerCase() === cleanName
+                        );
+                        const rowMembers: Array<{ name: string; collegeName: string }> =
+                          matchedTeam
+                            ? matchedTeam.members.map((m) => ({
+                                name: m.fullName,
+                                collegeName:
+                                  participantById.get(m.participantId.trim().toUpperCase())
+                                    ?.collegeName ?? matchedTeam.collegeName,
+                              }))
+                            : (matchedPerformer?.members ?? []).map((m) => ({
+                                name: m.fullName,
+                                collegeName: m.collegeName,
+                              }));
+                        const isExpanded = expandedScoreEntryId === row.id;
+                        const autoRank = liveRankMap.get(row.id) ?? null;
+                        const pill =
+                          autoRank === 1
+                            ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                            : autoRank === 2
+                              ? "border-slate-400/40 bg-slate-400/15 text-slate-200"
+                              : autoRank === 3
+                                ? "border-orange-400/40 bg-orange-500/15 text-orange-300"
+                                : "border-slate-800 bg-slate-900 text-slate-500";
 
-                    <div className="sm:col-span-3">
-                      <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                        College
-                      </label>
-                      <input
-                        type="text"
-                        disabled={isCoordinatorPublishedLocked}
-                        value={row.collegeName}
-                        onChange={(e) => updateEntry(row.id, "collegeName", e.target.value)}
-                        placeholder="College name"
-                        className="h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:h-9 sm:text-xs"
-                      />
-                    </div>
+                        return (
+                          <Fragment key={row.id}>
+                            <tr className="transition hover:bg-slate-900/50">
+                              <td className="px-3 py-2 text-center font-mono text-[11px] text-slate-500">
+                                {idx + 1}
+                              </td>
+                              <td className="px-3 py-2">
+                                <input
+                                  type="text"
+                                  disabled={isCoordinatorPublishedLocked}
+                                  value={row.teamName}
+                                  onChange={(e) => updateEntry(row.id, "teamName", e.target.value)}
+                                  placeholder={
+                                    activeEvent.mode === "solo" ? "Participant" : "Team name"
+                                  }
+                                  className="h-8 w-full min-w-[140px] rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                />
+                              </td>
+                              <td className="px-3 py-2">
+                                <input
+                                  type="text"
+                                  disabled={isCoordinatorPublishedLocked}
+                                  value={row.collegeName}
+                                  onChange={(e) =>
+                                    updateEntry(row.id, "collegeName", e.target.value)
+                                  }
+                                  placeholder="College name"
+                                  className="h-8 w-full min-w-[160px] rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                />
+                              </td>
+                              {activeEvent.mode !== "solo" ? (
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  {rowMembers.length > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedScoreEntryId((prev) =>
+                                          prev === row.id ? null : row.id
+                                        )
+                                      }
+                                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-sky-500/35 bg-sky-500/10 px-2.5 text-[11px] font-semibold text-sky-300 transition hover:bg-sky-500/20"
+                                    >
+                                      {isExpanded ? (
+                                        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                                      ) : (
+                                        <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                                      )}
+                                      <span>
+                                        {rowMembers.length}{" "}
+                                        {rowMembers.length === 1 ? "Member" : "Members"}
+                                      </span>
+                                    </button>
+                                  ) : (
+                                    <span className="text-[11px] text-slate-500">—</span>
+                                  )}
+                                </td>
+                              ) : null}
+                              <td className="px-3 py-2">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={0.5}
+                                  disabled={isCoordinatorPublishedLocked}
+                                  value={row.score}
+                                  onChange={(e) =>
+                                    updateEntry(row.id, "score", Number(e.target.value) || 0)
+                                  }
+                                  className="h-8 w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-semibold text-amber-300 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                />
+                              </td>
+                              <td className="px-3 py-2 text-center">
+                                <div
+                                  className={`inline-flex h-8 min-w-[82px] items-center justify-center rounded-md border px-2 text-[11px] font-semibold ${pill}`}
+                                >
+                                  {autoRank === 1
+                                    ? "1st (+30)"
+                                    : autoRank === 2
+                                      ? "2nd (+20)"
+                                      : autoRank === 3
+                                        ? "3rd (+10)"
+                                        : "—"}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2">
+                                <input
+                                  type="text"
+                                  disabled={isCoordinatorPublishedLocked}
+                                  value={row.remarks ?? ""}
+                                  onChange={(e) => updateEntry(row.id, "remarks", e.target.value)}
+                                  placeholder="Rubrics / note"
+                                  className="h-8 w-full min-w-[140px] rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                />
+                              </td>
+                              <td className="px-2 py-2 text-center">
+                                <button
+                                  type="button"
+                                  disabled={isCoordinatorPublishedLocked}
+                                  onClick={() => handleRemoveRow(row.id)}
+                                  aria-label="Remove entry"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-slate-400 transition hover:border-rose-500/50 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-45"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
 
-                    <div className="grid grid-cols-2 gap-2.5 sm:col-span-3">
-                      <div>
-                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                          Score
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          step={0.5}
-                          disabled={isCoordinatorPublishedLocked}
-                          value={row.score}
-                          onChange={(e) =>
-                            updateEntry(row.id, "score", Number(e.target.value) || 0)
-                          }
-                          className="h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm font-semibold text-amber-300 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:h-9 sm:text-xs"
-                        />
-                      </div>
-                      <div>
-                        <span className="mb-1 block text-[11px] font-medium text-slate-400">
-                          Auto Place
-                        </span>
-                        {(() => {
-                          const autoRank = liveRankMap.get(row.id) ?? null;
-                          const pill =
-                            autoRank === 1
-                              ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                              : autoRank === 2
-                                ? "border-slate-400/40 bg-slate-400/15 text-slate-200"
-                                : autoRank === 3
-                                  ? "border-orange-400/40 bg-orange-500/15 text-orange-300"
-                                  : "border-slate-800 bg-slate-900 text-slate-500";
-                          return (
-                            <div
-                              className={`flex h-10 w-full items-center justify-center rounded-lg border px-2 text-xs font-semibold sm:h-9 ${pill}`}
-                            >
-                              {autoRank === 1
-                                ? "1st (+30)"
-                                : autoRank === 2
-                                  ? "2nd (+20)"
-                                  : autoRank === 3
-                                    ? "3rd (+10)"
-                                    : "—"}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </div>
-
-                    <div className="flex items-end gap-2 sm:col-span-3">
-                      <div className="flex-1">
-                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                          Remarks
-                        </label>
-                        <input
-                          type="text"
-                          disabled={isCoordinatorPublishedLocked}
-                          value={row.remarks ?? ""}
-                          onChange={(e) => updateEntry(row.id, "remarks", e.target.value)}
-                          placeholder="Optional note"
-                          className="h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:h-9 sm:text-xs"
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        disabled={isCoordinatorPublishedLocked}
-                        onClick={() => handleRemoveRow(row.id)}
-                        aria-label="Remove entry"
-                        className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-400 transition hover:border-rose-500/50 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:w-9"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                            {isExpanded && rowMembers.length > 0 ? (
+                              <tr className="bg-slate-900/70">
+                                <td
+                                  colSpan={activeEvent.mode !== "solo" ? 8 : 7}
+                                  className="px-4 py-2.5"
+                                >
+                                  <div className="flex flex-wrap gap-2">
+                                    {rowMembers.map((m, mIdx) => (
+                                      <div
+                                        key={`${row.id}-m-${mIdx}`}
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-1.5 text-xs"
+                                      >
+                                        <span className="font-semibold text-white">{m.name}</span>
+                                        <span className="text-slate-500">·</span>
+                                        <span className="text-indigo-300">{m.collegeName}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </td>
+                              </tr>
+                            ) : null}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Calculated Preview Panel before Publishing */}

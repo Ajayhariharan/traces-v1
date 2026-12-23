@@ -34,6 +34,12 @@ export interface ResolvedParticipantInfo {
 const TEAM_CACHE_KEY = "traces_team_records_v1";
 export const TEAM_UPDATED_EVENT = "traces-team-updated";
 
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value.trim()
+  );
+}
+
 function readTeamCache(): Record<string, TeamRecord> {
   try {
     const raw = window.localStorage.getItem(TEAM_CACHE_KEY);
@@ -520,7 +526,7 @@ export async function addMemberToTeam(
   };
 
   const supabase = getSupabaseClient();
-  if (supabase) {
+  if (supabase && isUuid(team.id)) {
     try {
       const { error } = await supabase.from("team_members").insert({
         team_id: team.id,
@@ -572,7 +578,7 @@ export async function removeMemberFromTeam(
   }
 
   const supabase = getSupabaseClient();
-  if (supabase) {
+  if (supabase && isUuid(team.id)) {
     try {
       const { error } = await supabase
         .from("team_members")
@@ -619,7 +625,7 @@ export async function renameTeam(
   if (!cleanName) return { ok: false, error: "Team name cannot be empty." };
 
   const supabase = getSupabaseClient();
-  if (supabase) {
+  if (supabase && isUuid(team.id)) {
     try {
       const { error } = await supabase
         .from("teams")
@@ -661,7 +667,7 @@ export async function updateTeamSelectedEvents(
   saveTeamToCache(updated);
 
   const supabase = getSupabaseClient();
-  if (supabase) {
+  if (supabase && isUuid(team.id)) {
     try {
       await supabase
         .from("teams")
@@ -686,7 +692,7 @@ export async function lockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
   saveTeamToCache(updated);
 
   const supabase = getSupabaseClient();
-  if (supabase) {
+  if (supabase && isUuid(team.id)) {
     try {
       await supabase
         .from("teams")
@@ -724,10 +730,12 @@ export async function disbandTeam(
           })
           .eq("participant_id", m.participantId.toUpperCase());
       }
-      await supabase.from("team_members").delete().eq("team_id", team.id);
-      const { error } = await supabase.from("teams").delete().eq("id", team.id);
-      if (error) {
-        return { ok: false, error: error.message || "Could not disband team." };
+      if (isUuid(team.id)) {
+        await supabase.from("team_members").delete().eq("team_id", team.id);
+        const { error } = await supabase.from("teams").delete().eq("id", team.id);
+        if (error) {
+          return { ok: false, error: error.message || "Could not disband team." };
+        }
       }
     } catch (err) {
       return {
@@ -769,7 +777,7 @@ export async function unlockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
   saveTeamToCache(updated);
 
   const supabase = getSupabaseClient();
-  if (supabase) {
+  if (supabase && isUuid(team.id)) {
     try {
       await supabase
         .from("teams")
@@ -808,7 +816,7 @@ export async function fetchAllTeamsFromSupabase(): Promise<TeamRecord[]> {
     const { data: memberRows } = await supabase
       .from("team_members")
       .select("*")
-      .order("joined_at", { ascending: true });
+      .order("added_at", { ascending: true });
 
     const membersByTeam = new Map<string, TeamMemberRecord[]>();
     for (const m of (memberRows ?? []) as Array<Record<string, unknown>>) {

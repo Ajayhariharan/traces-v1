@@ -356,11 +356,16 @@ export interface LockedEventPerformer {
   collegeName: string;
   participantNames: string[];
   participantIds: string[];
+  members: Array<{
+    participantId: string;
+    fullName: string;
+    collegeName: string;
+  }>;
 }
 
 /**
  * Return unique teams/participants who locked a given mission slug.
- * Groups teammates from the same college + teamName into one team performer row.
+ * Groups teammates sharing the same team name into one team performer row.
  */
 export function getLockedPerformersForEvent(
   db: LockedRegistrationMap,
@@ -370,20 +375,32 @@ export function getLockedPerformersForEvent(
 
   for (const rec of Object.values(db)) {
     if (!rec.lockedSlugs.includes(eventSlug)) continue;
-    const key = `${rec.collegeName.trim().toLowerCase()}::${rec.teamName.trim().toLowerCase()}`;
+    const pid = rec.participantId.trim().toUpperCase();
+    const cleanTeam = rec.teamName.trim();
+    const defaultSolo = `${rec.fullName.trim()} (${pid})`.toLowerCase();
+    const isCustomTeam = Boolean(cleanTeam && cleanTeam.toLowerCase() !== defaultSolo);
+    const key = isCustomTeam ? `team::${cleanTeam.toLowerCase()}` : `solo::${pid}`;
     let group = map.get(key);
     if (!group) {
       group = {
         key,
-        teamName: rec.teamName.trim(),
+        teamName: cleanTeam || `${rec.fullName} (${pid})`,
         collegeName: rec.collegeName.trim(),
         participantNames: [],
         participantIds: [],
+        members: [],
       };
       map.set(key, group);
     }
-    group.participantNames.push(rec.fullName);
-    group.participantIds.push(rec.participantId);
+    if (!group.participantIds.includes(pid)) {
+      group.participantNames.push(rec.fullName);
+      group.participantIds.push(pid);
+      group.members.push({
+        participantId: pid,
+        fullName: rec.fullName,
+        collegeName: rec.collegeName.trim(),
+      });
+    }
   }
 
   return Array.from(map.values());

@@ -22,7 +22,7 @@ import {
 } from "@/lib/localDb";
 import { formatTimeRange, getSortedMissions } from "@/lib/missionSchedule";
 import { recordAuditLog } from "@/lib/auditLog";
-import { lockTeamRecord, type TeamRecord } from "@/lib/teamDb";
+import type { TeamRecord } from "@/lib/teamDb";
 import type { PageRoute } from "@/types/navigation";
 
 export function CartPage({
@@ -115,9 +115,6 @@ export function CartPage({
         }
       : participant;
     const saved = lockParticipantMissions(participantWithTeam, selectedSlugs);
-    if (team && isTeamLeader) {
-      void lockTeamRecord(team);
-    }
     void recordAuditLog({
       actorName: `${participant.fullName} (${participant.participantId})`,
       actorRole: isTeamLeader ? "Team Leader" : "Participant",
