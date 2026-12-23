@@ -130,12 +130,54 @@ export async function syncParticipantsFromSupabase(): Promise<SupabaseParticipan
   const supabase = getSupabaseClient();
   if (!supabase) return [];
   try {
-    const { data, error } = await supabase
-      .from("participants")
-      .select("*")
-      .order("college_name", { ascending: true });
+    const [{ data, error }, { data: teamsData }, { data: membersData }] = await Promise.all([
+      supabase.from("participants").select("*").order("college_name", { ascending: true }),
+      supabase.from("teams").select("*"),
+      supabase.from("team_members").select("*"),
+    ]);
     if (error || !Array.isArray(data)) return [];
-    const rows = data as SupabaseParticipantRow[];
+
+    const teamsById = new Map<
+      string,
+      { teamName: string; selectedEvents: string[]; isLocked: boolean }
+    >();
+    if (Array.isArray(teamsData)) {
+      for (const t of teamsData as Array<{
+        id: string;
+        team_name: string;
+        selected_events?: string[] | null;
+        is_locked?: boolean;
+      }>) {
+        teamsById.set(String(t.id), {
+          teamName: String(t.team_name),
+          selectedEvents: Array.isArray(t.selected_events) ? t.selected_events : [],
+          isLocked: Boolean(t.is_locked),
+        });
+      }
+    }
+
+    const memberTeamMap = new Map<string, string>();
+    if (Array.isArray(membersData)) {
+      for (const m of membersData as Array<{ participant_id: string; team_id: string }>) {
+        memberTeamMap.set(String(m.participant_id).trim().toUpperCase(), String(m.team_id));
+      }
+    }
+
+    const rows = (data as SupabaseParticipantRow[]).map((r) => {
+      const pid = r.participant_id.trim().toUpperCase();
+      const teamId = memberTeamMap.get(pid);
+      const teamInfo = teamId ? teamsById.get(teamId) : undefined;
+      if (!teamInfo) return r;
+      const personal = Array.isArray(r.selected_events) ? r.selected_events : [];
+      const mergedEvents = Array.from(new Set([...personal, ...teamInfo.selectedEvents]));
+      return {
+        ...r,
+        team_name: teamInfo.teamName,
+        selected_events: mergedEvents,
+        is_locked: Boolean(r.is_locked || teamInfo.isLocked),
+      };
+    });
+
     const db = loadLockedDb();
     let changed = false;
     for (const r of rows) {

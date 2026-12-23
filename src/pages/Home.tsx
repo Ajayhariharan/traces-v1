@@ -943,18 +943,6 @@ export function Home({
               {REGISTRATION_FEE_DISPLAY} · All Events
             </span>
           </div>
-
-          <p className="mt-3 flex items-center justify-center gap-2 text-xs font-medium text-[#E2E8F0] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] sm:text-sm">
-            <Users className="h-4 w-4 text-[#D4B074]" />
-            {registeredCount !== null ? (
-              <span>
-                <strong className="font-bold text-[#E4B669]">{registeredCount}</strong>{" "}
-                Warriors Assembled 
-              </span>
-            ) : (
-              <span>Warriors Registering Live</span>
-            )}
-          </p>
         </div>
       </div>
 

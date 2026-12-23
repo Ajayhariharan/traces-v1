@@ -118,13 +118,27 @@
   transition: opacity 150ms ease;
 }
 
-/* Hotspot alignment: comic Mjölnir top-left striking corner sits RIGHT at (0, 0) pointer coordinate */
+/* Exact (0, 0) click hotspot — crisp sharp pointer tip so user always sees where clicks land */
+.thor-cursor-hotspot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(135deg, #ffffff 0%, #7dd3fc 55%, #0284c7 100%);
+  clip-path: polygon(0 0, 100% 38%, 45% 45%, 38% 100%);
+  filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.95)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85));
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Hotspot alignment: comic Mjölnir sits immediately behind the sharp (0, 0) pointer tip */
 .thor-cursor-icon {
   position: absolute;
   width: 44px;
   height: 44px;
-  left: -8px;
-  top: -6px;
+  left: 2px;
+  top: 2px;
   pointer-events: none;
   user-select: none;
   mix-blend-mode: normal;
@@ -135,8 +149,8 @@
   .thor-cursor-icon {
     width: 40px;
     height: 40px;
-    left: -7px;
-    top: -5px;
+    left: 2px;
+    top: 2px;
   }
 }
 
@@ -144,8 +158,8 @@
   .thor-cursor-icon {
     width: 48px;
     height: 48px;
-    left: -9px;
-    top: -7px;
+    left: 2px;
+    top: 2px;
   }
 }
 

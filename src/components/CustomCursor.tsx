@@ -537,6 +537,7 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
         className="pointer-events-none fixed inset-0 z-[2147483646]"
       />
       <div ref={dotRef} aria-hidden="true" className="thor-cursor-anchor thor-cursor-idle">
+        <span className="thor-cursor-hotspot" />
         <div className="thor-cursor-icon">
           <div ref={dirRef} className="thor-cursor-direction">
             <ThorCharacter />

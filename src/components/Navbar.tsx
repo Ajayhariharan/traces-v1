@@ -7,6 +7,7 @@ import { siteConfig } from "@/config/site";
 export function Navbar({
   pageTitle,
   participant,
+  isSignedIn,
   sidebarOpen,
   onOpenSidebar,
   onNavigateHome,
@@ -14,12 +15,14 @@ export function Navbar({
 }: {
   pageTitle?: string;
   participant?: LoggedInParticipant | null;
+  isSignedIn?: boolean;
   sidebarOpen: boolean;
   onOpenSidebar: () => void;
   onNavigateHome: () => void;
   onSignOut?: () => void;
 }) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const canLogout = Boolean((participant || isSignedIn) && onSignOut);
 
   return (
     <>
@@ -67,7 +70,7 @@ export function Navbar({
 
         {/* Top-Right Fixed: Logout (when logged in) + Forged Runic 3-Line Sidebar Button */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          {participant && onSignOut ? (
+          {canLogout ? (
             <button
               type="button"
               onClick={() => setLogoutConfirmOpen(true)}

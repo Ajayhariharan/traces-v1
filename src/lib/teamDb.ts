@@ -1,5 +1,6 @@
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import { eventsData } from "@/data/events";
+import { recordAuditLog } from "@/lib/auditLog";
 import { getSupabaseClient } from "@/lib/supabase";
 
 export interface TeamMemberRecord {
@@ -436,6 +437,20 @@ export async function createTeamWithMembers(
       };
       saveTeamToCache(created);
       await syncParticipantTeamColumnsInSupabase(created);
+      void recordAuditLog({
+        actorName: `${leader.fullName} (${leaderId})`,
+        actorRole: "Team Leader",
+        action: "TEAM_CREATED",
+        category: "team",
+        targetLabel: `${cleanName} (${created.id})`,
+        details: `Created team "${cleanName}" (${leader.collegeName || "Participating College"}) with ${allMembers.length} member(s): ${allMembers.map((m) => `${m.fullName} (${m.participantId})`).join(", ")}.`,
+        metadata: {
+          teamId: created.id,
+          teamName: cleanName,
+          leaderId,
+          memberIds: allMembers.map((m) => m.participantId),
+        },
+      });
       return { ok: true, team: created };
     } catch (err) {
       return {
@@ -455,6 +470,20 @@ export async function createTeamWithMembers(
     members: allMembers,
   };
   saveTeamToCache(localTeam);
+  void recordAuditLog({
+    actorName: `${leader.fullName} (${leaderId})`,
+    actorRole: "Team Leader",
+    action: "TEAM_CREATED",
+    category: "team",
+    targetLabel: `${cleanName} (${localTeam.id})`,
+    details: `Created team "${cleanName}" locally with ${allMembers.length} member(s).`,
+    metadata: {
+      teamId: localTeam.id,
+      teamName: cleanName,
+      leaderId,
+      memberIds: allMembers.map((m) => m.participantId),
+    },
+  });
   return { ok: true, team: localTeam };
 }
 
@@ -518,6 +547,15 @@ export async function addMemberToTeam(
   };
   saveTeamToCache(updated);
   await syncParticipantTeamColumnsInSupabase(updated);
+  void recordAuditLog({
+    actorName: team.leaderId,
+    actorRole: "Team Leader",
+    action: "TEAM_MEMBER_ADDED",
+    category: "team",
+    targetLabel: `${team.teamName} (${team.id})`,
+    details: `Added ${member.fullName} (${pid}) to team "${team.teamName}".`,
+    metadata: { teamId: team.id, teamName: team.teamName, addedMemberId: pid },
+  });
   return { ok: true, team: updated };
 }
 
@@ -558,6 +596,15 @@ export async function removeMemberFromTeam(
   };
   saveTeamToCache(updated);
   await syncParticipantTeamColumnsInSupabase(updated, pid);
+  void recordAuditLog({
+    actorName: team.leaderId,
+    actorRole: "Team Leader",
+    action: "TEAM_MEMBER_REMOVED",
+    category: "team",
+    targetLabel: `${team.teamName} (${team.id})`,
+    details: `Removed participant ${pid} from team "${team.teamName}".`,
+    metadata: { teamId: team.id, teamName: team.teamName, removedMemberId: pid },
+  });
   return { ok: true, team: updated };
 }
 
@@ -590,6 +637,15 @@ export async function renameTeam(
   const updated: TeamRecord = { ...team, teamName: cleanName };
   saveTeamToCache(updated);
   await syncParticipantTeamColumnsInSupabase(updated);
+  void recordAuditLog({
+    actorName: team.leaderId,
+    actorRole: "Team Leader",
+    action: "TEAM_RENAMED",
+    category: "team",
+    targetLabel: `${cleanName} (${team.id})`,
+    details: `Renamed team "${team.teamName}" to "${cleanName}".`,
+    metadata: { teamId: team.id, oldName: team.teamName, newName: cleanName },
+  });
   return { ok: true, team: updated };
 }
 
@@ -689,5 +745,234 @@ export async function disbandTeam(
     }
   }
   writeTeamCache(cache);
+  void recordAuditLog({
+    actorName: team.leaderId,
+    actorRole: "Team Leader",
+    action: "TEAM_DISBANDED",
+    category: "team",
+    targetLabel: `${team.teamName} (${team.id})`,
+    details: `Disbanded team "${team.teamName}" (${team.members.length} member(s)).`,
+    metadata: {
+      teamId: team.id,
+      teamName: team.teamName,
+      memberIds: team.members.map((m) => m.participantId),
+    },
+  });
   return { ok: true };
+}
+
+/**
+ * Master Admin: unlock a locked team so events/roster can be edited again.
+ */
+export async function unlockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
+  const updated: TeamRecord = { ...team, isLocked: false, lockedAt: undefined };
+  saveTeamToCache(updated);
+
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    try {
+      await supabase
+        .from("teams")
+        .update({
+          is_locked: false,
+          locked_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", team.id);
+    } catch {
+      // Cache updated
+    }
+  }
+  return updated;
+}
+
+/**
+ * Master Admin: fetch every team and its members from Supabase (with local cache fallback).
+ */
+export async function fetchAllTeamsFromSupabase(): Promise<TeamRecord[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return Object.values(readTeamCache());
+  }
+
+  try {
+    const { data: teamRows, error: teamErr } = await supabase
+      .from("teams")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (teamErr || !Array.isArray(teamRows)) {
+      return Object.values(readTeamCache());
+    }
+
+    const { data: memberRows } = await supabase
+      .from("team_members")
+      .select("*")
+      .order("joined_at", { ascending: true });
+
+    const membersByTeam = new Map<string, TeamMemberRecord[]>();
+    for (const m of (memberRows ?? []) as Array<Record<string, unknown>>) {
+      const tid = String(m.team_id ?? "");
+      if (!tid) continue;
+      const list = membersByTeam.get(tid) ?? [];
+      list.push({
+        participantId: String(m.participant_id ?? ""),
+        fullName: String(m.full_name ?? "Participant"),
+        department: typeof m.department === "string" ? m.department : undefined,
+        yearOfStudy: typeof m.year_of_study === "string" ? m.year_of_study : undefined,
+        role: m.role === "leader" ? "leader" : "member",
+        addedAt: typeof m.added_at === "string" ? m.added_at : undefined,
+      });
+      membersByTeam.set(tid, list);
+    }
+
+    const result: TeamRecord[] = (teamRows as Array<Record<string, unknown>>).map((row) => {
+      const id = String(row.id ?? "");
+      const rawEvents = Array.isArray(row.selected_events)
+        ? row.selected_events.map((s) => String(s))
+        : [];
+      return {
+        id,
+        teamName: String(row.team_name ?? "Team"),
+        leaderId: String(row.leader_id ?? ""),
+        collegeName: String(row.college_name ?? "Participating College"),
+        selectedEvents: rawEvents.filter((slug) =>
+          eventsData.some((e) => e.slug === slug && e.mode !== "solo")
+        ),
+        isLocked: Boolean(row.is_locked),
+        lockedAt: typeof row.locked_at === "string" ? row.locked_at : undefined,
+        members: membersByTeam.get(id) ?? [],
+      };
+    });
+
+    const nextCache: Record<string, TeamRecord> = {};
+    for (const t of result) nextCache[t.id] = t;
+
+    // Also synthesize teams from participants table if any team exists via team_members/team_name
+    // without a corresponding row in public.teams (e.g. legacy or Master Admin team-name edits).
+    const coveredPids = new Set<string>();
+    for (const t of result) {
+      for (const m of t.members) {
+        coveredPids.add(m.participantId.trim().toUpperCase());
+      }
+    }
+
+    try {
+      const { data: partRows } = await supabase
+        .from("participants")
+        .select("participant_id, full_name, college_name, department, year_of_study, team_id, team_name, team_members, selected_events, is_locked, locked_at");
+
+      if (Array.isArray(partRows)) {
+        const byTeamName = new Map<string, Array<Record<string, unknown>>>();
+        for (const p of partRows as Array<Record<string, unknown>>) {
+          const pid = String(p.participant_id ?? "").trim().toUpperCase();
+          if (!pid || coveredPids.has(pid)) continue;
+          const fullName = String(p.full_name ?? "").trim();
+          const tName = typeof p.team_name === "string" ? p.team_name.trim() : "";
+          const tMembers = Array.isArray(p.team_members) ? p.team_members : [];
+          const defaultSoloLabel = `${fullName} (${pid})`.toLowerCase();
+          if (tMembers.length > 1 || (tName && tName.toLowerCase() !== defaultSoloLabel)) {
+            const key = (tName || `team-${pid}`).toLowerCase();
+            const list = byTeamName.get(key) ?? [];
+            list.push(p);
+            byTeamName.set(key, list);
+          }
+        }
+
+        for (const [, rows] of byTeamName) {
+          const first = rows[0]!;
+          const firstPid = String(first.participant_id ?? "").trim().toUpperCase();
+          const teamName = String(first.team_name ?? "").trim() || `Team ${firstPid}`;
+          const synthId =
+            typeof first.team_id === "string" && first.team_id.trim()
+              ? first.team_id.trim()
+              : `synth-${teamName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+          const memberMap = new Map<string, TeamMemberRecord>();
+          for (const r of rows) {
+            const pid = String(r.participant_id ?? "").trim().toUpperCase();
+            memberMap.set(pid, {
+              participantId: pid,
+              fullName: String(r.full_name ?? "Participant"),
+              department: typeof r.department === "string" ? r.department : undefined,
+              yearOfStudy: typeof r.year_of_study === "string" ? r.year_of_study : undefined,
+              role: pid === firstPid ? "leader" : "member",
+            });
+            const rawMembers = Array.isArray(r.team_members) ? r.team_members : [];
+            for (const rm of rawMembers as Array<Record<string, unknown>>) {
+              const rpid = String(rm.participantId ?? rm.participant_id ?? "").trim().toUpperCase();
+              if (!rpid || memberMap.has(rpid)) continue;
+              memberMap.set(rpid, {
+                participantId: rpid,
+                fullName: String(rm.fullName ?? rm.full_name ?? "Participant"),
+                department: typeof rm.department === "string" ? rm.department : undefined,
+                yearOfStudy: typeof rm.yearOfStudy === "string" ? rm.yearOfStudy : undefined,
+                role: rm.role === "leader" ? "leader" : "member",
+              });
+            }
+          }
+          const teamEventsSet = new Set<string>();
+          for (const r of rows) {
+            const evs = Array.isArray(r.selected_events) ? r.selected_events : [];
+            for (const s of evs) {
+              const slug = String(s);
+              if (eventsData.some((e) => e.slug === slug && e.mode !== "solo")) {
+                teamEventsSet.add(slug);
+              }
+            }
+          }
+          const synthTeam: TeamRecord = {
+            id: synthId,
+            teamName,
+            leaderId: firstPid,
+            collegeName: String(first.college_name ?? "Participating College"),
+            selectedEvents: Array.from(teamEventsSet),
+            isLocked: rows.some((r) => Boolean(r.is_locked)),
+            lockedAt: typeof first.locked_at === "string" ? first.locked_at : undefined,
+            members: Array.from(memberMap.values()),
+          };
+          result.push(synthTeam);
+          nextCache[synthTeam.id] = synthTeam;
+        }
+      }
+    } catch {
+      // Ignore fallback error
+    }
+
+    // Deduplicate teams by normalized team name so multi-member teams never appear twice
+    const dedupedByName = new Map<string, TeamRecord>();
+    for (const t of result) {
+      const nameKey = t.teamName.trim().toLowerCase();
+      const existing = dedupedByName.get(nameKey);
+      if (!existing) {
+        dedupedByName.set(nameKey, t);
+        continue;
+      }
+      const memberMap = new Map<string, TeamMemberRecord>();
+      for (const m of [...existing.members, ...t.members]) {
+        const mpid = m.participantId.trim().toUpperCase();
+        const prev = memberMap.get(mpid);
+        if (!prev || (m.role === "leader" && prev.role !== "leader")) {
+          memberMap.set(mpid, { ...m, participantId: mpid });
+        }
+      }
+      const mergedEvents = Array.from(
+        new Set([...existing.selectedEvents, ...t.selectedEvents])
+      );
+      dedupedByName.set(nameKey, {
+        ...existing,
+        selectedEvents: mergedEvents,
+        isLocked: existing.isLocked || t.isLocked,
+        lockedAt: existing.lockedAt ?? t.lockedAt,
+        members: Array.from(memberMap.values()),
+      });
+    }
+
+    const finalTeams = Array.from(dedupedByName.values());
+    const finalCache: Record<string, TeamRecord> = {};
+    for (const t of finalTeams) finalCache[t.id] = t;
+    writeTeamCache(finalCache);
+    return finalTeams;
+  } catch {
+    return Object.values(readTeamCache());
+  }
 }

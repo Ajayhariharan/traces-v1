@@ -12,7 +12,8 @@ export type PageRoute =
   | "results"
   | "sponsors"
   | "special"
-  | "dashboard";
+  | "dashboard"
+  | "admin";
 
 export const ROUTE_TO_PATH: Record<PageRoute, string> = {
   home: "/",
@@ -29,6 +30,7 @@ export const ROUTE_TO_PATH: Record<PageRoute, string> = {
   sponsors: "/sponsors",
   special: "/special-appearance",
   dashboard: "/dashboard",
+  admin: "/odin",
 };
 
 export function pathToRoute(pathname: string): PageRoute {
@@ -60,6 +62,8 @@ export function pathToRoute(pathname: string): PageRoute {
       return "special";
     case "/dashboard":
       return "dashboard";
+    case "/odin":
+      return "admin";
     default:
       return "home";
   }
