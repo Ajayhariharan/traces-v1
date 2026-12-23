@@ -1,0 +1,101 @@
+TRACES'27 — EVENT COORDINATORS REPORT
+======================================
+Total Events: 22
+Events WITH Coordinators: 16
+Events WITHOUT Coordinators: 6
+
+------------------------------------------------------------
+EVENTS WITHOUT COORDINATORS (6)
+------------------------------------------------------------
+1. Solo Singing (slug: solo-singing | Day 1 | Solo | Music)
+   Coordinators: NONE
+
+2. Group Singing (slug: group-singing | Day 1 | Team | Music)
+   Coordinators: NONE
+
+3. Instrumentals (slug: instrumentals | Day 2 | Both | Music)
+   Coordinators: NONE
+
+4. Movie Verse (slug: movie-verse | Day 1 | Team | Visual Arts)
+   Coordinators: NONE
+
+5. The Literary Escape Room (slug: the-literary-escape-room | Day 1 | Team | English)
+   Coordinators: NONE
+
+6. The Word Rush (slug: the-word-rush | Day 2 | Team | English)
+   Coordinators: NONE
+
+------------------------------------------------------------
+EVENTS WITH COORDINATORS (16)
+------------------------------------------------------------
+1. DYNAMIX (slug: dynamix | Day 1 | Team | Dance)
+   - Madhumithaa P
+   - Jifan Jinersha J C
+   - Valliyammai PL
+
+2. TARANG (slug: tarang | Day 2 | Team | Dance)
+   - Janarthanan G
+   - Uma Parvathi V
+   - Gopika V
+
+3. GROOVEX (slug: groovex | Day 2 | Solo | Dance)
+   - Venkateshwaran G S
+   - Sri Rajarajeswari P
+   - Harsheta V
+
+4. One Man Show (slug: one-man-show | Day 1 | Solo | Drama)
+   - Yogeshwaran P
+   - Shravan Krisshna E
+   - Jeya Pradeepa P
+   - Sreemathi R PA
+
+5. UNVOICED (slug: unvoiced | Day 1 | Team | Drama)
+   - N. Akshay
+   - Mohammed Basith B
+   - Shrimathi V
+   - Hasvani K
+   - Yogalakshmi M
+
+6. TALETRIX (slug: taletrix | Day 2 | Team | Drama)
+   - Prajin S
+   - Dinesh Kumaran K
+   - Hariharan M
+   - Dharshini P
+   - Janani G M
+   - Nishalee R
+
+7. Face Painting (slug: face-painting | Day 1 | Team | Fine Arts)
+   - Vennila P
+   - Manasha S
+
+8. 3 Pic Story (slug: 3-pic-story | Day 1 | Solo | Photons)
+   - Rakshith Manimaran
+   - Hariraghavi S
+
+9. Wall Painting (slug: wall-painting | Day 1 | Team | Fine Arts)
+   - Shravandhika J
+   - Nagarani P B
+
+10. Symmetry (slug: symmetry | Day 2 | Solo | Photons)
+    - Sundar Srinath K
+    - Abilash S
+
+11. Frame by Frame (slug: frame-by-frame | Day 2 | Team | Visual Arts)
+    - Harivardhan S
+
+12. Paper Dressing (slug: paper-dressing | Day 2 | Team | Fine Arts)
+    - Mohammed Sameer
+
+13. கவியரங்கம் (slug: kaviarangam | Day 1 | Solo | Tamil)
+    - அறிவானந்தபாண்டியன் அ
+    - Venu Prasath M
+
+14. மண் வாசனை (slug: man-vasanai | Day 2 | Both | Tamil)
+    - Kayalvizhi M
+    - Gopika R
+
+15. Think Like Eleven (slug: think-like-eleven | Day 1 | Team | Quizzard)
+    - Rithiyga S
+
+16. Connect X (slug: connect-x | Day 2 | Team | Quizzard)
+    - Prakatheswar A
