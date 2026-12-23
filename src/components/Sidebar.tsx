@@ -10,6 +10,7 @@ interface SidebarNavItem {
 }
 
 const SIDEBAR_ITEMS: SidebarNavItem[] = [
+  { page: "special", label: "Special Appearance" },
   { page: "team", label: "Meet Our Team" },
   { page: "about", label: "About & Highlights" },
   { page: "sponsors", label: "Sponsors" },

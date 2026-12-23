@@ -137,16 +137,6 @@ export function ScrollProgressBar() {
           className="absolute inset-x-0 top-0 rounded-full will-change-transform"
         />
       </div>
-
-      {/* Subtle percentage badge while actively scrolling/dragging */}
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute right-6 rounded-md border border-[#D4B074]/40 bg-[#071011]/90 px-1.5 py-0.5 font-mono-hud text-[9.5px] font-bold text-[#F2ECE1] shadow-md transition-opacity duration-150 ${
-          active ? "opacity-100" : "opacity-0"
-        }`}
-      >
-        {pctLabel}%
-      </span>
     </div>
   );
 }

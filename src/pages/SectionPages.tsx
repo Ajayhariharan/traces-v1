@@ -43,6 +43,7 @@ import { EventCard } from "@/components/EventCard";
 import { YggdrasilExperience } from "@/components/events/YggdrasilExperience";
 import { HeimdallHeroPortal } from "@/components/venues/HeimdallHeroPortal";
 import { HeimdallVision } from "@/components/venues/HeimdallVision";
+import type { TeamRecord } from "@/lib/teamDb";
 import { HighlightsCarousel } from "@/components/HighlightsCarousel";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import { DEFAULT_ACCOMMODATION_CONFIG } from "@/config/accommodation";
@@ -365,6 +366,8 @@ export function EventsPage({
   preset,
   onClearPreset,
   participant,
+  team,
+  isTeamLeader = false,
   selectedMissionSlugs = [],
   onToggleMission,
   onOpenLogin,
@@ -372,6 +375,8 @@ export function EventsPage({
   preset: EventFilterPreset;
   onClearPreset: () => void;
   participant: LoggedInParticipant | null;
+  team?: TeamRecord | null;
+  isTeamLeader?: boolean;
   selectedMissionSlugs?: string[];
   onToggleMission?: (ev: EventItem) => { ok: boolean; error?: string };
   onSelectEvent: (ev: EventItem) => void;
@@ -421,7 +426,7 @@ export function EventsPage({
       }
       if (selectedVenue !== "all" && (ev.venue ?? "TCE Campus") !== selectedVenue) return false;
       if (selectedDay !== "all" && ev.day !== selectedDay) return false;
-      if (selectedMode === "solo" && ev.mode === "team") return false;
+      if (selectedMode === "solo" && ev.mode !== "solo") return false;
       if (selectedMode === "team" && ev.mode === "solo") return false;
       if (q) {
         const hay = `${ev.title} ${ev.tagline} ${ev.club ?? ""} ${ev.venue ?? ""}`.toLowerCase();
@@ -713,6 +718,16 @@ export function EventsPage({
 
               {/* Primary Action Bar at Top of Card: Add to Cart + Rulebook PDF */}
               <div className="relative z-10 mt-5 space-y-2.5">
+                <p className="rounded border border-[#5e4226]/30 bg-[#1b140d]/10 px-3 py-1.5 text-[11px] font-semibold text-[#3a2818]">
+                  {activeEvent.mode === "solo"
+                    ? "Solo Event: Only the currently signed-in participant can select and participate."
+                    : team
+                      ? isTeamLeader
+                        ? `Team Event (${team.teamName}): As Team Leader, your selection applies to your entire team.`
+                        : `Team Event (${team.teamName}): Only your Team Leader can select or remove this event.`
+                      : "Team Event: Create a team in your Profile first — only the Team Leader can select Team events."}
+                </p>
+
                 {missionNotice ? (
                   <p
                     role="alert"
@@ -1090,7 +1105,7 @@ export function ClubsPage({
       }
       if (selectedVenue !== "all" && (ev.venue ?? "TCE Campus") !== selectedVenue) return false;
       if (selectedDay !== "all" && ev.day !== selectedDay) return false;
-      if (selectedMode === "solo" && ev.mode === "team") return false;
+      if (selectedMode === "solo" && ev.mode !== "solo") return false;
       if (selectedMode === "team" && ev.mode === "solo") return false;
       if (q) {
         const hay = `${ev.title} ${ev.tagline} ${ev.club ?? ""} ${ev.venue ?? ""}`.toLowerCase();

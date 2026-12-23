@@ -77,9 +77,7 @@
   transform-origin: 46% 74%;
   z-index: 30;
   pointer-events: none;
-  /* Blend directly on the animated container so mjolnir.jpg's #000000 background
-     becomes 100% transparent against the dark mask, stone pedestal, and sky. */
-  mix-blend-mode: screen;
+  mix-blend-mode: normal;
   will-change: transform, opacity;
 }
 
@@ -88,7 +86,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: contrast(1.16) brightness(1.04) saturate(1.08);
+  filter: contrast(1.12) saturate(1.06) drop-shadow(0 14px 24px rgba(0, 0, 0, 0.85));
   user-select: none;
 }
 

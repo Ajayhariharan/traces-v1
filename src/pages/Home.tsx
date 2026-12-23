@@ -2,13 +2,12 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { ArrowRight, Calendar, ChevronDown, ExternalLink, Instagram, LogIn, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowRight, Calendar, ChevronDown, ExternalLink, Instagram, LogIn, Mail, MapPin, Phone, Users } from "lucide-react";
 import { Countdown } from "@/components/Countdown";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import { SkyAtmosphere } from "@/components/SkyAtmosphere";
 import { TracesLogoAssembly } from "@/components/TracesLogoAssembly";
 import { AwakeningFxCanvas, type FxController } from "@/components/home/awakening/AwakeningFxCanvas";
-import { PedestalEnergySvg } from "@/components/home/awakening/PedestalEnergySvg";
 import { AsgardEnergySvg, type AsgardEnergyRefs } from "@/components/home/asgard/AsgardEnergySvg";
 import {
   AsgardParticlesCanvas,
@@ -26,6 +25,7 @@ import { REGISTRATION_FEE_DISPLAY } from "@/config/pricing";
 import { isRegistrationClosed, siteConfig } from "@/config/site";
 import { eventsData } from "@/data/events";
 import { CLUB_NAMES } from "@/data/team";
+import { getSupabaseClient } from "@/lib/supabase";
 import type { PageRoute } from "@/types/navigation";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -151,9 +151,6 @@ export function Home({
   const awakeningShadowRef = useRef<HTMLDivElement | null>(null);
   const awakeningMjolnirRef = useRef<HTMLDivElement | null>(null);
   const awakeningTitleRef = useRef<HTMLDivElement | null>(null);
-  const awakeningPedestalFxRef = useRef<HTMLDivElement | null>(null);
-  const awakeningCracksRef = useRef<SVGPathElement[]>([]);
-  const awakeningHandprintRef = useRef<SVGGElement | null>(null);
   const awakeningHintRef = useRef<HTMLDivElement | null>(null);
   const awakeningFxRef = useRef<FxController | null>(null);
   const awakeningImpactFiredRef = useRef(false);
@@ -207,6 +204,47 @@ export function Home({
   const lenisRef = useRef<Lenis | null>(null);
   const pinTriggerRef = useRef<ScrollTrigger | null>(null);
   const INTRO_OFFSET = 18;
+  const [registeredCount, setRegisteredCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadCount = async () => {
+      let sheetCount = 0;
+      let sbCount = 0;
+      try {
+        const res = await fetch("/api/lookup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "participant_count" }),
+        });
+        if (res.ok) {
+          const json = (await res.json().catch(() => ({}))) as { count?: number };
+          if (typeof json.count === "number") sheetCount = json.count;
+        }
+      } catch {
+        // Ignore
+      }
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        try {
+          const { count } = await supabase
+            .from("participants")
+            .select("*", { count: "exact", head: true });
+          if (typeof count === "number") sbCount = count;
+        } catch {
+          // Ignore
+        }
+      }
+      if (active) {
+        const best = Math.max(sheetCount, sbCount);
+        setRegisteredCount(best);
+      }
+    };
+    void loadCount();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -264,13 +302,6 @@ export function Home({
         autoAlpha: 0,
       });
       gsap.set(awakeningTitleRef.current, { yPercent: 62, opacity: 0 });
-      gsap.set(awakeningPedestalFxRef.current, { opacity: 1, yPercent: 0, scale: 1 });
-      gsap.set(awakeningHandprintRef.current, { opacity: 0 });
-      awakeningCracksRef.current.forEach((el) => {
-        if (!el) return;
-        const len = el.getTotalLength?.() || 180;
-        gsap.set(el, { strokeDasharray: len, strokeDashoffset: len, opacity: 0 });
-      });
       gsap.set(fadeBottomRef.current, { opacity: 0 });
       gsap.set(sec1CueRef.current, { opacity: 0, y: 0 });
       gsap.set(awakeningHintRef.current, { opacity: 1, y: 0 });
@@ -477,16 +508,6 @@ export function Home({
           { "--illu-r": "135%", duration: 4.86, ease: "power1.inOut" },
           6.84
         )
-        .to(
-          awakeningCracksRef.current,
-          { strokeDashoffset: 0, opacity: 0.9, duration: 3.2, stagger: 0.25, ease: "none" },
-          6.84
-        )
-        .to(
-          awakeningHandprintRef.current,
-          { opacity: 0.95, duration: 2.2, ease: "none" },
-          8.4
-        )
         // Full valley illuminated briefly before logo rises: t = 11.7 -> 12.6
         .to(
           fadeBottomRef.current,
@@ -503,16 +524,6 @@ export function Home({
         .to(
           awakeningMaskRef.current,
           { opacity: 0, duration: 1.2, ease: "none" },
-          16.56
-        )
-        .to(
-          awakeningCracksRef.current,
-          { opacity: 0.36, duration: 1.2, ease: "none" },
-          16.56
-        )
-        .to(
-          awakeningHandprintRef.current,
-          { opacity: 0.85, duration: 1.2, ease: "none" },
           16.56
         )
         .to(
@@ -565,11 +576,6 @@ export function Home({
         .to(
           awakeningShadowRef.current,
           { opacity: 0, duration: 2.0, ease: "power1.out" },
-          INTRO_OFFSET + 0
-        )
-        .to(
-          awakeningPedestalFxRef.current,
-          { yPercent: 78, scale: 1.38, opacity: 0, duration: 5.2, ease: "power1.inOut" },
           INTRO_OFFSET + 0
         )
         .to(
@@ -980,6 +986,18 @@ export function Home({
               {REGISTRATION_FEE_DISPLAY} · All Events
             </span>
           </div>
+
+          <p className="mt-3 flex items-center justify-center gap-2 text-xs font-medium text-[#E2E8F0] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] sm:text-sm">
+            <Users className="h-4 w-4 text-[#D4B074]" />
+            {registeredCount !== null ? (
+              <span>
+                <strong className="font-bold text-[#E4B669]">{registeredCount}</strong>{" "}
+                Warriors Assembled 
+              </span>
+            ) : (
+              <span>Warriors Registering Live</span>
+            )}
+          </p>
         </div>
       </div>
 
@@ -1113,14 +1131,6 @@ export function Home({
             className="awakening-contact-shadow"
           />
 
-          {/* Engraved pedestal crack energy & TRACES handprint glow */}
-          <div ref={awakeningPedestalFxRef} className="awakening-pedestal-fx">
-            <PedestalEnergySvg
-              cracksRef={awakeningCracksRef}
-              handprintRef={awakeningHandprintRef}
-            />
-          </div>
-
           {/* Perspective elliptical impact shockwave */}
           <div
             ref={awakeningShockwaveRef}
@@ -1144,7 +1154,7 @@ export function Home({
             className="awakening-mjolnir-wrap"
           >
             <img
-              src="/assets/home/awakening/mjolnir.jpg"
+              src="/assets/home/awakening/mjolnir.png"
               alt=""
               draggable={false}
               className="awakening-mjolnir-img"
@@ -1447,7 +1457,7 @@ export function Home({
         {/* Giant subtle medieval serif watermark stretching behind the footer content */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-[56%] -translate-y-1/2 select-none font-display text-[clamp(4.8rem,15vw,13rem)] leading-none font-black tracking-[0.06em] whitespace-nowrap text-white/[0.06] uppercase"
+          className="pointer-events-none absolute inset-x-0 top-[56%] -translate-y-1/2 select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,13rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap text-white/[0.06] uppercase"
         >
           TRACES’27
         </span>

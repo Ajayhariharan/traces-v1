@@ -60,7 +60,7 @@ export function seedRegisteredMissionSlugs(eventTitles: string[]): string[] {
   return initial;
 }
 
-export function readStoredMissionSlugs(participantId: string, fallbackTitles: string[]): string[] {
+export function readStoredMissionSlugs(participantId: string, _fallbackTitles?: string[]): string[] {
   try {
     const raw = window.localStorage.getItem(getMissionStorageKey(participantId));
     if (raw) {
@@ -74,7 +74,7 @@ export function readStoredMissionSlugs(participantId: string, fallbackTitles: st
   } catch {
     // Ignore storage errors
   }
-  return seedRegisteredMissionSlugs(fallbackTitles);
+  return [];
 }
 
 export function findClashingMission(

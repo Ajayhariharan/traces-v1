@@ -79,7 +79,7 @@ export function OdinSight({
     return allEvents.filter((ev) => {
       if (selectedVenue !== "all" && (ev.venue ?? "TCE Campus") !== selectedVenue) return false;
       if (selectedDay !== "all" && ev.day !== selectedDay) return false;
-      if (selectedMode === "solo" && ev.mode === "team") return false;
+      if (selectedMode === "solo" && ev.mode !== "solo") return false;
       if (selectedMode === "team" && ev.mode === "solo") return false;
       if (effectiveQuery) {
         const hay = `${ev.title} ${ev.tagline} ${ev.club ?? ""} ${ev.venue ?? ""}`.toLowerCase();

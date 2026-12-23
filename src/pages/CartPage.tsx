@@ -21,10 +21,13 @@ import {
   type LockedParticipantRecord,
 } from "@/lib/localDb";
 import { formatTimeRange, getSortedMissions } from "@/lib/missionSchedule";
+import { lockTeamRecord, type TeamRecord } from "@/lib/teamDb";
 import type { PageRoute } from "@/types/navigation";
 
 export function CartPage({
   participant,
+  team,
+  isTeamLeader = false,
   selectedSlugs,
   onRemoveMission,
   onSelectEvent,
@@ -32,6 +35,8 @@ export function CartPage({
   onOpenLogin,
 }: {
   participant: LoggedInParticipant | null;
+  team?: TeamRecord | null;
+  isTeamLeader?: boolean;
   selectedSlugs: string[];
   onRemoveMission: (slug: string) => void;
   onResetMissions: () => void;
@@ -44,6 +49,7 @@ export function CartPage({
   );
   const [lockNotice, setLockNotice] = useState<string | null>(null);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const [modeFilter, setModeFilter] = useState<"all" | "solo" | "team">("all");
 
   useEffect(() => {
     setLockedRecord(
@@ -80,6 +86,14 @@ export function CartPage({
   }
 
   const missions = getSortedMissions(selectedSlugs);
+  const soloCount = missions.filter((m) => m.mode === "solo").length;
+  const teamCount = missions.filter((m) => m.mode !== "solo").length;
+  const visibleMissions =
+    modeFilter === "all"
+      ? missions
+      : modeFilter === "solo"
+        ? missions.filter((m) => m.mode === "solo")
+        : missions.filter((m) => m.mode !== "solo");
   const day1Count = missions.filter((m) => m.day === 1).length;
   const day2Count = missions.filter((m) => m.day === 2).length;
 
@@ -87,7 +101,22 @@ export function CartPage({
 
   const handleConfirmLock = () => {
     if (selectedSlugs.length === 0 || isLocked) return;
-    const saved = lockParticipantMissions(participant, selectedSlugs);
+    const participantWithTeam: LoggedInParticipant = team
+      ? {
+          ...participant,
+          teamName: team.teamName,
+          teamMembers: team.members.map((m) => ({
+            participantId: m.participantId,
+            fullName: m.fullName,
+            department: m.department,
+            yearOfStudy: m.yearOfStudy,
+          })),
+        }
+      : participant;
+    const saved = lockParticipantMissions(participantWithTeam, selectedSlugs);
+    if (team && isTeamLeader) {
+      void lockTeamRecord(team);
+    }
     setLockedRecord(saved);
     setConfirmModalOpen(false);
     setLockNotice(
@@ -193,16 +222,47 @@ export function CartPage({
             <span>
               <strong>Important Note:</strong> Once you click <strong>Confirm &amp; Lock Missions</strong>,
               your selected missions <strong>cannot be undone</strong>, no further missions can be added or removed,
-              and this selection is <strong>final</strong>.
+              and this selection is <strong>final</strong>.{" "}
+              <span className="text-[#FFD166]">
+                (Solo events are personal; Team events are selected only by your Team Leader.)
+              </span>
             </span>
           </div>
         ) : null}
 
+        {/* Solo / Team Toggle Filter */}
+        {missions.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "all", label: `All (${missions.length})` },
+                { id: "solo", label: `Solo (${soloCount})` },
+                { id: "team", label: `Team (${teamCount})` },
+              ] as const
+            ).map((tabOpt) => (
+              <button
+                key={tabOpt.id}
+                type="button"
+                onClick={() => setModeFilter(tabOpt.id)}
+                className={`cursor-pointer rounded-lg border px-4 py-1.5 font-mono-hud text-xs font-bold uppercase transition ${
+                  modeFilter === tabOpt.id
+                    ? "border-[#6EE7B7] bg-[#0b4f40] text-[#BFF0D5]"
+                    : "border-[#D4B074]/35 bg-[#071011]/80 text-[#F2ECE1] hover:border-[#D4B074]"
+                }`}
+              >
+                {tabOpt.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         {/* Selected Missions Grid */}
-        {missions.length === 0 ? (
+        {visibleMissions.length === 0 ? (
           <div className="hud-panel rounded-2xl p-10 text-center">
             <p className="font-display text-lg font-bold text-[#F2ECE1]">
-              Your Mission Cart is Empty
+              {missions.length === 0
+                ? "Your Mission Cart is Empty"
+                : `No ${modeFilter} Missions Selected`}
             </p>
             <p className="mt-2 text-sm text-[#8FA39A]">
               Explore the Missions tab to pick the events you plan to attend — time overlaps are
@@ -219,7 +279,7 @@ export function CartPage({
           </div>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {missions.map((ev) => (
+            {visibleMissions.map((ev) => (
               <article
                 key={ev.slug}
                 className="group relative flex min-h-[218px] flex-col justify-between drop-shadow-[0_18px_32px_rgba(0,0,0,0.82)] transition-transform duration-200 hover:-translate-y-1"
@@ -242,7 +302,7 @@ export function CartPage({
                       <span className="rounded border border-[#5e4226]/45 bg-[#1b140d]/82 px-2.5 py-0.5 font-mono-hud text-[10px] font-bold text-[#F1D38D] uppercase">
                         Day {ev.day} · {ev.mode === "solo" ? "Solo" : "Team"}
                       </span>
-                      {!isLocked ? (
+                      {!isLocked && (ev.mode === "solo" || isTeamLeader) ? (
                         <button
                           type="button"
                           onClick={() => onRemoveMission(ev.slug)}
@@ -251,10 +311,15 @@ export function CartPage({
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
-                      ) : (
+                      ) : isLocked ? (
                         <span className="inline-flex items-center gap-1 rounded border border-[#0b4f40]/45 bg-[#0f6b56]/20 px-2 py-0.5 font-mono-hud text-[10px] font-bold text-[#0b4f40] uppercase">
                           <Lock className="h-3 w-3" />
                           <span>Locked</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded border border-[#5e4226]/45 bg-[#1b140d]/80 px-2 py-0.5 font-mono-hud text-[10px] font-bold text-[#FFD166] uppercase">
+                          <Lock className="h-3 w-3" />
+                          <span>Leader</span>
                         </span>
                       )}
                     </div>
@@ -314,7 +379,7 @@ export function CartPage({
             onClick={() => onNavigatePage("dashboard")}
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#D4B074]/45 bg-[#071011]/85 px-6 text-xs font-semibold text-[#F2ECE1] hover:border-[#6EE7B7]"
           >
-            <span>View My Pass &amp; Team Details</span>
+            <span>View My Profile</span>
             <ArrowRight className="h-3.5 w-3.5 text-[#D4B074]" />
           </button>
         </div>
