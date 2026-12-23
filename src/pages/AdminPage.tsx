@@ -462,6 +462,10 @@ export function AdminPage({
     for (const rec of Object.values(lockedDb)) {
       const pid = rec.participantId.trim().toUpperCase();
       const existing = map.get(pid);
+      // When Supabase returned authoritative rows, do not let stale localStorage override Supabase lock/events
+      if (supabaseParticipants.length > 0 && existing && !existing.isLocked) {
+        continue;
+      }
       map.set(pid, {
         participantId: pid,
         fullName: rec.fullName,
