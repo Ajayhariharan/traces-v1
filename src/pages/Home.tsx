@@ -15,6 +15,12 @@ import {
   type AsgardParticlesController,
 } from "@/components/home/asgard/AsgardParticlesCanvas";
 import { AsgardTitleOverlay, type AsgardTitleRefs } from "@/components/home/asgard/AsgardTitleOverlay";
+import {
+  ForgingParticlesCanvas,
+  type ForgingParticlesController,
+} from "@/components/home/forging/ForgingParticlesCanvas";
+import { TceBlueprintSvg, type TceBlueprintRefs } from "@/components/home/forging/TceBlueprintSvg";
+import { MortalsCredits } from "@/components/home/credits/MortalsCredits";
 import { BRAND } from "@/config/brand";
 import { REGISTRATION_FEE_DISPLAY } from "@/config/pricing";
 import { isRegistrationClosed, siteConfig } from "@/config/site";
@@ -130,6 +136,7 @@ export function Home({
     typeof window !== "undefined" &&
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
   );
+  const [homeScrollReady, setHomeScrollReady] = useState(false);
 
   const pinStageRef = useRef<HTMLElement | null>(null);
   const skyParallaxRef = useRef<HTMLDivElement | null>(null);
@@ -157,14 +164,23 @@ export function Home({
   const sec2ActionsRef = useRef<HTMLDivElement | null>(null);
   const sec2CountdownRef = useRef<HTMLDivElement | null>(null);
   const sec2CueRef = useRef<HTMLButtonElement | null>(null);
-  const doorCloseLayerRef = useRef<HTMLDivElement | null>(null);
-  const doorLeftRef = useRef<HTMLDivElement | null>(null);
-  const doorRightRef = useRef<HTMLDivElement | null>(null);
-  const doorSeamRef = useRef<HTMLDivElement | null>(null);
-  const doorCaptionRef = useRef<HTMLDivElement | null>(null);
   const buildingBgRef = useRef<HTMLDivElement | null>(null);
   const asgardCamRef = useRef<HTMLDivElement | null>(null);
   const asgardDimRef = useRef<HTMLDivElement | null>(null);
+  // THE FORGING OF TCE refs (replaces obsolete temple doors, shares buildingBgRef & asgardCamRef)
+  const forgingRevealRef = useRef<HTMLDivElement | null>(null);
+  const forgingSvgRef = useRef<SVGSVGElement | null>(null);
+  const forgingFrontierRef = useRef<HTMLDivElement | null>(null);
+  const forgingCaptionRef = useRef<HTMLDivElement | null>(null);
+  const forgingBlueprintRef = useRef<TceBlueprintRefs>({
+    guidelines: [],
+    foundation: [],
+    leftWing: [],
+    rightWing: [],
+    centralTower: [],
+    dome: [],
+  });
+  const forgingParticlesRef = useRef<ForgingParticlesController | null>(null);
   const asgardEnergyRef = useRef<AsgardEnergyRefs>({
     terraceLeft: [],
     terraceRight: [],
@@ -187,9 +203,6 @@ export function Home({
     shineOverlay: null,
   });
   const asgardParticlesRef = useRef<AsgardParticlesController | null>(null);
-  const portalStageRef = useRef<HTMLDivElement | null>(null);
-  const innerLeafLeftRef = useRef<HTMLImageElement | null>(null);
-  const innerLeafRightRef = useRef<HTMLImageElement | null>(null);
 
   const lenisRef = useRef<Lenis | null>(null);
   const pinTriggerRef = useRef<ScrollTrigger | null>(null);
@@ -267,15 +280,28 @@ export function Home({
       gsap.set(sec2ActionsRef.current, { opacity: 0, y: 115, scale: 0.92 });
       gsap.set(sec2CountdownRef.current, { opacity: 0, y: 145, scale: 0.9 });
       gsap.set(sec2CueRef.current, { opacity: 0, y: 24 });
-      // Doors start completely off-screen left & right so Section 2 is 100% unobstructed
-      gsap.set(doorCloseLayerRef.current, { opacity: 1 });
-      gsap.set(doorLeftRef.current, { xPercent: -104, opacity: 1 });
-      gsap.set(doorRightRef.current, { xPercent: 104, opacity: 1 });
-      gsap.set(doorSeamRef.current, { opacity: 0 });
-      gsap.set(doorCaptionRef.current, { opacity: 0, x: -24 });
-      gsap.set(buildingBgRef.current, { opacity: 0, scale: 1.06 });
+      // Init THE FORGING OF TCE (blueprint concealed, real building clipped hidden until Phase 06)
+      gsap.set(buildingBgRef.current, { opacity: 0, scale: 1 });
       gsap.set(asgardCamRef.current, { scale: 1.06, yPercent: 0 });
       gsap.set(asgardDimRef.current, { opacity: 0.28 });
+      gsap.set(forgingRevealRef.current, { clipPath: "inset(0 0 0 100%)" });
+      gsap.set(forgingSvgRef.current, { clipPath: "inset(0 0% 0 0)", opacity: 0 });
+      gsap.set(forgingFrontierRef.current, { left: "100%", opacity: 0 });
+      gsap.set(forgingCaptionRef.current, { opacity: 0, y: 24 });
+
+      const initBlueprintGroup = (els: SVGGeometryElement[]) => {
+        els.forEach((el) => {
+          if (!el || typeof el.getTotalLength !== "function") return;
+          const len = el.getTotalLength() || 240;
+          gsap.set(el, { strokeDasharray: `${len} ${len}`, strokeDashoffset: len, opacity: 0 });
+        });
+      };
+      initBlueprintGroup(forgingBlueprintRef.current.guidelines);
+      initBlueprintGroup(forgingBlueprintRef.current.foundation);
+      initBlueprintGroup(forgingBlueprintRef.current.leftWing);
+      initBlueprintGroup(forgingBlueprintRef.current.rightWing);
+      initBlueprintGroup(forgingBlueprintRef.current.centralTower);
+      initBlueprintGroup(forgingBlueprintRef.current.dome);
 
       // Init Asgard SVG stroke-dash paths for scroll-drawn golden energy
       const initDrawPaths = (paths: SVGPathElement[]) => {
@@ -318,20 +344,19 @@ export function Home({
         opacity: 0,
       });
 
-      gsap.set(portalStageRef.current, { opacity: 0, scale: 1 });
-      gsap.set(innerLeafLeftRef.current, { xPercent: 0 });
-      gsap.set(innerLeafRightRef.current, { xPercent: 0 });
-
       let tlRef: gsap.core.Timeline | null = null;
 
       const tl = gsap.timeline({
         scrollTrigger: {
+          id: "traces-home-cinematic",
           trigger: stage,
           start: "top top",
           end: () =>
             "+=" + Math.round(window.innerHeight * (window.innerWidth < 768 ? 7.2 : 8.6)),
           pin: true,
           scrub: true,
+          pinSpacing: true,
+          refreshPriority: 10,
           anticipatePin: 1,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
@@ -347,6 +372,10 @@ export function Home({
               sec1CueRef.current.style.pointerEvents =
                 t >= 16.56 && t < INTRO_OFFSET + 2.0 ? "auto" : "none";
             }
+
+            // Drive deterministic golden particles for THE FORGING OF TCE (t = 19.6 -> 27.2)
+            const forgingP = gsap.utils.clamp(0, 1, (t - (INTRO_OFFSET + 1.6)) / 7.6);
+            forgingParticlesRef.current?.setProgress(forgingP);
 
             // Drive deterministic golden particles for THE ASCENSION OF ASGARD (t = 27.2 -> 34.2)
             const asgardP = gsap.utils.clamp(0, 1, (t - (INTRO_OFFSET + 9.2)) / 7.0);
@@ -549,78 +578,89 @@ export function Home({
           INTRO_OFFSET + 0.35
         );
 
-      // Phase 2 (Reordered): Dark mythic temple doors slide in from FULL LEFT (-104%) and FULL RIGHT (+104%) after the hero disperses
-      tl.to(
-        doorLeftRef.current,
-        { xPercent: 0, duration: 5.2, ease: "power2.inOut" },
-        INTRO_OFFSET + 1.6
-      )
+      // ====================================================================
+      // THE FORGING OF TCE (replaces obsolete temple doors)
+      // Normalised 0 -> 1 child timeline mounted at INTRO_OFFSET + 1.6 with
+      // duration 7.6 — ends cleanly at +9.2 where Ascension of Asgard begins.
+      // ====================================================================
+      const forgingTimeline = gsap.timeline({ defaults: { ease: "none" } });
+      const bp = forgingBlueprintRef.current;
+
+      forgingTimeline
+        .addLabel("awakening", 0)
+        .addLabel("foundation", 0.1)
+        .addLabel("construction", 0.25)
+        .addLabel("crown", 0.45)
+        .addLabel("blueprint", 0.55)
+        .addLabel("transformation", 0.65)
+        .addLabel("finalAwakening", 0.9)
+        .addLabel("complete", 1);
+
+      // Phase 01 (0.00 -> 0.10): Scene awakens + editorial caption rises in
+      forgingTimeline
+        .to(buildingBgRef.current, { opacity: 1, duration: 0.1, ease: "power1.out" }, 0)
+        .to(forgingSvgRef.current, { opacity: 1, duration: 0.06 }, 0.02)
+        .to(forgingCaptionRef.current, { opacity: 1, y: 0, duration: 0.12, ease: "power2.out" }, 0.02)
+        // Phase 02 (0.10 -> 0.25): Engineering guidelines & foundation
         .to(
-          doorRightRef.current,
-          { xPercent: 0, duration: 5.2, ease: "power2.inOut" },
-          INTRO_OFFSET + 1.6
+          bp.guidelines,
+          { strokeDashoffset: 0, opacity: 0.52, duration: 0.13, stagger: 0.008, ease: "power1.inOut" },
+          0.08
         )
         .to(
-          doorSeamRef.current,
-          { opacity: 1, duration: 1.4, ease: "power2.out" },
-          INTRO_OFFSET + 5.8
+          bp.foundation,
+          { strokeDashoffset: 0, opacity: 1, duration: 0.13, stagger: 0.01, ease: "power1.inOut" },
+          0.11
+        )
+        // Phase 03 (0.25 -> 0.45): Left & right wings rise symmetrically
+        .to(
+          bp.leftWing,
+          { strokeDashoffset: 0, opacity: 1, duration: 0.16, stagger: 0.0035, ease: "power1.inOut" },
+          0.25
         )
         .to(
-          doorCaptionRef.current,
-          { opacity: 1, x: 0, duration: 1.5, ease: "power2.out" },
-          INTRO_OFFSET + 6.0
+          bp.rightWing,
+          { strokeDashoffset: 0, opacity: 1, duration: 0.16, stagger: 0.0035, ease: "power1.inOut" },
+          0.25
         )
-        // Cross-dissolve silently into the identical unified portal frame behind (zero visible cut!)
-        .set(buildingBgRef.current, { opacity: 1 }, INTRO_OFFSET + 6.9)
-        .set(portalStageRef.current, { opacity: 1 }, INTRO_OFFSET + 6.9)
+        // Phase 04 (0.45 -> 0.55): Central tower & Crown Dome
         .to(
-          doorLeftRef.current,
-          { opacity: 0, duration: 0.9, ease: "power1.inOut" },
-          INTRO_OFFSET + 7.0
+          bp.centralTower,
+          { strokeDashoffset: 0, opacity: 1, duration: 0.09, stagger: 0.005, ease: "power1.inOut" },
+          0.42
         )
         .to(
-          doorRightRef.current,
-          { opacity: 0, duration: 0.9, ease: "power1.inOut" },
-          INTRO_OFFSET + 7.0
+          bp.dome,
+          { strokeDashoffset: 0, opacity: 1, duration: 0.09, stagger: 0.006, ease: "power2.out" },
+          0.48
         )
-        // Smoothly fade seam glow & caption right as the inner doors start opening
+        // Phase 05 (0.55 -> 0.65): Completed golden blueprint appreciation hold
+        .to(bp.guidelines, { opacity: 0.24, duration: 0.08 }, 0.56)
+        // Phase 06 (0.65 -> 0.90): Right-to-left golden energy transformation into REAL TCE building
+        .to(forgingFrontierRef.current, { opacity: 1, duration: 0.03 }, 0.65)
         .to(
-          doorSeamRef.current,
-          { opacity: 0, duration: 1.3, ease: "power2.inOut" },
-          INTRO_OFFSET + 7.9
-        )
-        .to(
-          doorCaptionRef.current,
-          { opacity: 0, x: -18, duration: 1.2, ease: "power2.inOut" },
-          INTRO_OFFSET + 7.9
-        )
-        .set(doorCloseLayerRef.current, { opacity: 0 }, INTRO_OFFSET + 9.3)
-        // Phase 3 (Connected): Slide ONLY the inner carved double doors left & right while zooming IN into the mythic TCE building!
-        .to(
-          innerLeafLeftRef.current,
-          { xPercent: -102, duration: 4.0, ease: "power2.inOut" },
-          INTRO_OFFSET + 8.5
+          forgingFrontierRef.current,
+          { left: "0%", duration: 0.25, ease: "power1.inOut" },
+          0.65
         )
         .to(
-          innerLeafRightRef.current,
-          { xPercent: 102, duration: 4.0, ease: "power2.inOut" },
-          INTRO_OFFSET + 8.5
+          forgingRevealRef.current,
+          { clipPath: "inset(0 0 0 0%)", duration: 0.25, ease: "power1.inOut" },
+          0.65
         )
         .to(
-          portalStageRef.current,
-          { scale: 3.35, duration: 5.0, ease: "power2.inOut" },
-          INTRO_OFFSET + 10.0
+          forgingSvgRef.current,
+          { clipPath: "inset(0 100% 0 0)", duration: 0.25, ease: "power1.inOut" },
+          0.65
         )
-        .to(
-          portalStageRef.current,
-          { opacity: 0, duration: 1.5, ease: "power1.inOut" },
-          INTRO_OFFSET + 13.5
-        )
-        .to(
-          buildingBgRef.current,
-          { scale: 1, duration: 4.5, ease: "power2.out" },
-          INTRO_OFFSET + 9.2
-        );
+        // Phase 07 (0.90 -> 1.00): Frontier dissolves, caption exits, pure realistic TCE building ready for Asgard Ascension
+        .to(forgingFrontierRef.current, { opacity: 0, duration: 0.06 }, 0.89)
+        .to(forgingSvgRef.current, { opacity: 0, duration: 0.06 }, 0.89)
+        .to(forgingCaptionRef.current, { opacity: 0, y: -18, duration: 0.08, ease: "power1.in" }, 0.88)
+        .to({}, { duration: 0.05 }, 0.95);
+
+      forgingTimeline.duration(7.6);
+      tl.add(forgingTimeline, INTRO_OFFSET + 1.6);
 
       // ====================================================================
       // THE ASCENSION OF ASGARD — Normalised 0 -> 1 child timeline
@@ -847,9 +887,12 @@ export function Home({
         );
     }, pinStageRef);
 
+    ScrollTrigger.sort();
     ScrollTrigger.refresh();
+    setHomeScrollReady(true);
 
     return () => {
+      setHomeScrollReady(false);
       pinTriggerRef.current = null;
       awakeningImpactFiredRef.current = false;
       awakeningFxRef.current?.clear();
@@ -878,7 +921,7 @@ export function Home({
   };
 
   const handleScrollToHighlights = () => {
-    const el = document.getElementById("welcome-footer");
+    const el = document.getElementById("mortals-credits") ?? document.getElementById("welcome-footer");
     if (!el) return;
     if (lenisRef.current) {
       lenisRef.current.scrollTo(el, { duration: 1.2 });
@@ -1214,7 +1257,7 @@ export function Home({
               className="absolute inset-0 will-change-transform"
               style={{ transformOrigin: "50% 62%" }}
             >
-              {/* 16:9 aligned wrapper so building, dome, terrace masks & energy paths stay pixel-locked at any screen size */}
+              {/* 16:9 aligned wrapper so building, blueprint SVG, frontier, dome & energy paths stay pixel-locked at any screen size */}
               <div
                 className="relative"
                 style={{
@@ -1226,40 +1269,58 @@ export function Home({
                   height: "max(56.25vw, 100vh)",
                 }}
               >
-                {/* Layer 1: Full night sky, snow peaks & temple building */}
-                <img
-                  src="/brand/tce-mythic-building.jpg"
-                  alt="Thiagarajar College of Engineering — Mythic Night Sanctuary"
-                  draggable={false}
-                  className="absolute inset-0 h-full w-full select-none"
-                />
+                {/* Clean midnight-blue blueprint environment shown before stone transformation */}
+                <div className="forging-backdrop" aria-hidden="true" />
 
-                {/* Lightweight top edge gradient blend (replaces expensive per-frame CSS mask-image during pullback) */}
+                {/* Realistic TCE Building clipped right->left during Phase 06 (same exact asset for Ascension of Asgard!) */}
                 <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[14%]"
-                  style={{
-                    background:
-                      "linear-gradient(to bottom, #050a14 0%, rgba(5, 10, 20, 0.55) 45%, transparent 100%)",
-                  }}
-                />
+                  ref={forgingRevealRef}
+                  className="pointer-events-none absolute inset-0 overflow-hidden will-change-[clip-path]"
+                >
+                  <img
+                    src="/brand/tce-mythic-building.jpg"
+                    alt="Thiagarajar College of Engineering — Mythic Night Sanctuary"
+                    draggable={false}
+                    className="absolute inset-0 h-full w-full select-none"
+                  />
 
-                {/* Temporary subtle darkening overlay that lifts during Phase 01 awakening */}
-                <div
-                  ref={asgardDimRef}
-                  className="pointer-events-none absolute inset-0 bg-[#050A14]"
-                  style={{ opacity: 0.28 }}
-                />
+                  {/* Lightweight top edge gradient blend */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[14%]"
+                    style={{
+                      background:
+                        "linear-gradient(to bottom, #050a14 0%, rgba(5, 10, 20, 0.55) 45%, transparent 100%)",
+                    }}
+                  />
 
-                {/* Layer 3: Foreground building cutout */}
-                <img
-                  src="/brand/tce-mythic-building-fg.png"
-                  alt=""
-                  draggable={false}
-                  className="pointer-events-none absolute inset-0 h-full w-full select-none"
-                />
+                  {/* Temporary subtle darkening overlay that lifts during Asgard Phase 01 */}
+                  <div
+                    ref={asgardDimRef}
+                    className="pointer-events-none absolute inset-0 bg-[#050A14]"
+                    style={{ opacity: 0.28 }}
+                  />
 
-                {/* Layer 4: Architectural golden energy streams, dome glow, sphere & vertical Odinforce beam */}
+                  {/* Foreground building cutout */}
+                  <img
+                    src="/brand/tce-mythic-building-fg.png"
+                    alt=""
+                    draggable={false}
+                    className="pointer-events-none absolute inset-0 h-full w-full select-none"
+                  />
+                </div>
+
+                {/* Golden Architectural Elevation Blueprint SVG (pixel-aligned to tce-mythic-building.jpg) */}
+                <TceBlueprintSvg refsObj={forgingBlueprintRef} svgRef={forgingSvgRef} />
+
+                {/* Moving Golden Transformation Frontier sweeping right -> left */}
+                <div ref={forgingFrontierRef} className="forging-frontier" aria-hidden="true">
+                  <div className="forging-frontier__halo" />
+                  <div className="forging-frontier__core" />
+                  <div className="forging-frontier__ground" />
+                </div>
+
+                {/* Layer 4: Architectural golden energy streams, dome glow, sphere & vertical Odinforce beam (Ascension of Asgard) */}
                 <AsgardEnergySvg refsObj={asgardEnergyRef} />
 
                 {/* Layer 5: Subtle flickering amber glow on the 4 courtyard braziers */}
@@ -1289,8 +1350,31 @@ export function Home({
               </div>
             </div>
 
+            {/* Deterministic golden particles for THE FORGING OF TCE */}
+            <ForgingParticlesCanvas controllerRef={forgingParticlesRef} />
+
             {/* Deterministic golden dust, terrace sparks & dome-tip convergence particles */}
             <AsgardParticlesCanvas controllerRef={asgardParticlesRef} />
+
+            {/* Preserved editorial caption: TWO DAYS. NINE CLUBS. ONE ARENA. */}
+            <div
+              ref={forgingCaptionRef}
+              className="forging-caption inset-x-5 top-[12%] text-center md:inset-x-auto md:top-1/2 md:left-[6%] md:max-w-[280px] md:-translate-y-1/2 md:text-left"
+            >
+              <p className="font-mono-hud text-[10px] font-semibold tracking-[0.26em] text-[#6EE7B7] uppercase">
+                {BRAND.name} · Madurai
+              </p>
+              <h3 className="mt-2 font-display text-2xl leading-tight font-bold text-[#F7F0DE] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)] sm:text-3xl md:mt-3 lg:text-[2.1rem]">
+                Two days.
+                <br />
+                Nine clubs.
+                <br />
+                One arena.
+              </h3>
+              <p className="mt-3 font-mono-hud text-[10px] tracking-[0.22em] text-[#FFD978] uppercase md:mt-4">
+                Scroll To Enter
+              </p>
+            </div>
 
             {/* Three-group terrace-masked title + TCE outline->fill + final sky assembly */}
             <AsgardTitleOverlay refsObj={asgardTitleRef} />
@@ -1302,159 +1386,6 @@ export function Home({
                   "linear-gradient(to bottom, transparent 0%, rgba(6, 8, 7, 0.52) 48%, rgba(6, 8, 7, 0.92) 82%, #060807 100%)",
               }}
             />
-          </div>
-        ) : null}
-
-        {/* Phase 4 Foreground: Outer Temple Portal Frame + Sliding Inner Double Doors that zoom in */}
-        {!reducedMotion ? (
-          <div
-            ref={portalStageRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[54] overflow-hidden will-change-transform"
-            style={{ transformOrigin: "50% 55%" }}
-          >
-            <div
-              className="relative"
-              style={{
-                position: "absolute",
-                top: "50%",
-                left: "50%",
-                transform: "translate(-50%, -50%)",
-                width: "max(100vw, 177.778vh)",
-                height: "max(56.25vw, 100vh)",
-              }}
-            >
-              {/* Inner Carved Double Door Leaves clipped strictly to the doorway opening */}
-              <div
-                className="absolute overflow-hidden"
-                style={{
-                  left: "38.6%",
-                  top: "28.4%",
-                  width: "22.8%",
-                  height: "54.1%",
-                }}
-              >
-                <img
-                  ref={innerLeafLeftRef}
-                  src="/brand/temple-door-left.png"
-                  alt=""
-                  draggable={false}
-                  className="absolute inset-y-0 left-0 h-full w-1/2 select-none will-change-transform"
-                />
-                <img
-                  ref={innerLeafRightRef}
-                  src="/brand/temple-door-right.png"
-                  alt=""
-                  draggable={false}
-                  className="absolute inset-y-0 right-0 h-full w-1/2 select-none will-change-transform"
-                />
-              </div>
-
-              {/* Outer carved rune-pillar temple wall frame with transparent doorway */}
-              <img
-                src="/brand/temple-door-frame.png"
-                alt=""
-                draggable={false}
-                className="absolute inset-0 h-full w-full select-none"
-              />
-            </div>
-          </div>
-        ) : null}
-
-        {/* Phase 3: Dark Mythic Temple Double Doors closing OVER Section 2 from full left & right */}
-        {!reducedMotion ? (
-          <div
-            ref={doorCloseLayerRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[55] overflow-hidden"
-          >
-            {/* Full-viewport 16:9 aligned wrapper so the glowing center seam matches the EXACT door height */}
-            <div
-              className="relative"
-              style={{
-                position: "absolute",
-                top: "50%",
-                left: "50%",
-                transform: "translate(-50%, -50%)",
-                width: "max(100vw, 177.778vh)",
-                height: "max(56.25vw, 100vh)",
-              }}
-            >
-              {/* Left Carved Mythic Door Half (no center drop-shadow so lintel & floor meet seamlessly) */}
-              <div
-                ref={doorLeftRef}
-                className="absolute inset-y-0 left-0 overflow-hidden will-change-transform"
-                style={{ width: "calc(50% + 1px)" }}
-              >
-                <div
-                  className="h-full w-full bg-no-repeat"
-                  style={{
-                    backgroundImage: "url('/brand/temple-door.jpg')",
-                    backgroundSize: "200% 100%",
-                    backgroundPosition: "0% 50%",
-                  }}
-                />
-              </div>
-
-              {/* Right Carved Mythic Door Half */}
-              <div
-                ref={doorRightRef}
-                className="absolute inset-y-0 right-0 w-1/2 overflow-hidden will-change-transform"
-              >
-                <div
-                  className="h-full w-full bg-no-repeat"
-                  style={{
-                    backgroundImage: "url('/brand/temple-door.jpg')",
-                    backgroundSize: "200% 100%",
-                    backgroundPosition: "100% 50%",
-                  }}
-                />
-              </div>
-
-              {/* Glowing Jade & Antique-Gold Vertical Seam strictly at the INNER DOOR height (28.4%..82.5%) */}
-              <div ref={doorSeamRef} className="absolute inset-0">
-                <div
-                  className="absolute left-1/2 w-[3.5px] -translate-x-1/2 rounded-full"
-                  style={{
-                    top: "28.4%",
-                    height: "54.1%",
-                    background:
-                      "linear-gradient(180deg, rgba(110,231,183,0.35) 0%, #D1FAE5 18%, #FFD166 52%, #6EE7B7 86%, rgba(15,107,86,0.5) 100%)",
-                    boxShadow:
-                      "0 0 14px 4px rgba(110, 231, 183, 0.82), 0 0 34px 10px rgba(212, 176, 116, 0.42)",
-                  }}
-                />
-                {/* Soft light spill on the threshold right beneath the closed doors */}
-                <div
-                  className="absolute left-1/2 h-[8%] w-[24%] -translate-x-1/2 rounded-full blur-xl"
-                  style={{
-                    top: "81.5%",
-                    background:
-                      "radial-gradient(ellipse at 50% 25%, rgba(110, 231, 183, 0.55) 0%, rgba(212, 176, 116, 0.22) 50%, transparent 80%)",
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Classic Mythic Editorial Caption — centered safe-area top on mobile, left wall on desktop */}
-            <div
-              ref={doorCaptionRef}
-              className="absolute inset-x-5 top-[14%] text-center md:inset-x-auto md:top-1/2 md:left-[6%] md:max-w-[260px] md:-translate-y-1/2 md:text-left"
-            >
-              <p className="font-mono-hud text-[10px] font-semibold tracking-[0.26em] text-[#6EE7B7] uppercase">
-                {BRAND.name} · Madurai
-              </p>
-              <h3 className="mt-2 font-display text-xl leading-tight font-bold text-[#F2ECE1] drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] sm:text-2xl md:mt-3 lg:text-3xl">
-                Two days.
-                <br />
-                Nine clubs.
-                <br />
-                One arena.
-              </h3>
-              <p className="mt-3 font-mono-hud text-[10px] tracking-[0.22em] text-[#D4B074] uppercase md:mt-4">
-                Scroll To Enter
-              </p>
-            </div>
           </div>
         ) : null}
       </section>
@@ -1492,13 +1423,25 @@ export function Home({
         </section>
       ) : null}
 
-      {/* Gothic Welcome Page Footer blended seamlessly into the bottom of the mythic TCE building */}
+      {/* THE MORTALS BEHIND THE MYTH — 9-Phase Interactive Creator Credits Finale */}
+      <MortalsCredits
+        ready={reducedMotion || homeScrollReady}
+        onBackToTop={() => {
+          if (lenisRef.current) {
+            lenisRef.current.scrollTo(0, { duration: 1.4 });
+          } else {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        }}
+      />
+
+      {/* Gothic Welcome Page Footer (contact & enquiry desk preserved) */}
       <footer
         id="welcome-footer"
-        className="relative z-20 -mt-20 overflow-hidden pt-20 pb-24 text-center sm:-mt-24 sm:pt-24 sm:pb-24"
+        className="relative z-20 overflow-hidden pt-16 pb-24 text-center sm:pt-20 sm:pb-24"
         style={{
           backgroundImage:
-            "linear-gradient(to bottom, rgba(6, 8, 7, 0) 0%, rgba(6, 8, 7, 0.78) 28%, #060807 52%, #060807 100%)",
+            "linear-gradient(to bottom, #000000 0%, #060807 40%, #060807 100%)",
         }}
       >
         {/* Giant subtle medieval serif watermark stretching behind the footer content */}
@@ -1543,60 +1486,6 @@ export function Home({
             >
               <MapPin className="h-5 w-5" />
             </button>
-          </div>
-
-          {/* Credits Line: The Mortals Behind the Myth — AJAY × GOKUL */}
-          <div className="mt-6 flex flex-col items-center">
-            <div className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="h-px w-8 bg-gradient-to-r from-transparent to-[#D4B074]/70 sm:w-12"
-              />
-              <p className="font-mono-hud text-[10px] font-semibold tracking-[0.34em] text-[#A9B8B1] uppercase sm:text-[11px]">
-                The Mortals Behind the Myth
-              </p>
-              <span
-                aria-hidden="true"
-                className="h-px w-8 bg-gradient-to-l from-transparent to-[#D4B074]/70 sm:w-12"
-              />
-            </div>
-
-            <p className="mt-2.5 flex items-center justify-center gap-3 font-display text-2xl font-black tracking-[0.2em] uppercase sm:gap-4 sm:text-3xl md:text-[2.15rem]">
-              <span
-                style={{
-                  backgroundImage:
-                    "linear-gradient(180deg, #FFF7DC 0%, #E4C076 48%, #9B7436 100%)",
-                  WebkitBackgroundClip: "text",
-                  color: "transparent",
-                  filter:
-                    "drop-shadow(0 4px 18px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 18px rgba(212, 176, 116, 0.36))",
-                }}
-              >
-                Ajay
-              </span>
-              <span
-                aria-hidden="true"
-                className="font-sans text-xl font-light text-[#6EE7B7] sm:text-2xl"
-                style={{
-                  textShadow:
-                    "0 0 14px rgba(110, 231, 183, 0.85), 0 0 28px rgba(15, 107, 86, 0.55)",
-                }}
-              >
-                ×
-              </span>
-              <span
-                style={{
-                  backgroundImage:
-                    "linear-gradient(180deg, #FFF7DC 0%, #E4C076 48%, #9B7436 100%)",
-                  WebkitBackgroundClip: "text",
-                  color: "transparent",
-                  filter:
-                    "drop-shadow(0 4px 18px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 18px rgba(212, 176, 116, 0.36))",
-                }}
-              >
-                Gokul
-              </span>
-            </p>
           </div>
 
           {/* 3-Column Horizontal Contact Row */}

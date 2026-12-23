@@ -10,6 +10,8 @@
 @import "./styles/asgard-ascension.css";
 @import "./styles/mobile-responsive.css";
 @import "./styles/worthiness-test.css";
+@import "./styles/forging-tce.css";
+@import "./styles/mortals-credits.css";
 
 html[data-intro-active="true"],
 html[data-intro-active="true"] body {
