@@ -407,7 +407,7 @@ export function Dashboard({
                         <h2 className="font-display text-lg font-bold text-white sm:text-xl">
                           {teamDisplayName}
                         </h2>
-                        {team && isTeamLeader && !team.isLocked ? (
+                        {team && isTeamLeader ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -429,7 +429,7 @@ export function Dashboard({
                   <span className="rounded-md border border-sky-300/20 bg-white/5 px-3 py-1 font-mono-hud text-xs font-semibold text-[#BFF0D5]">
                     {teamMembers.length} {teamMembers.length === 1 ? "Member" : "Members"}
                   </span>
-                  {team && isTeamLeader && !team.isLocked ? (
+                  {team && isTeamLeader ? (
                     <button
                       type="button"
                       disabled={teamBusy}
@@ -517,7 +517,7 @@ export function Dashboard({
                         ) : null}
                       </div>
 
-                      {team && isTeamLeader && !isLeaderMember && !team.isLocked ? (
+                      {team && isTeamLeader && !isLeaderMember ? (
                         <button
                           type="button"
                           disabled={teamBusy}
@@ -539,7 +539,7 @@ export function Dashboard({
               </div>
 
               {/* Team Leader: Add Member by TRACES ID + Gmail ID */}
-              {team && isTeamLeader && !team.isLocked ? (
+              {team && isTeamLeader ? (
                 <form
                   onSubmit={handleLeaderAddMember}
                   className="mt-4 flex flex-col gap-2 border-t border-sky-300/15 pt-4 sm:flex-row"

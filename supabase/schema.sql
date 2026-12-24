@@ -183,3 +183,42 @@ create policy "Allow public update event_results"
   with check (true);
 
 notify pgrst, 'reload schema';
+
+create table if not exists public.audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  actor_name text not null,
+  actor_role text not null,
+  action text not null,
+  category text not null,
+  target_label text not null,
+  details text not null,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_audit_logs_created_at on public.audit_logs (created_at desc);
+create index if not exists idx_audit_logs_category on public.audit_logs (category);
+
+grant select, insert, delete on table public.audit_logs to anon, authenticated;
+
+alter table public.audit_logs enable row level security;
+
+drop policy if exists "Allow public read audit_logs" on public.audit_logs;
+create policy "Allow public read audit_logs"
+  on public.audit_logs for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Allow public insert audit_logs" on public.audit_logs;
+create policy "Allow public insert audit_logs"
+  on public.audit_logs for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "Allow public delete audit_logs" on public.audit_logs;
+create policy "Allow public delete audit_logs"
+  on public.audit_logs for delete
+  to anon, authenticated
+  using (true);
+
+notify pgrst, 'reload schema';

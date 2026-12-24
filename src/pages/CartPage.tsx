@@ -21,7 +21,8 @@ import {
   type LockedParticipantRecord,
 } from "@/lib/localDb";
 import { formatTimeRange, getSortedMissions } from "@/lib/missionSchedule";
-import { lockTeamRecord, type TeamRecord } from "@/lib/teamDb";
+import { recordAuditLog } from "@/lib/auditLog";
+import type { TeamRecord } from "@/lib/teamDb";
 import type { PageRoute } from "@/types/navigation";
 
 export function CartPage({
@@ -114,9 +115,20 @@ export function CartPage({
         }
       : participant;
     const saved = lockParticipantMissions(participantWithTeam, selectedSlugs);
-    if (team && isTeamLeader) {
-      void lockTeamRecord(team);
-    }
+    void recordAuditLog({
+      actorName: `${participant.fullName} (${participant.participantId})`,
+      actorRole: isTeamLeader ? "Team Leader" : "Participant",
+      action: "CART_LOCKED",
+      category: "participant",
+      targetLabel: team ? `${participant.fullName} / Team ${team.teamName}` : `${participant.fullName} (${participant.participantId})`,
+      details: `Confirmed & locked ${selectedSlugs.length} mission(s): ${selectedSlugs.join(", ")}`,
+      metadata: {
+        participantId: participant.participantId,
+        teamId: team?.id ?? null,
+        teamName: team?.teamName ?? null,
+        selectedSlugs,
+      },
+    });
     setLockedRecord(saved);
     setConfirmModalOpen(false);
     setLockNotice(
@@ -421,7 +433,6 @@ export function CartPage({
               <ul className="mt-1.5 list-disc space-y-1 pl-4">
                 <li>Your confirmed missions <strong>cannot be undone</strong> or removed.</li>
                 <li><strong>No further missions can be added</strong> after locking.</li>
-                <li>These {missions.length} mission(s) will be sent directly to the Admin Portal as your final entry.</li>
               </ul>
             </div>
 

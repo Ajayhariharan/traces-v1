@@ -22,6 +22,7 @@ import {
   Flame,
   HelpCircle,
   Instagram,
+  Lock,
   LogIn,
   Mail,
   MapPin,
@@ -393,6 +394,7 @@ export function EventsPage({
   const [activeSlug, setActiveSlug] = useState<string>("");
   const [mobileDialogOpen, setMobileDialogOpen] = useState(false);
   const [missionNotice, setMissionNotice] = useState<string | null>(null);
+  const [showMissionsGuideModal, setShowMissionsGuideModal] = useState(true);
 
   useEffect(() => {
     if (!mobileDialogOpen) return;
@@ -475,6 +477,7 @@ export function EventsPage({
   };
 
   return (
+    <>
     <main className="thor-events flex flex-col pt-18 pb-24 sm:pt-20 lg:h-[100dvh] lg:overflow-hidden lg:pb-4">
       <div className="thor-events__backdrop" aria-hidden="true">
         <div className="thor-events__grid" />
@@ -1071,6 +1074,70 @@ export function EventsPage({
       </div>
 
     </main>
+
+    {showMissionsGuideModal ? (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="missions-guide-title"
+        className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        onClick={() => setShowMissionsGuideModal(false)}
+      >
+        <div
+          className="relative w-full max-w-md rounded-2xl border border-[#D4B074]/45 bg-[#0b1316] p-5 text-[#F2ECE1] shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-[#D4B074]/20 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D4B074]/40 bg-[#D4B074]/10 text-[#FFD166]">
+                <Lock className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="font-mono-hud text-[10px] font-bold tracking-[0.2em] text-[#D4B074] uppercase">
+                  Important Notice
+                </p>
+                <h2
+                  id="missions-guide-title"
+                  className="font-display text-base font-bold text-[#FFF6DC]"
+                >
+                  Confirm &amp; Lock in Mission Cart
+                </h2>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMissionsGuideModal(false)}
+              aria-label="Close notice"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/5 text-[#CFD9D2] hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-[#CFD9D2]">
+            <p>
+              After selecting your missions here, go to the{" "}
+              <strong className="text-[#FFD166]">Mission Cart</strong> page to{" "}
+              <strong className="text-white">Confirm &amp; Lock</strong> your selected missions.
+            </p>
+            <p className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 font-medium text-amber-200">
+              Once your missions are confirmed and locked, you cannot add, remove, or edit them.
+            </p>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowMissionsGuideModal(false)}
+              className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-[#D4B074]/40 bg-[#D4B074]/15 px-4 text-xs font-bold text-[#FFD166] transition hover:bg-[#D4B074]/25"
+            >
+              Got It
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null}
+    </>
   );
 }
 

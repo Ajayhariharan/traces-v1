@@ -30,6 +30,12 @@ import {
   type TeamRecord,
   updateTeamSelectedEvents,
 } from "@/lib/teamDb";
+import {
+  type AdminSession,
+  readAdminSession,
+  writeAdminSession,
+} from "@/lib/scoresStore";
+import { AdminPage } from "@/pages/AdminPage";
 import { CartPage } from "@/pages/CartPage";
 import { Dashboard } from "@/pages/Dashboard";
 import { ResultsPage } from "@/pages/ResultsPage";
@@ -70,6 +76,7 @@ const PAGE_TITLES: Partial<Record<PageRoute, string>> = {
   special: "Special Appearance",
   register: "Registration",
   dashboard: "Profile",
+  admin: "Admin Portal",
 };
 
 function readStoredParticipant(): LoggedInParticipant | null {
@@ -95,6 +102,8 @@ export default function App() {
   const [introExiting, setIntroExiting] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [loginMode, setLoginMode] = useState<"participant" | "admin">("participant");
+  const [adminSession, setAdminSession] = useState<AdminSession | null>(() => readAdminSession());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventPreset, setEventPreset] = useState<EventFilterPreset>({});
   const [participant, setParticipant] = useState<LoggedInParticipant | null>(() =>
@@ -388,10 +397,51 @@ export default function App() {
   const handleOpenLoginOrDashboard = useCallback(() => {
     if (participant) {
       navigateTo("dashboard");
+    } else if (adminSession) {
+      navigateTo("admin");
     } else {
+      setLoginMode("participant");
       setLoginOpen(true);
     }
-  }, [participant, navigateTo]);
+  }, [participant, adminSession, navigateTo]);
+
+  useEffect(() => {
+    const syncAdmin = () => setAdminSession(readAdminSession());
+    window.addEventListener("storage", syncAdmin);
+    return () => window.removeEventListener("storage", syncAdmin);
+  }, []);
+
+  useEffect(() => {
+    if (page === "admin" && !adminSession) {
+      setLoginMode("admin");
+      setLoginOpen(true);
+    }
+  }, [page, adminSession]);
+
+  const handleSwitchToAdmin = useCallback(() => {
+    if (adminSession) {
+      navigateTo("admin");
+    } else {
+      setLoginMode("admin");
+      setLoginOpen(true);
+    }
+  }, [adminSession, navigateTo]);
+
+  const handleAdminAuthenticated = useCallback(
+    (session: AdminSession) => {
+      setAdminSession(session);
+      writeAdminSession(session);
+      setLoginOpen(false);
+      navigateTo("admin");
+    },
+    [navigateTo]
+  );
+
+  const handleAdminSignOut = useCallback(() => {
+    setAdminSession(null);
+    writeAdminSession(null);
+    navigateTo("home");
+  }, [navigateTo]);
 
   const renderPage = () => {
     switch (page) {
@@ -486,6 +536,27 @@ export default function App() {
         return <SponsorsPage onNavigatePage={navigateTo} />;
       case "special":
         return <SpecialAppearancePage onNavigatePage={navigateTo} />;
+      case "admin":
+        if (adminSession) {
+          return (
+            <AdminPage
+              admin={adminSession}
+              onNavigatePage={navigateTo}
+              onSignOut={handleAdminSignOut}
+            />
+          );
+        }
+        return (
+          <main className="flex min-h-screen w-full items-center justify-center px-4 pt-24 pb-28">
+            <button
+              type="button"
+              onClick={handleSwitchToAdmin}
+              className="glow-btn-assemble inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg px-6 text-xs font-semibold uppercase"
+            >
+              <span>Open Admin Sign In</span>
+            </button>
+          </main>
+        );
       case "dashboard":
         if (participant) {
           return (
@@ -500,6 +571,15 @@ export default function App() {
               onSelectEvent={setSelectedEvent}
               onBackHome={() => navigateTo("events")}
               onSignOut={handleSignOut}
+            />
+          );
+        }
+        if (adminSession) {
+          return (
+            <AdminPage
+              admin={adminSession}
+              onNavigatePage={navigateTo}
+              onSignOut={handleAdminSignOut}
             />
           );
         }
@@ -545,12 +625,21 @@ export default function App() {
       >
       {/* Fixed Header: Top-Left TRACES Triangle Logo + Page Title + Top-Right Runic Sidebar Button */}
       <Navbar
-        pageTitle={PAGE_TITLES[page]}
+        pageTitle={
+          page === "admin" && adminSession
+            ? adminSession.role === "Admin"
+              ? "Master Control"
+              : adminSession.role === "Coordinator"
+                ? "Jury Portal"
+                : `${adminSession.role} Portal`
+            : PAGE_TITLES[page]
+        }
         participant={participant}
+        isSignedIn={Boolean(participant || adminSession)}
         sidebarOpen={sidebarOpen}
         onOpenSidebar={() => setSidebarOpen((prev) => !prev)}
         onNavigateHome={() => navigateTo("home")}
-        onSignOut={handleSignOut}
+        onSignOut={adminSession && !participant ? handleAdminSignOut : handleSignOut}
       />
 
       {/* Right Sidebar Navigation Drawer */}
@@ -610,11 +699,13 @@ export default function App() {
       {/* Event Details Modal */}
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
 
-      {/* Participant Sign In Modal */}
+      {/* Participant / Admin Sign In Modal */}
       <LoginModal
         open={loginOpen}
+        initialMode={loginMode}
         onClose={() => setLoginOpen(false)}
         onAuthenticated={handleAuthenticated}
+        onAdminAuthenticated={handleAdminAuthenticated}
       />
 
       {/* Thor lightning + trailing sparks cursor (desktop fine pointer) & touch ripple (mobile) */}

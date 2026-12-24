@@ -1,0 +1,3333 @@
+import { Fragment, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  Award,
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Crown,
+  Edit3,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  History,
+  Lock,
+  Plus,
+  RefreshCw,
+  Save,
+  Search,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Trophy,
+  Unlock,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
+import { eventsData } from "@/data/events";
+import type { TeamMemberSummary } from "@/components/LoginModal";
+import {
+  AUDIT_LOGS_UPDATED_EVENT,
+  fetchAuditLogsFromSupabase,
+  loadAuditLogs,
+  recordAuditLog,
+  type AuditCategory,
+  type AuditLogEntry,
+} from "@/lib/auditLog";
+import {
+  adminSaveParticipantRecord,
+  adminUnlockParticipantRecord,
+  getLockedPerformersForEvent,
+  getLockedRegistrationsByCollege,
+  loadLockedDb,
+  LOCKED_DB_UPDATED_EVENT,
+  type LockedParticipantRecord,
+  type LockedRegistrationMap,
+  type SupabaseParticipantRow,
+  syncParticipantsFromSupabase,
+} from "@/lib/localDb";
+import { findClashingMission, formatTimeRange } from "@/lib/missionSchedule";
+import {
+  addMemberToTeam,
+  disbandTeam,
+  fetchAllTeamsFromSupabase,
+  lookupParticipantById,
+  removeMemberFromTeam,
+  renameTeam,
+  type TeamRecord,
+  updateTeamSelectedEvents,
+} from "@/lib/teamDb";
+import {
+  type AdminSession,
+  autoRankEntries,
+  getCollegeLeaderboard,
+  getEventsForAdmin,
+  loadScoreStore,
+  RANK_POINTS,
+  saveScoreStore,
+  type ScoreStoreMap,
+  syncScoresFromSupabase,
+  type TeamScoreEntry,
+} from "@/lib/scoresStore";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import type { PageRoute } from "@/types/navigation";
+
+interface SheetParticipantItem {
+  participantId: string;
+  fullName: string;
+  dob?: string;
+  gender?: string;
+  collegeName: string;
+  department: string;
+  yearOfStudy: string;
+  maskedMobile: string;
+  eventTitles: string[];
+  teamName: string;
+  accommodationRequired?: string;
+  paymentStatus?: string;
+}
+
+interface UnifiedParticipantRow {
+  participantId: string;
+  fullName: string;
+  dob?: string;
+  gender?: string;
+  collegeName: string;
+  teamName: string;
+  teamMembers?: TeamMemberSummary[];
+  department: string;
+  yearOfStudy: string;
+  maskedMobile: string;
+  lockedSlugs: string[];
+  sheetEventTitles: string[];
+  isLocked: boolean;
+  lockedAt?: string;
+  accommodationRequired?: string;
+  paymentStatus?: string;
+}
+
+function createBlankEntry(): TeamScoreEntry {
+  return {
+    id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    teamName: "",
+    collegeName: "",
+    score: 0,
+    rank: null,
+    remarks: "",
+  };
+}
+
+export function AdminPage({
+  admin,
+  onNavigatePage,
+}: {
+  admin: AdminSession;
+  onNavigatePage: (page: PageRoute) => void;
+  onSignOut?: () => void;
+}) {
+  const visibleEvents = useMemo(() => getEventsForAdmin(admin), [admin]);
+  const visibleSlugSet = useMemo(
+    () => new Set(visibleEvents.map((e) => e.slug)),
+    [visibleEvents]
+  );
+  const hasVisibleSoloEvents = useMemo(
+    () => visibleEvents.some((ev) => ev.mode === "solo"),
+    [visibleEvents]
+  );
+  const hasVisibleTeamEvents = useMemo(
+    () => visibleEvents.some((ev) => ev.mode !== "solo"),
+    [visibleEvents]
+  );
+  const isCoordinatorSoloOnly =
+    admin.role === "Coordinator" && hasVisibleSoloEvents && !hasVisibleTeamEvents;
+  const isCoordinatorTeamOnly =
+    admin.role === "Coordinator" && hasVisibleTeamEvents && !hasVisibleSoloEvents;
+
+  const [store, setStore] = useState<ScoreStoreMap>(() => loadScoreStore());
+  const [lockedDb, setLockedDb] = useState<LockedRegistrationMap>(() => loadLockedDb());
+  const [selectedSlug, setSelectedSlug] = useState<string>(
+    () => getEventsForAdmin(admin)[0]?.slug ?? eventsData[0]?.slug ?? ""
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [collegeSearch, setCollegeSearch] = useState("");
+  const [participantSearch, setParticipantSearch] = useState("");
+  const [participantFilter, setParticipantFilter] = useState<"all" | "locked" | "unlocked">("all");
+  const [participantModeFilter, setParticipantModeFilter] = useState<"all" | "solo" | "team">(
+    () =>
+      admin.role === "Coordinator" &&
+      getEventsForAdmin(admin).some((e) => e.mode !== "solo") &&
+      !getEventsForAdmin(admin).some((e) => e.mode === "solo")
+        ? "team"
+        : admin.role === "Coordinator" &&
+            getEventsForAdmin(admin).some((e) => e.mode === "solo") &&
+            !getEventsForAdmin(admin).some((e) => e.mode !== "solo")
+          ? "solo"
+          : "all"
+  );
+  const [expandedTeamRowKey, setExpandedTeamRowKey] = useState<string | null>(null);
+  const [sheetParticipants, setSheetParticipants] = useState<SheetParticipantItem[]>([]);
+  const [supabaseParticipants, setSupabaseParticipants] = useState<SupabaseParticipantRow[]>([]);
+  const [sheetLoading, setSheetLoading] = useState(false);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const [editingParticipant, setEditingParticipant] = useState<UnifiedParticipantRow | null>(null);
+  const [editForm, setEditForm] = useState<{
+    fullName: string;
+    dob: string;
+    collegeName: string;
+    teamName: string;
+    department: string;
+    yearOfStudy: string;
+    maskedMobile: string;
+    lockedSlugs: string[];
+  } | null>(null);
+  const [editEventFilter, setEditEventFilter] = useState("");
+  const [editClashError, setEditClashError] = useState<string | null>(null);
+  const [scoreDayFilter, setScoreDayFilter] = useState<"all" | 1 | 2>("all");
+  const [overviewDayFilter, setOverviewDayFilter] = useState<1 | 2>(1);
+  const [tab, setTab] = useState<
+    "score" | "participants" | "teams" | "registered" | "overview" | "logs"
+  >(admin.role === "Admin" ? "participants" : "score");
+  const [draftEntries, setDraftEntries] = useState<TeamScoreEntry[]>([]);
+  const [expandedScoreEntryId, setExpandedScoreEntryId] = useState<string | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  // Master Admin: Teams & Audit Logs state
+  const [allTeams, setAllTeams] = useState<TeamRecord[]>([]);
+  const [teamSearch, setTeamSearch] = useState("");
+  const [expandedMasterTeamId, setExpandedMasterTeamId] = useState<string | null>(null);
+  const [editingTeam, setEditingTeam] = useState<TeamRecord | null>(null);
+  const [teamEditName, setTeamEditName] = useState("");
+  const [teamEditEvents, setTeamEditEvents] = useState<string[]>([]);
+  const [teamEditMemberId, setTeamEditMemberId] = useState("");
+  const [teamEditMemberEmail, setTeamEditMemberEmail] = useState("");
+  const [teamEditBusy, setTeamEditBusy] = useState(false);
+  const [teamEditError, setTeamEditError] = useState<string | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() => loadAuditLogs());
+  const [logCategoryFilter, setLogCategoryFilter] = useState<"all" | AuditCategory>("all");
+  const [logSearch, setLogSearch] = useState("");
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone?: "emerald" | "amber" | "rose";
+    onConfirm: () => void | Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const isMasterAdmin = admin.role === "Admin";
+
+  const requestConfirmation = (opts: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone?: "emerald" | "amber" | "rose";
+    onConfirm: () => void | Promise<void>;
+  }) => {
+    setConfirmModal(opts);
+  };
+
+  const fetchLiveParticipants = async () => {
+    if (!isMasterAdmin) return;
+    let adminPassword = "";
+    try {
+      adminPassword = window.sessionStorage.getItem("traces_admin_api_key") || "";
+    } catch {
+      adminPassword = "";
+    }
+    if (!adminPassword) return;
+    setSheetLoading(true);
+    setSheetError(null);
+    try {
+      const res = await fetch("/api/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "admin_list",
+          adminId: admin.name,
+          adminPassword,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        authenticated?: boolean;
+        participants?: SheetParticipantItem[];
+        error?: string;
+      };
+      if (!res.ok || !json.authenticated || !Array.isArray(json.participants)) {
+        setSheetError(json.error || "Live Google Sheet sync unavailable locally.");
+        return;
+      }
+      setSheetParticipants(json.participants);
+    } catch {
+      setSheetError("Live Google Sheet sync unavailable locally (showing Supabase/local database).");
+    } finally {
+      setSheetLoading(false);
+    }
+  };
+
+  const syncAllFromSupabase = async () => {
+    const [sbRows, sbScores, sbTeams, sbLogs] = await Promise.all([
+      syncParticipantsFromSupabase(),
+      syncScoresFromSupabase(),
+      fetchAllTeamsFromSupabase(),
+      isMasterAdmin ? fetchAuditLogsFromSupabase() : Promise.resolve([] as AuditLogEntry[]),
+    ]);
+    if (sbRows.length > 0) {
+      setSupabaseParticipants(sbRows);
+      setLockedDb(loadLockedDb());
+    }
+    if (sbScores) {
+      setStore(sbScores);
+    }
+    setAllTeams(sbTeams);
+    if (isMasterAdmin) {
+      setAuditLogs(sbLogs);
+    }
+  };
+
+  useEffect(() => {
+    void syncAllFromSupabase();
+    if (isMasterAdmin) {
+      void fetchLiveParticipants();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMasterAdmin]);
+
+  useEffect(() => {
+    const syncDb = () => setLockedDb(loadLockedDb());
+    const syncLogs = () => setAuditLogs(loadAuditLogs());
+    window.addEventListener(LOCKED_DB_UPDATED_EVENT, syncDb);
+    window.addEventListener(AUDIT_LOGS_UPDATED_EVENT, syncLogs);
+    window.addEventListener("storage", syncDb);
+    window.addEventListener("storage", syncLogs);
+    return () => {
+      window.removeEventListener(LOCKED_DB_UPDATED_EVENT, syncDb);
+      window.removeEventListener(AUDIT_LOGS_UPDATED_EVENT, syncLogs);
+      window.removeEventListener("storage", syncDb);
+      window.removeEventListener("storage", syncLogs);
+    };
+  }, []);
+
+  const activeEvent = useMemo(
+    () => visibleEvents.find((e) => e.slug === selectedSlug) ?? visibleEvents[0] ?? eventsData[0]!,
+    [visibleEvents, selectedSlug]
+  );
+
+  const activeSheet = store[activeEvent.slug];
+  const isCoordinatorPublishedLocked = Boolean(
+    admin.role === "Coordinator" && activeSheet?.published
+  );
+  const lockedPerformers = useMemo(
+    () => getLockedPerformersForEvent(lockedDb, activeEvent.slug),
+    [lockedDb, activeEvent.slug]
+  );
+
+  useEffect(() => {
+    const existing = store[activeEvent.slug]?.entries ?? [];
+    if (existing.length > 0) {
+      setDraftEntries(existing.map((e) => ({ ...e })));
+    } else if (lockedPerformers.length > 0) {
+      setDraftEntries(
+        lockedPerformers.map((lp, idx) => ({
+          id: `locked-${activeEvent.slug}-${idx}-${lp.key}`,
+          teamName: lp.teamName,
+          collegeName: lp.collegeName,
+          score: 0,
+          rank: null,
+          remarks: "",
+        }))
+      );
+    } else {
+      setDraftEntries([createBlankEntry()]);
+    }
+    setShowPreview(false);
+    setStatusNotice(null);
+  }, [activeEvent.slug, store, lockedPerformers]);
+
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return visibleEvents.filter((ev) => {
+      if (scoreDayFilter !== "all" && ev.day !== scoreDayFilter) return false;
+      if (!q) return true;
+      return `${ev.title} ${ev.club ?? ""} ${ev.venue ?? ""}`.toLowerCase().includes(q);
+    });
+  }, [visibleEvents, searchQuery, scoreDayFilter]);
+
+  const day1ScoreEvents = useMemo(
+    () => filteredEvents.filter((ev) => ev.day === 1),
+    [filteredEvents]
+  );
+  const day2ScoreEvents = useMemo(
+    () => filteredEvents.filter((ev) => ev.day === 2),
+    [filteredEvents]
+  );
+
+  const overviewDayEvents = useMemo(
+    () => visibleEvents.filter((ev) => ev.day === overviewDayFilter),
+    [visibleEvents, overviewDayFilter]
+  );
+
+  const collegeGroups = useMemo(() => {
+    const all = getLockedRegistrationsByCollege(lockedDb);
+    const scoped =
+      admin.role === "Admin" || admin.role === "Faculty"
+        ? all
+        : all
+            .map((c) => {
+              const teams = c.teams
+                .map((t) => ({
+                  ...t,
+                  allSlugs: t.allSlugs.filter((s) => visibleSlugSet.has(s)),
+                }))
+                .filter((t) => t.allSlugs.length > 0);
+              return {
+                ...c,
+                teams,
+                totalParticipants: teams.reduce((acc, t) => acc + t.members.length, 0),
+              };
+            })
+            .filter((c) => c.teams.length > 0);
+
+    const q = collegeSearch.trim().toLowerCase();
+    if (!q) return scoped;
+    return scoped.filter(
+      (c) =>
+        c.collegeName.toLowerCase().includes(q) ||
+        c.teams.some(
+          (t) =>
+            t.teamName.toLowerCase().includes(q) ||
+            t.members.some(
+              (m) =>
+                m.fullName.toLowerCase().includes(q) ||
+                m.participantId.toLowerCase().includes(q)
+            )
+        )
+    );
+  }, [lockedDb, collegeSearch, admin.role, visibleSlugSet]);
+
+  const unifiedParticipants = useMemo(() => {
+    const map = new Map<string, UnifiedParticipantRow>();
+
+    for (const sp of sheetParticipants) {
+      const pid = sp.participantId.trim().toUpperCase();
+      map.set(pid, {
+        participantId: pid,
+        fullName: sp.fullName,
+        dob: sp.dob,
+        gender: sp.gender,
+        collegeName: sp.collegeName || "Participating College",
+        teamName: sp.teamName?.trim() || `${sp.fullName} (${pid})`,
+        department: sp.department,
+        yearOfStudy: sp.yearOfStudy,
+        maskedMobile: sp.maskedMobile,
+        lockedSlugs: [],
+        sheetEventTitles: sp.eventTitles ?? [],
+        isLocked: false,
+        accommodationRequired: sp.accommodationRequired,
+        paymentStatus: sp.paymentStatus,
+      });
+    }
+
+    for (const sb of supabaseParticipants) {
+      const pid = sb.participant_id.trim().toUpperCase();
+      const existing = map.get(pid);
+      map.set(pid, {
+        participantId: pid,
+        fullName: sb.full_name,
+        dob: sb.dob ?? existing?.dob,
+        gender: sb.gender ?? existing?.gender,
+        collegeName: sb.college_name || "Participating College",
+        teamName: sb.team_name?.trim() || `${sb.full_name} (${pid})`,
+        teamMembers: Array.isArray(sb.team_members) ? sb.team_members : existing?.teamMembers,
+        department: sb.department ?? "",
+        yearOfStudy: sb.year_of_study ?? "",
+        maskedMobile: sb.mobile ?? "Not provided",
+        lockedSlugs: Array.isArray(sb.selected_events) ? sb.selected_events : [],
+        sheetEventTitles: Array.isArray(sb.sheet_event_titles)
+          ? sb.sheet_event_titles
+          : (existing?.sheetEventTitles ?? []),
+        isLocked: Boolean(sb.is_locked),
+        lockedAt: sb.locked_at ?? undefined,
+        accommodationRequired: sb.accommodation_required ?? existing?.accommodationRequired,
+        paymentStatus: sb.payment_status ?? existing?.paymentStatus,
+      });
+    }
+
+    for (const rec of Object.values(lockedDb)) {
+      const pid = rec.participantId.trim().toUpperCase();
+      const existing = map.get(pid);
+      // When Supabase returned authoritative rows, do not let stale localStorage override Supabase lock/events
+      if (supabaseParticipants.length > 0 && existing && !existing.isLocked) {
+        continue;
+      }
+      map.set(pid, {
+        participantId: pid,
+        fullName: rec.fullName,
+        dob: rec.dob ?? existing?.dob,
+        gender: rec.gender ?? existing?.gender,
+        collegeName: rec.collegeName,
+        teamName: rec.teamName,
+        teamMembers: rec.teamMembers ?? existing?.teamMembers,
+        department: rec.department,
+        yearOfStudy: rec.yearOfStudy,
+        maskedMobile: rec.maskedMobile,
+        lockedSlugs: rec.lockedSlugs,
+        sheetEventTitles: rec.sheetEventTitles ?? existing?.sheetEventTitles ?? [],
+        isLocked: true,
+        lockedAt: rec.lockedAt,
+        accommodationRequired: rec.accommodationRequired ?? existing?.accommodationRequired,
+        paymentStatus: rec.paymentStatus ?? existing?.paymentStatus,
+      });
+    }
+
+    const allRows = Array.from(map.values()).sort(
+      (a, b) =>
+        a.collegeName.localeCompare(b.collegeName) ||
+        a.teamName.localeCompare(b.teamName) ||
+        a.fullName.localeCompare(b.fullName)
+    );
+
+    if (admin.role === "Coordinator") {
+      const teamSlugsByPid = new Map<string, string[]>();
+      for (const t of allTeams) {
+        for (const m of t.members) {
+          teamSlugsByPid.set(m.participantId.trim().toUpperCase(), t.selectedEvents);
+        }
+      }
+      return allRows.filter((r) => {
+        const pid = r.participantId.trim().toUpperCase();
+        const combinedSlugs = new Set([...r.lockedSlugs, ...(teamSlugsByPid.get(pid) ?? [])]);
+        return Array.from(combinedSlugs).some((s) => visibleSlugSet.has(s));
+      });
+    }
+    return allRows;
+  }, [sheetParticipants, supabaseParticipants, lockedDb, allTeams, admin.role, visibleSlugSet]);
+
+  const visibleTeams = useMemo(() => {
+    if (admin.role !== "Coordinator") return allTeams;
+    return allTeams.filter((t) =>
+      t.selectedEvents.some((slug) => visibleSlugSet.has(slug))
+    );
+  }, [allTeams, admin.role, visibleSlugSet]);
+
+  const teamMembersByKey = useMemo(() => {
+    const groups = new Map<string, UnifiedParticipantRow[]>();
+    for (const row of unifiedParticipants) {
+      const cleanTeam = row.teamName.trim();
+      const defaultSolo = `${row.fullName.trim()} (${row.participantId.trim().toUpperCase()})`.toLowerCase();
+      if (!cleanTeam || cleanTeam.toLowerCase() === defaultSolo) continue;
+      const key = cleanTeam.toLowerCase();
+      const list = groups.get(key) ?? [];
+      list.push(row);
+      groups.set(key, list);
+    }
+    return groups;
+  }, [unifiedParticipants]);
+
+  const teamByParticipantId = useMemo(() => {
+    const map = new Map<string, { team: TeamRecord; role: "leader" | "member" }>();
+    for (const team of allTeams) {
+      for (const member of team.members) {
+        map.set(member.participantId.trim().toUpperCase(), {
+          team,
+          role: member.role,
+        });
+      }
+    }
+    return map;
+  }, [allTeams]);
+
+  const participantById = useMemo(() => {
+    const map = new Map<string, UnifiedParticipantRow>();
+    for (const row of unifiedParticipants) {
+      map.set(row.participantId.trim().toUpperCase(), row);
+    }
+    return map;
+  }, [unifiedParticipants]);
+
+  const isRowInTeam = (row: UnifiedParticipantRow): boolean => {
+    const pid = row.participantId.trim().toUpperCase();
+    if (teamByParticipantId.has(pid)) return true;
+    if ((row.teamMembers?.length ?? 0) > 1) return true;
+    const cleanTeam = row.teamName.trim();
+    const defaultSolo = `${row.fullName.trim()} (${pid})`.toLowerCase();
+    if (cleanTeam && cleanTeam.toLowerCase() !== defaultSolo) return true;
+    return (teamMembersByKey.get(cleanTeam.toLowerCase())?.length ?? 0) > 1;
+  };
+
+  const filteredParticipants = useMemo(() => {
+    const q = participantSearch.trim().toLowerCase();
+    return unifiedParticipants.filter((row) => {
+      if (participantFilter === "locked" && !row.isLocked) return false;
+      if (participantFilter === "unlocked" && row.isLocked) return false;
+      const inTeam = isRowInTeam(row);
+      if (participantModeFilter === "solo" && inTeam) return false;
+      if (participantModeFilter === "team" && !inTeam) return false;
+      if (!q) return true;
+      const teamInfo = teamByParticipantId.get(row.participantId.trim().toUpperCase());
+      const resolvedTeamName = teamInfo?.team.teamName ?? row.teamName;
+      const eventNames = row.lockedSlugs
+        .map((s) => eventsData.find((e) => e.slug === s)?.title ?? s)
+        .join(" ");
+      return `${row.participantId} ${row.fullName} ${row.collegeName} ${resolvedTeamName} ${row.department} ${eventNames}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [
+    unifiedParticipants,
+    participantFilter,
+    participantModeFilter,
+    participantSearch,
+    teamByParticipantId,
+    teamMembersByKey,
+  ]);
+
+  const openParticipantEditor = (row: UnifiedParticipantRow) => {
+    setEditingParticipant(row);
+    setEditForm({
+      fullName: row.fullName,
+      dob: row.dob ?? "",
+      collegeName: row.collegeName,
+      teamName: row.teamName,
+      department: row.department,
+      yearOfStudy: row.yearOfStudy,
+      maskedMobile: row.maskedMobile,
+      lockedSlugs: [...row.lockedSlugs],
+    });
+    setEditEventFilter("");
+    setEditClashError(null);
+  };
+
+  const handleSaveParticipantEdit = () => {
+    if (!editingParticipant || !editForm) return;
+    requestConfirmation({
+      title: "Confirm Participant Update",
+      message: `Save updated details and ${editForm.lockedSlugs.length} event(s) for ${editForm.fullName} (${editingParticipant.participantId})?`,
+      confirmLabel: "Confirm & Save",
+      tone: "emerald",
+      onConfirm: () => {
+        const saved: LockedParticipantRecord = adminSaveParticipantRecord({
+          participantId: editingParticipant.participantId,
+          fullName: editForm.fullName,
+          dob: editForm.dob.trim() || undefined,
+          collegeName: editForm.collegeName,
+          teamName: editForm.teamName,
+          department: editForm.department,
+          yearOfStudy: editForm.yearOfStudy,
+          gender: editingParticipant.gender,
+          maskedMobile: editForm.maskedMobile,
+          sheetEventTitles: editingParticipant.sheetEventTitles,
+          lockedSlugs: editForm.lockedSlugs,
+          lockedAt: editingParticipant.lockedAt || new Date().toISOString(),
+          accommodationRequired: editingParticipant.accommodationRequired,
+          paymentStatus: editingParticipant.paymentStatus,
+        });
+        setLockedDb(loadLockedDb());
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "PARTICIPANT_EDITED",
+          category: "participant",
+          targetLabel: `${saved.fullName} (${saved.participantId})`,
+          details: `Updated participant details (Team: ${saved.teamName || "Solo"}, College: ${saved.collegeName}). Confirmed events (${saved.lockedSlugs.length}): ${saved.lockedSlugs.join(", ") || "None"}.`,
+          metadata: {
+            participantId: saved.participantId,
+            teamName: saved.teamName,
+            lockedSlugs: saved.lockedSlugs,
+          },
+        });
+        setStatusNotice(
+          `Updated ${saved.fullName} (${saved.participantId}) — ${saved.lockedSlugs.length} confirmed event(s).`
+        );
+        setEditingParticipant(null);
+        setEditForm(null);
+        setEditClashError(null);
+      },
+    });
+  };
+
+  const handleUnlockParticipant = () => {
+    if (!editingParticipant) return;
+    requestConfirmation({
+      title: "Unlock Participant Cart",
+      message: `Unlock confirmed mission cart for ${editingParticipant.fullName} (${editingParticipant.participantId}) so they can modify events again?`,
+      confirmLabel: "Unlock Cart",
+      tone: "rose",
+      onConfirm: () => {
+        adminUnlockParticipantRecord(editingParticipant.participantId);
+        setLockedDb(loadLockedDb());
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "CART_UNLOCKED",
+          category: "participant",
+          targetLabel: `${editingParticipant.fullName} (${editingParticipant.participantId})`,
+          details: `Master Admin unlocked mission cart for ${editingParticipant.fullName} (${editingParticipant.participantId}).`,
+          metadata: { participantId: editingParticipant.participantId },
+        });
+        setStatusNotice(
+          `Unlocked mission cart for ${editingParticipant.fullName} (${editingParticipant.participantId}).`
+        );
+        setEditingParticipant(null);
+        setEditForm(null);
+        setEditClashError(null);
+      },
+    });
+  };
+
+  const stats = useMemo(() => {
+    let publishedCount = 0;
+    let draftCount = 0;
+    let totalEntries = 0;
+    for (const ev of visibleEvents) {
+      const sheet = store[ev.slug];
+      if (!sheet || sheet.entries.length === 0) continue;
+      totalEntries += sheet.entries.length;
+      if (sheet.published) publishedCount += 1;
+      else draftCount += 1;
+    }
+    const totalLockedParticipants = collegeGroups.reduce(
+      (acc, c) => acc + c.totalParticipants,
+      0
+    );
+    const totalColleges = collegeGroups.length;
+    return {
+      publishedCount,
+      draftCount,
+      totalEntries,
+      totalLockedParticipants,
+      totalColleges,
+    };
+  }, [store, visibleEvents, collegeGroups]);
+
+  const overallLeaderboard = useMemo(() => getCollegeLeaderboard(store), [store]);
+
+  const liveRankMap = useMemo(() => {
+    const valid = draftEntries.filter((e) => e.teamName.trim());
+    const ranked = autoRankEntries(valid);
+    const map = new Map<string, 1 | 2 | 3 | null>();
+    for (const r of ranked) map.set(r.id, r.rank);
+    return map;
+  }, [draftEntries]);
+
+  const calculatedPreview = useMemo(() => {
+    const valid = draftEntries.filter((e) => e.teamName.trim());
+    return autoRankEntries(valid);
+  }, [draftEntries]);
+
+  const updateEntry = <K extends keyof TeamScoreEntry>(
+    id: string,
+    field: K,
+    value: TeamScoreEntry[K]
+  ) => {
+    setDraftEntries((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, [field]: value } : row))
+    );
+  };
+
+  const handleAddRow = () => {
+    setDraftEntries((prev) => [...prev, createBlankEntry()]);
+  };
+
+  const handleRemoveRow = (id: string) => {
+    setDraftEntries((prev) => {
+      const next = prev.filter((row) => row.id !== id);
+      return next.length > 0 ? next : [createBlankEntry()];
+    });
+  };
+
+  const handleSyncLockedPerformers = () => {
+    if (lockedPerformers.length === 0) {
+      setStatusNotice(`No participants have locked ${activeEvent.title} yet.`);
+      return;
+    }
+    const existingKeys = new Set(
+      draftEntries
+        .filter((e) => e.teamName.trim())
+        .map((e) => e.teamName.trim().toLowerCase())
+    );
+    const additions: TeamScoreEntry[] = [];
+    for (const lp of lockedPerformers) {
+      if (existingKeys.has(lp.teamName.trim().toLowerCase())) continue;
+      additions.push({
+        id: `locked-${activeEvent.slug}-${Date.now()}-${lp.key}`,
+        teamName: lp.teamName,
+        collegeName: lp.collegeName,
+        score: 0,
+        rank: null,
+        remarks: "",
+      });
+    }
+    if (additions.length === 0) {
+      setStatusNotice("All locked performers for this event are already loaded.");
+      return;
+    }
+    setDraftEntries((prev) => {
+      const nonEmpty = prev.filter((r) => r.teamName.trim());
+      return [...nonEmpty, ...additions];
+    });
+    setStatusNotice(`Loaded ${additions.length} locked team(s) for ${activeEvent.title}.`);
+  };
+
+  const handleAutoRankAndPreview = () => {
+    const valid = draftEntries.filter((e) => e.teamName.trim());
+    if (valid.length === 0) {
+      setStatusNotice("Enter at least one team or participant name before calculating.");
+      return;
+    }
+    const ranked = autoRankEntries(valid);
+    setDraftEntries(ranked);
+    setShowPreview(true);
+    setStatusNotice(
+      "Auto-ranked top 3 entries (1st: +30 pts, 2nd: +20 pts, 3rd: +10 pts). Review below before publishing."
+    );
+  };
+
+  const persistCurrentEvent = (published: boolean) => {
+    if (admin.role === "Coordinator" && store[activeEvent.slug]?.published) {
+      setStatusNotice(
+        `Scores for ${activeEvent.title} are already published and locked for Coordinators.`
+      );
+      return;
+    }
+    const cleaned = autoRankEntries(
+      draftEntries
+        .map((e) => ({
+          ...e,
+          teamName: e.teamName.trim(),
+          collegeName: e.collegeName.trim() || "Participating College",
+          score: Number.isFinite(Number(e.score)) ? Number(e.score) : 0,
+          remarks: e.remarks?.trim() || "",
+        }))
+        .filter((e) => e.teamName.length > 0)
+    );
+
+    if (published && cleaned.length === 0) {
+      setStatusNotice("Add at least one scored team or participant before publishing.");
+      return;
+    }
+
+    const executePersist = () => {
+      const now = new Date().toISOString();
+      const nextStore: ScoreStoreMap = {
+        ...store,
+        [activeEvent.slug]: {
+          eventSlug: activeEvent.slug,
+          published,
+          updatedAt: now,
+          publishedAt: published ? now : store[activeEvent.slug]?.publishedAt,
+          updatedBy: `${admin.name} (${admin.role})`,
+          entries: cleaned,
+        },
+      };
+      saveScoreStore(nextStore);
+      setStore(nextStore);
+      const scoreSummary = cleaned
+        .map(
+          (e) =>
+            `${e.teamName} (${e.collegeName}): ${e.score} pts${e.rank ? ` [Rank #${e.rank}]` : ""}`
+        )
+        .join("; ");
+      void recordAuditLog({
+        actorName: admin.name,
+        actorRole: admin.role,
+        action: published ? "RESULTS_PUBLISHED" : "SCORE_SAVED",
+        category: "scoring",
+        targetLabel: activeEvent.title,
+        details: `${published ? "Published" : "Saved draft"} scores for ${activeEvent.title} — ${scoreSummary}`,
+        metadata: {
+          eventSlug: activeEvent.slug,
+          eventTitle: activeEvent.title,
+          published,
+          entries: cleaned.map((e) => ({
+            teamName: e.teamName,
+            collegeName: e.collegeName,
+            score: e.score,
+            rank: e.rank,
+          })),
+        },
+      });
+      setStatusNotice(
+        published
+          ? `Published ${cleaned.length} score(s) for ${activeEvent.title}. Live on Results page.`
+          : `Saved draft for ${activeEvent.title} (${cleaned.length} entries).`
+      );
+    };
+
+    if (published) {
+      const topSummary = cleaned
+        .slice(0, 3)
+        .map((e) => `${e.rank ? `#${e.rank} ` : ""}${e.teamName} (${e.score} pts)`)
+        .join(", ");
+      requestConfirmation({
+        title: "Confirm Score Publication",
+        message: `Publish ${cleaned.length} score(s) for "${activeEvent.title}" to the live Results & Leaderboard page? (${topSummary})`,
+        confirmLabel: "Publish Live",
+        tone: "emerald",
+        onConfirm: executePersist,
+      });
+      return;
+    }
+
+    executePersist();
+  };
+
+  const handleTogglePublishEvent = (slug: string, nextPublished: boolean) => {
+    const sheet = store[slug];
+    if (!sheet || sheet.entries.length === 0) return;
+    if (admin.role === "Coordinator" && sheet.published) {
+      setStatusNotice("Published scores are locked for Coordinators. Contact Master Admin to unpublish.");
+      return;
+    }
+    const ev = eventsData.find((e) => e.slug === slug);
+    requestConfirmation({
+      title: nextPublished ? "Confirm Publish Event" : "Confirm Unpublish Event",
+      message: nextPublished
+        ? `Publish ${sheet.entries.length} score(s) for "${ev?.title ?? slug}" to the live Results page?`
+        : `Unpublish "${ev?.title ?? slug}" from the public Results page?`,
+      confirmLabel: nextPublished ? "Publish" : "Unpublish",
+      tone: nextPublished ? "emerald" : "amber",
+      onConfirm: () => {
+        const now = new Date().toISOString();
+        const nextStore: ScoreStoreMap = {
+          ...store,
+          [slug]: {
+            ...sheet,
+            published: nextPublished,
+            updatedAt: now,
+            publishedAt: nextPublished ? now : sheet.publishedAt,
+            updatedBy: `${admin.name} (${admin.role})`,
+          },
+        };
+        saveScoreStore(nextStore);
+        setStore(nextStore);
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: nextPublished ? "RESULTS_PUBLISHED" : "RESULTS_UNPUBLISHED",
+          category: "scoring",
+          targetLabel: ev?.title ?? slug,
+          details: `${nextPublished ? "Published" : "Unpublished"} ${sheet.entries.length} score(s) for ${ev?.title ?? slug}.`,
+          metadata: { eventSlug: slug, published: nextPublished, count: sheet.entries.length },
+        });
+      },
+    });
+  };
+
+  const handlePublishAllScored = () => {
+    const pendingTitles = visibleEvents
+      .filter((ev) => {
+        const sheet = store[ev.slug];
+        return Boolean(sheet && sheet.entries.length > 0 && !sheet.published);
+      })
+      .map((ev) => ev.title);
+
+    if (pendingTitles.length === 0) {
+      setStatusNotice("All scored events are already published.");
+      return;
+    }
+
+    requestConfirmation({
+      title: "Publish All Scored Events",
+      message: `Publish ${pendingTitles.length} scored event(s) to the live Results page? (${pendingTitles.join(", ")})`,
+      confirmLabel: `Publish ${pendingTitles.length} Event(s)`,
+      tone: "emerald",
+      onConfirm: () => {
+        const now = new Date().toISOString();
+        const nextStore: ScoreStoreMap = { ...store };
+        const publishedTitles: string[] = [];
+        for (const ev of visibleEvents) {
+          const sheet = nextStore[ev.slug];
+          if (sheet && sheet.entries.length > 0 && !sheet.published) {
+            nextStore[ev.slug] = {
+              ...sheet,
+              published: true,
+              updatedAt: now,
+              publishedAt: now,
+              updatedBy: `${admin.name} (${admin.role})`,
+            };
+            publishedTitles.push(ev.title);
+          }
+        }
+        saveScoreStore(nextStore);
+        setStore(nextStore);
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "RESULTS_PUBLISHED_BULK",
+          category: "scoring",
+          targetLabel: `${publishedTitles.length} Event(s)`,
+          details: `Bulk published ${publishedTitles.length} event(s): ${publishedTitles.join(", ")}.`,
+          metadata: { events: publishedTitles },
+        });
+        setStatusNotice(
+          `Published ${publishedTitles.length} additional scored event(s) to the live Results page.`
+        );
+      },
+    });
+  };
+
+  const handleClearEventScores = (slug: string) => {
+    if (!isMasterAdmin) return;
+    const ev = eventsData.find((e) => e.slug === slug);
+    requestConfirmation({
+      title: "Clear Event Scores",
+      message: `Clear all scores and unpublish "${ev?.title ?? slug}"? This cannot be undone.`,
+      confirmLabel: "Clear All Scores",
+      tone: "rose",
+      onConfirm: () => {
+        const nextStore: ScoreStoreMap = { ...store };
+        delete nextStore[slug];
+        saveScoreStore(nextStore);
+        setStore(nextStore);
+        if (slug === activeEvent.slug) {
+          setDraftEntries([createBlankEntry()]);
+        }
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "SCORES_CLEARED",
+          category: "scoring",
+          targetLabel: ev?.title ?? slug,
+          details: `Master Admin cleared all scores for ${ev?.title ?? slug}.`,
+          metadata: { eventSlug: slug },
+        });
+        setStatusNotice(`Cleared all scores for ${ev?.title ?? slug}.`);
+      },
+    });
+  };
+
+  const filteredTeams = useMemo(() => {
+    const q = teamSearch.trim().toLowerCase();
+    if (!q) return allTeams;
+    return allTeams.filter((t) => {
+      const membersStr = t.members
+        .map((m) => `${m.fullName} ${m.participantId}`)
+        .join(" ")
+        .toLowerCase();
+      const eventsStr = t.selectedEvents.join(" ").toLowerCase();
+      return (
+        t.teamName.toLowerCase().includes(q) ||
+        t.collegeName.toLowerCase().includes(q) ||
+        t.leaderId.toLowerCase().includes(q) ||
+        membersStr.includes(q) ||
+        eventsStr.includes(q)
+      );
+    });
+  }, [allTeams, teamSearch]);
+
+  const filteredAuditLogs = useMemo(() => {
+    const q = logSearch.trim().toLowerCase();
+    return auditLogs.filter((entry) => {
+      if (logCategoryFilter !== "all" && entry.category !== logCategoryFilter) return false;
+      if (!q) return true;
+      return `${entry.actorName} ${entry.actorRole} ${entry.action} ${entry.targetLabel} ${entry.details}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [auditLogs, logCategoryFilter, logSearch]);
+
+  const openTeamEditor = (team: TeamRecord) => {
+    setEditingTeam(team);
+    setTeamEditName(team.teamName);
+    setTeamEditEvents(
+      team.selectedEvents.filter((slug) =>
+        eventsData.some((ev) => ev.slug === slug && ev.mode !== "solo")
+      )
+    );
+    setTeamEditMemberId("");
+    setTeamEditMemberEmail("");
+    setTeamEditError(null);
+  };
+
+  const handleSaveTeamMasterEdit = () => {
+    if (!editingTeam || !isMasterAdmin) return;
+    requestConfirmation({
+      title: "Confirm Team Modifications",
+      message: `Save changes to team "${teamEditName.trim() || editingTeam.teamName}" (${teamEditEvents.length} team event(s))?`,
+      confirmLabel: "Save Team Changes",
+      tone: "emerald",
+      onConfirm: async () => {
+        setTeamEditBusy(true);
+        setTeamEditError(null);
+        let latest = editingTeam;
+
+        if (teamEditName.trim() && teamEditName.trim() !== latest.teamName) {
+          const res = await renameTeam(latest, teamEditName.trim());
+          if (!res.ok) {
+            setTeamEditError(res.error);
+            setTeamEditBusy(false);
+            return;
+          }
+          latest = res.team;
+        }
+
+        const updated = await updateTeamSelectedEvents(latest, teamEditEvents);
+        setAllTeams((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+        setEditingTeam(updated);
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "TEAM_MASTER_UPDATED",
+          category: "team",
+          targetLabel: `${updated.teamName} (${updated.id})`,
+          details: `Master Admin updated team "${updated.teamName}" (${updated.selectedEvents.length} team event(s): ${updated.selectedEvents.join(", ") || "None"}).`,
+          metadata: {
+            teamId: updated.id,
+            teamName: updated.teamName,
+            selectedEvents: updated.selectedEvents,
+          },
+        });
+        setStatusNotice(`Updated team "${updated.teamName}".`);
+        setTeamEditBusy(false);
+        setEditingTeam(null);
+      },
+    });
+  };
+
+  const handleMasterAddTeamMember = async () => {
+    if (!editingTeam || !isMasterAdmin) return;
+    const pid = teamEditMemberId.trim().toUpperCase();
+    const email = teamEditMemberEmail.trim().toLowerCase();
+    if (!pid || !email) {
+      setTeamEditError("Enter both TRACES Participant ID and registered Gmail ID.");
+      return;
+    }
+    setTeamEditBusy(true);
+    setTeamEditError(null);
+    const lookup = await lookupParticipantById(pid, email);
+    if (!lookup.ok) {
+      setTeamEditError(lookup.error);
+      setTeamEditBusy(false);
+      return;
+    }
+    setTeamEditBusy(false);
+    requestConfirmation({
+      title: "Confirm Add Team Member",
+      message: `Add ${lookup.participant.fullName} (${lookup.participant.participantId}) to team "${editingTeam.teamName}"?`,
+      confirmLabel: "Add Member",
+      tone: "emerald",
+      onConfirm: async () => {
+        setTeamEditBusy(true);
+        const res = await addMemberToTeam(editingTeam, lookup.participant);
+        if (!res.ok) {
+          setTeamEditError(res.error);
+          setTeamEditBusy(false);
+          return;
+        }
+        setAllTeams((prev) => prev.map((t) => (t.id === res.team.id ? res.team : t)));
+        setEditingTeam(res.team);
+        setTeamEditMemberId("");
+        setTeamEditMemberEmail("");
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "TEAM_MEMBER_ADDED",
+          category: "team",
+          targetLabel: `${res.team.teamName} (${res.team.id})`,
+          details: `Master Admin added ${lookup.participant.fullName} (${lookup.participant.participantId}) to team "${res.team.teamName}".`,
+          metadata: { teamId: res.team.id, addedMemberId: lookup.participant.participantId },
+        });
+        setTeamEditBusy(false);
+      },
+    });
+  };
+
+  const handleMasterRemoveTeamMember = (memberId: string) => {
+    if (!editingTeam || !isMasterAdmin) return;
+    requestConfirmation({
+      title: "Confirm Remove Member",
+      message: `Remove ${memberId} from team "${editingTeam.teamName}"?`,
+      confirmLabel: "Remove Member",
+      tone: "rose",
+      onConfirm: async () => {
+        setTeamEditBusy(true);
+        setTeamEditError(null);
+        const res = await removeMemberFromTeam(editingTeam, memberId);
+        if (!res.ok) {
+          setTeamEditError(res.error);
+          setTeamEditBusy(false);
+          return;
+        }
+        setAllTeams((prev) => prev.map((t) => (t.id === res.team.id ? res.team : t)));
+        setEditingTeam(res.team);
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "TEAM_MEMBER_REMOVED",
+          category: "team",
+          targetLabel: `${res.team.teamName} (${res.team.id})`,
+          details: `Master Admin removed ${memberId} from team "${res.team.teamName}".`,
+          metadata: { teamId: res.team.id, removedMemberId: memberId },
+        });
+        setTeamEditBusy(false);
+      },
+    });
+  };
+
+  const handleMasterDisbandTeam = (team: TeamRecord) => {
+    if (!isMasterAdmin) return;
+    requestConfirmation({
+      title: "Confirm Disband Team",
+      message: `Disband team "${team.teamName}" (${team.members.length} member(s))? This deletes the team permanently.`,
+      confirmLabel: "Disband Team",
+      tone: "rose",
+      onConfirm: async () => {
+        const res = await disbandTeam(team);
+        if (!res.ok) {
+          setStatusNotice(res.error);
+          return;
+        }
+        setAllTeams((prev) => prev.filter((t) => t.id !== team.id));
+        if (editingTeam?.id === team.id) setEditingTeam(null);
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "TEAM_DISBANDED",
+          category: "team",
+          targetLabel: `${team.teamName} (${team.id})`,
+          details: `Master Admin disbanded team "${team.teamName}" (${team.members.length} member(s)).`,
+          metadata: { teamId: team.id, teamName: team.teamName },
+        });
+        setStatusNotice(`Disbanded team "${team.teamName}".`);
+      },
+    });
+  };
+
+  return (
+    <>
+    <main className="relative z-20 min-h-screen w-full bg-[#090d16] px-3 pt-20 pb-20 text-slate-100 antialiased sm:px-5 lg:px-6">
+      <div className="w-full space-y-3">
+        {/* Dark SaaS Top Bar (hidden in Master Control) */}
+        {!isMasterAdmin ? (
+        <section className="rounded-xl border border-slate-800 bg-slate-900/95 px-4 py-3 shadow-xl">
+          <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+              <div>
+                {admin.role !== "Coordinator" ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
+                        isMasterAdmin
+                          ? "bg-amber-500/15 text-amber-300 ring-amber-500/35"
+                          : "bg-indigo-500/15 text-indigo-300 ring-indigo-500/30"
+                      }`}
+                    >
+                      {admin.role}
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      Signed in as <strong className="text-slate-200">{admin.name}</strong>
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
+                        isSupabaseConfigured()
+                          ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/30"
+                          : "bg-slate-800 text-slate-400 ring-slate-700"
+                      }`}
+                    >
+                      {isSupabaseConfigured() ? "Supabase Connected" : "Local Storage"}
+                    </span>
+                  </div>
+                ) : null}
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
+                    {isMasterAdmin
+                      ? "Master Control"
+                      : admin.role === "Coordinator"
+                        ? `Welcome, ${admin.name}`
+                        : `${admin.role} Portal — Scoring & Results`}
+                  </h1>
+                  {admin.role === "Coordinator"
+                    ? visibleEvents.map((ev) => (
+                        <span
+                          key={ev.slug}
+                          className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-indigo-500/35 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-200"
+                        >
+                          <span className="font-bold text-white">{ev.title}</span>
+                          <span className="text-slate-400">·</span>
+                          <span>Day {ev.day}</span>
+                          <span className="text-slate-400">·</span>
+                          <span className="text-sky-300">{formatTimeRange(ev)}</span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                              ev.mode === "solo"
+                                ? "bg-sky-500/20 text-sky-300"
+                                : "bg-amber-500/20 text-amber-300"
+                            }`}
+                          >
+                            {ev.mode === "solo" ? "Solo Event" : "Team Event"}
+                          </span>
+                        </span>
+                      ))
+                    : null}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <button
+                type="button"
+                onClick={handlePublishAllScored}
+                className="col-span-2 inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 sm:col-span-1 sm:h-9"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>Publish All Scored</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigatePage("results")}
+                className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 sm:h-9"
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                <span>View Leaderboard</span>
+              </button>
+            </div>
+          </div>
+        </section>
+        ) : null}
+
+        {/* Segmented Navigation Tabs */}
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setTab("participants")}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+              tab === "participants"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            <span>
+              {isCoordinatorTeamOnly
+                ? `Teams (${visibleTeams.length})`
+                : `Participants (${unifiedParticipants.length})`}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("score")}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+              tab === "score"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+            }`}
+          >
+            <Award className="h-4 w-4" />
+            <span>Score Events ({visibleEvents.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("registered")}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+              tab === "registered"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+            }`}
+          >
+            <Building2 className="h-4 w-4" />
+            <span>Colleges ({stats.totalColleges})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("overview")}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+              tab === "overview"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+            }`}
+          >
+            <Trophy className="h-4 w-4" />
+            <span>
+              Leaderboard &amp; Publish ({stats.publishedCount}/{visibleEvents.length})
+            </span>
+          </button>
+          {isMasterAdmin ? (
+            <button
+              type="button"
+              onClick={async () => {
+                setTab("logs");
+                setLogsLoading(true);
+                const fresh = await fetchAuditLogsFromSupabase();
+                setAuditLogs(fresh);
+                setLogsLoading(false);
+              }}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                tab === "logs"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              <History className="h-4 w-4" />
+              <span>Activity Logs ({auditLogs.length})</span>
+            </button>
+          ) : null}
+        </div>
+
+        {tab === "participants" ? (
+          <section className="space-y-3">
+            <div className="flex flex-col gap-2.5 rounded-xl border border-slate-800 bg-slate-900/95 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <h2 className="text-sm font-bold text-white sm:text-base">
+                    Participants &amp; Selected Events
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    All registered participants, their details, selected events &amp; time clashes.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void syncAllFromSupabase();
+                    if (isMasterAdmin) void fetchLiveParticipants();
+                  }}
+                  disabled={sheetLoading}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:opacity-60"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${sheetLoading ? "animate-spin" : ""}`} />
+                  <span>{sheetLoading ? "Syncing..." : "Refresh Data"}</span>
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                  {isCoordinatorSoloOnly ? (
+                    <span className="inline-flex items-center rounded-lg border border-sky-500/35 bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-300">
+                      Solo Event Participants ({unifiedParticipants.filter((p) => !isRowInTeam(p)).length})
+                    </span>
+                  ) : isCoordinatorTeamOnly ? (
+                    <span className="inline-flex items-center rounded-lg border border-amber-500/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
+                      Registered Teams ({visibleTeams.length})
+                    </span>
+                  ) : (
+                    <div
+                      role="group"
+                      aria-label="Classify Solo or Teams"
+                      className="inline-flex items-center rounded-lg border border-slate-800 bg-slate-950 p-0.5"
+                    >
+                      {(
+                        [
+                          { id: "all", label: `All (${unifiedParticipants.length})` },
+                          {
+                            id: "solo",
+                            label: `Solo (${unifiedParticipants.filter((p) => !isRowInTeam(p)).length})`,
+                          },
+                          { id: "team", label: `Teams (${visibleTeams.length})` },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setParticipantModeFilter(m.id)}
+                          className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${
+                            participantModeFilter === m.id
+                              ? m.id === "solo"
+                                ? "bg-sky-600 text-white"
+                                : m.id === "team"
+                                  ? "bg-amber-600 text-white"
+                                  : "bg-indigo-600 text-white"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="relative w-full lg:w-80">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={participantSearch}
+                    onChange={(e) => setParticipantSearch(e.target.value)}
+                    placeholder="Search ID, name, college, dept, or event..."
+                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 pr-3 pl-9 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {sheetError ? (
+                <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                  {sheetError}
+                </p>
+              ) : null}
+              {statusNotice ? (
+                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+                  {statusNotice}
+                </p>
+              ) : null}
+            </div>
+
+            {participantModeFilter === "team" ? (
+              (() => {
+                const q = participantSearch.trim().toLowerCase();
+                const teamsList = visibleTeams.filter((t) => {
+                  if (participantFilter === "locked" && !t.isLocked) return false;
+                  if (participantFilter === "unlocked" && t.isLocked) return false;
+                  if (!q) return true;
+                  const membersStr = t.members
+                    .map((m) => `${m.fullName} ${m.participantId}`)
+                    .join(" ")
+                    .toLowerCase();
+                  return `${t.teamName} ${t.collegeName} ${t.leaderId} ${membersStr} ${t.selectedEvents.join(" ")}`
+                    .toLowerCase()
+                    .includes(q);
+                });
+
+                if (teamsList.length === 0) {
+                  return (
+                    <div className="rounded-2xl border border-slate-800 bg-slate-900/95 p-8 text-center text-sm text-slate-400">
+                      No teams match the current filter.
+                    </div>
+                  );
+                }
+
+                if (admin.role === "Coordinator") {
+                  return (
+                    <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 shadow-lg">
+                      <div className="admin-scrollbar overflow-x-auto">
+                        <table className="w-full min-w-[720px] border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-800 bg-slate-950/90 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                              <th className="w-10 px-3 py-2.5 text-center">#</th>
+                              <th className="px-3 py-2.5">Team Name</th>
+                              <th className="px-3 py-2.5">Team Members</th>
+                              <th className="px-3 py-2.5">College Name</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/80">
+                            {teamsList.map((team, idx) => (
+                              <tr key={team.id} className="transition hover:bg-slate-800/35">
+                                <td className="px-3 py-2.5 text-center font-mono text-[11px] text-slate-500">
+                                  {idx + 1}
+                                </td>
+                                <td className="px-3 py-2.5 font-semibold text-white">
+                                  {team.teamName}
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {team.members.map((m) => (
+                                      <span
+                                        key={m.participantId}
+                                        className="inline-flex items-center gap-1 rounded-md border border-slate-800 bg-slate-950/80 px-2 py-0.5 text-[11px] text-slate-200"
+                                      >
+                                        <span className="font-medium">{m.fullName}</span>
+                                        <span className="font-mono text-[10px] text-slate-400">
+                                          ({m.participantId})
+                                        </span>
+                                        {m.role === "leader" ? (
+                                          <Crown className="h-3 w-3 text-amber-300" />
+                                        ) : null}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </td>
+                                <td className="max-w-[240px] truncate px-3 py-2.5 text-indigo-300">
+                                  {team.collegeName}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 shadow-lg">
+                    <div className="admin-scrollbar overflow-x-auto">
+                      <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-800 bg-slate-950/90 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                            <th className="w-10 px-3 py-2.5 text-center">#</th>
+                            <th className="px-3 py-2.5">Team Name</th>
+                            <th className="px-3 py-2.5">College</th>
+                            <th className="px-3 py-2.5">Leader</th>
+                            <th className="px-3 py-2.5 text-center">Members</th>
+                            <th className="px-3 py-2.5">Team Events</th>
+                            {isMasterAdmin ? (
+                              <th className="px-3 py-2.5 text-right">Actions</th>
+                            ) : null}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/80">
+                          {teamsList.map((team, idx) => (
+                            <tr key={team.id} className="transition hover:bg-slate-800/40">
+                              <td className="px-3 py-2.5 text-center font-mono text-[11px] text-slate-500">
+                                {idx + 1}
+                              </td>
+                              <td className="px-3 py-2.5 font-semibold text-white">
+                                {team.teamName}
+                              </td>
+                                  <td className="max-w-[220px] truncate px-3 py-2.5 text-indigo-300">
+                                    {team.collegeName}
+                                  </td>
+                                  <td className="px-3 py-2.5 font-mono text-[11px] text-slate-300">
+                                    {team.leaderId}
+                                  </td>
+                                  <td className="px-3 py-2.5 text-center">
+                                    <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300">
+                                      {team.members.length}
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-2.5">
+                                    {(() => {
+                                      const teamOnlySlugs = team.selectedEvents.filter((slug) => {
+                                        const ev = eventsData.find((e) => e.slug === slug);
+                                        return Boolean(ev && ev.mode !== "solo");
+                                      });
+                                      return (
+                                        <div className="flex max-w-[260px] flex-wrap gap-1">
+                                          {teamOnlySlugs.length > 0 ? (
+                                            teamOnlySlugs.map((slug) => {
+                                              const ev = eventsData.find((e) => e.slug === slug);
+                                              return (
+                                                <span
+                                                  key={slug}
+                                                  className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-500/30"
+                                                >
+                                                  {ev?.title ?? slug}
+                                                </span>
+                                              );
+                                            })
+                                          ) : (
+                                            <span className="text-[11px] text-slate-500">None</span>
+                                          )}
+                                        </div>
+                                      );
+                                    })()}
+                                  </td>
+                                  {isMasterAdmin ? (
+                                    <td
+                                      className="px-3 py-2.5 text-right whitespace-nowrap"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <div className="inline-flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => openTeamEditor(team)}
+                                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/25"
+                                        >
+                                          <Edit3 className="h-3 w-3" />
+                                          <span>Manage</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleMasterDisbandTeam(team)}
+                                          title="Disband Team"
+                                          className="inline-flex h-7 cursor-pointer items-center rounded-md border border-rose-500/35 bg-rose-500/10 px-2 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20"
+                                        >
+                                          <Trash2 className="h-3 w-3" />
+                                        </button>
+                                      </div>
+                                    </td>
+                                  ) : null}
+                                </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : filteredParticipants.length === 0 ? (
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/95 p-8 text-center text-sm text-slate-400">
+                No participants match the current filter.
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 shadow-lg">
+                <div className="admin-scrollbar overflow-x-auto">
+                  <table className="w-full min-w-[700px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-800 bg-slate-950/90 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                        <th className="w-10 px-3 py-3 text-center">#</th>
+                        <th className="px-3 py-3">TRACES ID</th>
+                        <th className="px-3 py-3">Participant Name</th>
+                        <th className="px-3 py-3">College Name</th>
+                        {admin.role !== "Coordinator" ? (
+                          <>
+                            <th className="px-3 py-3">Mobile</th>
+                            <th className="px-3 py-3">Selected Events</th>
+                          </>
+                        ) : null}
+                        <th className="px-3 py-3">Status</th>
+                        {admin.role !== "Coordinator" ? (
+                          <th className="px-3 py-3 text-right">Actions</th>
+                        ) : null}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/80">
+                      {filteredParticipants.map((row, idx) => (
+                        <tr key={row.participantId} className="transition hover:bg-slate-800/35">
+                          <td className="px-3 py-2.5 text-center font-mono text-[11px] text-slate-500">
+                            {idx + 1}
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">
+                            <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-200">
+                              {row.participantId}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 font-semibold text-white">
+                            {row.fullName}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <p className="max-w-[260px] truncate font-medium text-indigo-300">
+                              {row.collegeName}
+                            </p>
+                            {(row.department || row.yearOfStudy) && (
+                              <p className="text-[11px] text-slate-400">
+                                {row.department}
+                                {row.yearOfStudy ? ` · ${row.yearOfStudy}` : ""}
+                              </p>
+                            )}
+                          </td>
+                          {admin.role !== "Coordinator" ? (
+                            <>
+                              <td className="px-3 py-2.5 font-mono text-[11px] text-slate-300 whitespace-nowrap">
+                                {row.maskedMobile}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <div className="flex max-w-[280px] flex-wrap gap-1">
+                                  {row.lockedSlugs.length > 0 ? (
+                                    row.lockedSlugs.map((slug) => {
+                                      const ev = eventsData.find((e) => e.slug === slug);
+                                      const isSoloEv = ev?.mode === "solo";
+                                      return (
+                                        <button
+                                          key={slug}
+                                          type="button"
+                                          onClick={() => {
+                                            setSelectedSlug(slug);
+                                            setTab("score");
+                                          }}
+                                          className="inline-flex cursor-pointer items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25"
+                                        >
+                                          <span className="max-w-[120px] truncate">
+                                            {ev?.title ?? slug}
+                                          </span>
+                                          <span
+                                            className={`rounded px-1 text-[9px] font-bold uppercase ${
+                                              isSoloEv
+                                                ? "bg-sky-500/20 text-sky-300"
+                                                : "bg-amber-500/20 text-amber-300"
+                                            }`}
+                                          >
+                                            {isSoloEv ? "S" : "T"}
+                                          </span>
+                                        </button>
+                                      );
+                                    })
+                                  ) : (
+                                    <span className="text-[11px] text-slate-500">None</span>
+                                  )}
+                                </div>
+                              </td>
+                            </>
+                          ) : null}
+                          <td className="px-3 py-2.5 whitespace-nowrap">
+                            {row.isLocked ? (
+                              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                                <Lock className="h-3 w-3" /> Locked
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-500/30">
+                                Not Locked
+                              </span>
+                            )}
+                          </td>
+                          {admin.role !== "Coordinator" ? (
+                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => openParticipantEditor(row)}
+                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                                <span>{isMasterAdmin ? "View / Edit" : "View"}</span>
+                              </button>
+                            </td>
+                          ) : null}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
+        ) : tab === "score" ? (
+          <div className="grid gap-5 lg:grid-cols-12">
+            {/* Event Picker Rail (hidden when Coordinator has only 1 assigned event) */}
+            {!(admin.role === "Coordinator" && visibleEvents.length <= 1) ? (
+            <>
+            {/* Mobile Event Dropdown */}
+            <div className="rounded-xl border border-slate-800 bg-slate-900 p-3.5 lg:hidden">
+              <label
+                htmlFor="admin-mobile-event"
+                className="mb-1.5 block text-xs font-semibold text-slate-300"
+              >
+                Select Event to Score
+              </label>
+              <select
+                id="admin-mobile-event"
+                value={activeEvent.slug}
+                onChange={(e) => setSelectedSlug(e.target.value)}
+                className="h-10 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-medium text-white focus:border-indigo-500 focus:outline-none"
+              >
+                {visibleEvents.map((ev) => {
+                  const sheet = store[ev.slug];
+                  const stateLabel = sheet?.published
+                    ? "Live"
+                    : (sheet?.entries.length ?? 0) > 0
+                      ? "Draft"
+                      : "Empty";
+                  return (
+                    <option key={ev.slug} value={ev.slug}>
+                      {ev.title} (Day {ev.day} · {stateLabel})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            {/* Desktop Left Event Picker Rail (Day 1 & Day 2 Format) */}
+            <aside className="hidden max-h-[74vh] flex-col rounded-2xl border border-slate-800 bg-slate-900/95 p-3 lg:col-span-4 lg:flex">
+              <div className="mb-2.5 flex items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "All Days" },
+                    { id: 1, label: "Day 1" },
+                    { id: 2, label: "Day 2" },
+                  ] as const
+                ).map((d) => (
+                  <button
+                    key={String(d.id)}
+                    type="button"
+                    onClick={() => setScoreDayFilter(d.id)}
+                    className={`flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
+                      scoreDayFilter === d.id
+                        ? "bg-indigo-600 text-white"
+                        : "border border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative mb-3">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search event or club..."
+                  className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 pr-3 pl-9 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="admin-scrollbar flex-1 space-y-3 overflow-y-auto pr-1">
+                {[
+                  { day: 1 as const, label: "Day 1 Events", items: day1ScoreEvents },
+                  { day: 2 as const, label: "Day 2 Events", items: day2ScoreEvents },
+                ]
+                  .filter((group) => group.items.length > 0)
+                  .map((group) => (
+                    <div key={group.day} className="space-y-1.5">
+                      <p className="px-1 text-[11px] font-bold tracking-wider text-indigo-300 uppercase">
+                        {group.label} ({group.items.length})
+                      </p>
+                      {group.items.map((ev) => {
+                        const sheet = store[ev.slug];
+                        const isActive = ev.slug === activeEvent.slug;
+                        const count = sheet?.entries.length ?? 0;
+                        const lockedCount = getLockedPerformersForEvent(lockedDb, ev.slug).length;
+                        const badge = sheet?.published
+                          ? { label: "Live", cls: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30" }
+                          : count > 0
+                            ? { label: "Draft", cls: "bg-amber-500/15 text-amber-300 ring-amber-500/30" }
+                            : { label: "Empty", cls: "bg-slate-800 text-slate-400 ring-slate-700" };
+
+                        return (
+                          <button
+                            key={ev.slug}
+                            type="button"
+                            onClick={() => setSelectedSlug(ev.slug)}
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition ${
+                              isActive
+                                ? "border-indigo-500 bg-indigo-500/15 text-white"
+                                : "border-slate-800/80 bg-slate-950/60 text-slate-300 hover:border-slate-700 hover:bg-slate-800/60"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold">{ev.title}</p>
+                              <p className="truncate text-[11px] text-slate-400">
+                                {formatTimeRange(ev)} · {ev.club ?? "General"} · {lockedCount} locked · {count} scored
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold ring-1 ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+              </div>
+            </aside>
+            </>
+            ) : null}
+
+            {/* Right Scoring Workspace */}
+            <section
+              className={`flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:p-6 ${
+                admin.role === "Coordinator" && visibleEvents.length <= 1
+                  ? "lg:col-span-12"
+                  : "lg:col-span-8"
+              }`}
+            >
+              <div className="flex flex-col gap-3 border-b border-slate-800 pb-4 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
+                      <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      Day {activeEvent.day} · {formatTimeRange(activeEvent)} ·{" "}
+                      {activeEvent.club ?? "Event"} ·{" "}
+                      {activeEvent.mode === "solo" ? "Solo" : "Team"}
+                    </span>
+                    {activeSheet?.published ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                        <CheckCircle2 className="h-3 w-3" /> Published Live
+                      </span>
+                    ) : (
+                      <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-500/30">
+                        Draft
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-1 text-xl font-bold text-white sm:text-2xl">
+                    {activeEvent.title}
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                  <button
+                    type="button"
+                    disabled={isCoordinatorPublishedLocked}
+                    onClick={handleSyncLockedPerformers}
+                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
+                  >
+                    <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Locked ({lockedPerformers.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isCoordinatorPublishedLocked}
+                    onClick={handleAutoRankAndPreview}
+                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Auto-Rank</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isCoordinatorPublishedLocked}
+                    onClick={handleAddRow}
+                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
+                  >
+                    <Plus className="h-3.5 w-3.5 shrink-0" />
+                    <span>Add Row</span>
+                  </button>
+                </div>
+              </div>
+
+              {isCoordinatorPublishedLocked ? (
+                <div className="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-200">
+                  <Lock className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span>
+                    Published &amp; Locked: Scores for {activeEvent.title} have been published. Coordinators cannot edit or unpublish published scores — contact Master Admin for changes.
+                  </span>
+                </div>
+              ) : null}
+
+              {statusNotice ? (
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-300">
+                  {statusNotice}
+                </div>
+              ) : null}
+
+              {/* Single-Row Scoring Table with Expandable Team Members */}
+              <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/80">
+                <div className="admin-scrollbar overflow-x-auto">
+                  <table className="w-full min-w-[860px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-800 bg-slate-900/90 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                        <th className="w-10 px-3 py-2.5 text-center">#</th>
+                        <th className="px-3 py-2.5">
+                          {activeEvent.mode === "solo" ? "Participant" : "Team Name"}
+                        </th>
+                        <th className="px-3 py-2.5">College</th>
+                        {activeEvent.mode !== "solo" ? (
+                          <th className="px-3 py-2.5">Team Members</th>
+                        ) : null}
+                        <th className="w-24 px-3 py-2.5">Score</th>
+                        <th className="w-28 px-3 py-2.5 text-center">Auto Place</th>
+                        <th className="px-3 py-2.5">Remarks / Rubrics</th>
+                        <th className="w-12 px-2 py-2.5 text-center">Del</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/80">
+                      {draftEntries.map((row, idx) => {
+                        const cleanName = row.teamName.trim().toLowerCase();
+                        const matchedTeam = allTeams.find(
+                          (t) => t.teamName.trim().toLowerCase() === cleanName
+                        );
+                        const matchedPerformer = lockedPerformers.find(
+                          (lp) => lp.teamName.trim().toLowerCase() === cleanName
+                        );
+                        const rowMembers: Array<{ name: string; collegeName: string }> =
+                          matchedTeam
+                            ? matchedTeam.members.map((m) => ({
+                                name: m.fullName,
+                                collegeName:
+                                  participantById.get(m.participantId.trim().toUpperCase())
+                                    ?.collegeName ?? matchedTeam.collegeName,
+                              }))
+                            : (matchedPerformer?.members ?? []).map((m) => ({
+                                name: m.fullName,
+                                collegeName: m.collegeName,
+                              }));
+                        const isExpanded = expandedScoreEntryId === row.id;
+                        const autoRank = liveRankMap.get(row.id) ?? null;
+                        const pill =
+                          autoRank === 1
+                            ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                            : autoRank === 2
+                              ? "border-slate-400/40 bg-slate-400/15 text-slate-200"
+                              : autoRank === 3
+                                ? "border-orange-400/40 bg-orange-500/15 text-orange-300"
+                                : "border-slate-800 bg-slate-900 text-slate-500";
+
+                        return (
+                          <Fragment key={row.id}>
+                            <tr className="transition hover:bg-slate-900/50">
+                              <td className="px-3 py-2 text-center font-mono text-[11px] text-slate-500">
+                                {idx + 1}
+                              </td>
+                              <td className="px-3 py-2">
+                                <input
+                                  type="text"
+                                  disabled={isCoordinatorPublishedLocked}
+                                  value={row.teamName}
+                                  onChange={(e) => updateEntry(row.id, "teamName", e.target.value)}
+                                  placeholder={
+                                    activeEvent.mode === "solo" ? "Participant" : "Team name"
+                                  }
+                                  className="h-8 w-full min-w-[140px] rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                />
+                              </td>
+                              <td className="px-3 py-2">
+                                <input
+                                  type="text"
+                                  disabled={isCoordinatorPublishedLocked}
+                                  value={row.collegeName}
+                                  onChange={(e) =>
+                                    updateEntry(row.id, "collegeName", e.target.value)
+                                  }
+                                  placeholder="College name"
+                                  className="h-8 w-full min-w-[160px] rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                />
+                              </td>
+                              {activeEvent.mode !== "solo" ? (
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  {rowMembers.length > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedScoreEntryId((prev) =>
+                                          prev === row.id ? null : row.id
+                                        )
+                                      }
+                                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-sky-500/35 bg-sky-500/10 px-2.5 text-[11px] font-semibold text-sky-300 transition hover:bg-sky-500/20"
+                                    >
+                                      {isExpanded ? (
+                                        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                                      ) : (
+                                        <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                                      )}
+                                      <span>
+                                        {rowMembers.length}{" "}
+                                        {rowMembers.length === 1 ? "Member" : "Members"}
+                                      </span>
+                                    </button>
+                                  ) : (
+                                    <span className="text-[11px] text-slate-500">—</span>
+                                  )}
+                                </td>
+                              ) : null}
+                              <td className="px-3 py-2">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={0.5}
+                                  disabled={isCoordinatorPublishedLocked}
+                                  value={row.score}
+                                  onChange={(e) =>
+                                    updateEntry(row.id, "score", Number(e.target.value) || 0)
+                                  }
+                                  className="h-8 w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-semibold text-amber-300 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                />
+                              </td>
+                              <td className="px-3 py-2 text-center">
+                                <div
+                                  className={`inline-flex h-8 min-w-[82px] items-center justify-center rounded-md border px-2 text-[11px] font-semibold ${pill}`}
+                                >
+                                  {autoRank === 1
+                                    ? "1st (+30)"
+                                    : autoRank === 2
+                                      ? "2nd (+20)"
+                                      : autoRank === 3
+                                        ? "3rd (+10)"
+                                        : "—"}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2">
+                                <input
+                                  type="text"
+                                  disabled={isCoordinatorPublishedLocked}
+                                  value={row.remarks ?? ""}
+                                  onChange={(e) => updateEntry(row.id, "remarks", e.target.value)}
+                                  placeholder="Rubrics / note"
+                                  className="h-8 w-full min-w-[140px] rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                />
+                              </td>
+                              <td className="px-2 py-2 text-center">
+                                <button
+                                  type="button"
+                                  disabled={isCoordinatorPublishedLocked}
+                                  onClick={() => handleRemoveRow(row.id)}
+                                  aria-label="Remove entry"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-slate-400 transition hover:border-rose-500/50 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-45"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+
+                            {isExpanded && rowMembers.length > 0 ? (
+                              <tr className="bg-slate-900/70">
+                                <td
+                                  colSpan={activeEvent.mode !== "solo" ? 8 : 7}
+                                  className="px-4 py-2.5"
+                                >
+                                  <div className="flex flex-wrap gap-2">
+                                    {rowMembers.map((m, mIdx) => (
+                                      <div
+                                        key={`${row.id}-m-${mIdx}`}
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-1.5 text-xs"
+                                      >
+                                        <span className="font-semibold text-white">{m.name}</span>
+                                        <span className="text-slate-500">·</span>
+                                        <span className="text-indigo-300">{m.collegeName}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </td>
+                              </tr>
+                            ) : null}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Calculated Preview Panel before Publishing */}
+              {showPreview && calculatedPreview.length > 0 ? (
+                <div className="rounded-xl border border-indigo-500/35 bg-indigo-950/25 p-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-indigo-500/20 pb-2.5">
+                    <p className="text-xs font-semibold text-indigo-300">
+                      Calculated Event Standings Preview (Not Live Until Published)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowPreview(false)}
+                      className="cursor-pointer text-xs text-slate-400 hover:text-white"
+                    >
+                      Hide
+                    </button>
+                  </div>
+                  <ul className="mt-3 space-y-2">
+                    {calculatedPreview.map((entry) => (
+                      <li
+                        key={entry.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-amber-400">
+                            {entry.rank ? `#${entry.rank}` : "—"}
+                          </span>
+                          <span className="font-semibold text-white">{entry.teamName}</span>
+                          <span className="text-slate-400">· {entry.collegeName || "College"}</span>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-slate-300">Score: {entry.score}</span>
+                          {entry.rank ? (
+                            <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
+                              +{RANK_POINTS[entry.rank]} pts
+                            </span>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {/* Action Bar */}
+              <div className="flex flex-col gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-slate-400">
+                  {activeSheet?.updatedBy
+                    ? `Last updated by ${activeSheet.updatedBy}`
+                    : "Not saved yet — enter scores, preview, and publish."}
+                </p>
+
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                  <button
+                    type="button"
+                    disabled={isCoordinatorPublishedLocked}
+                    onClick={() => persistCurrentEvent(false)}
+                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <Save className="h-4 w-4 text-slate-300" />
+                    <span>Save Draft</span>
+                  </button>
+
+                  {activeSheet?.published && admin.role !== "Coordinator" ? (
+                    <button
+                      type="button"
+                      onClick={() => persistCurrentEvent(false)}
+                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/15 px-4 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25"
+                    >
+                      <EyeOff className="h-4 w-4" />
+                      <span>Unpublish</span>
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    disabled={isCoordinatorPublishedLocked}
+                    onClick={() => persistCurrentEvent(true)}
+                    className="col-span-2 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-1"
+                  >
+                    <Send className="h-4 w-4" />
+                    <span>
+                      {isCoordinatorPublishedLocked
+                        ? "Published & Locked"
+                        : activeSheet?.published
+                          ? "Update Live"
+                          : "Publish Results"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        ) : tab === "registered" ? (
+          /* Registered Participants (College-Wise -> Multiple Teams) */
+          <section className="space-y-4">
+            <div className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div>
+                <h2 className="text-lg font-bold text-white">
+                  Confirmed &amp; Locked Colleges
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Grouped by college and teams. Tap any mission badge to jump straight to scoring.
+                </p>
+              </div>
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={collegeSearch}
+                  onChange={(e) => setCollegeSearch(e.target.value)}
+                  placeholder="Search college, team, or ID..."
+                  className="h-10 w-full rounded-lg border border-slate-700 bg-slate-950 pr-3 pl-9 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none sm:h-9"
+                />
+              </div>
+            </div>
+
+            {collegeGroups.length === 0 ? (
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/95 p-8 text-center text-sm text-slate-400">
+                No participants have confirmed &amp; locked their Mission Cart yet.
+              </div>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {collegeGroups.map((col) => (
+                  <article
+                    key={col.collegeName}
+                    className="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:p-5"
+                  >
+                    <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <GraduationCap className="h-5 w-5 shrink-0 text-indigo-400" />
+                        <div>
+                          <h3 className="text-base font-bold text-white sm:text-lg">
+                            {col.collegeName}
+                          </h3>
+                          <p className="text-xs text-slate-400">
+                            {col.teams.length} Team{col.teams.length === 1 ? "" : "s"} ·{" "}
+                            {col.totalParticipants} Participant
+                            {col.totalParticipants === 1 ? "" : "s"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      {col.teams.map((team) => (
+                        <div
+                          key={team.teamName}
+                          className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                              <Users className="h-4 w-4 text-sky-400" />
+                              <span>{team.teamName}</span>
+                            </p>
+                            <span className="text-xs font-medium text-slate-400">
+                              {team.members.length} member{team.members.length === 1 ? "" : "s"}
+                            </span>
+                          </div>
+
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {team.members.map((m) => (
+                              <span
+                                key={m.participantId}
+                                className="rounded-md border border-slate-800 bg-slate-900 px-2 py-0.5 text-xs text-slate-300"
+                              >
+                                {m.fullName}{" "}
+                                <span className="text-[11px] text-slate-500">
+                                  ({m.participantId})
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+
+                          <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-800 pt-2.5">
+                            {team.allSlugs.map((slug) => {
+                              const ev = eventsData.find((e) => e.slug === slug);
+                              return (
+                                <button
+                                  key={slug}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedSlug(slug);
+                                    setTab("score");
+                                  }}
+                                  className="cursor-pointer rounded-md bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-300 ring-1 ring-indigo-500/30 transition hover:bg-indigo-500/25"
+                                >
+                                  {ev?.title ?? slug}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : tab === "overview" ? (
+          /* Overall College Leaderboard + Day 1 / Day 2 Publish Overview */
+          <div className="space-y-6">
+            <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Trophy className="h-5 w-5 text-amber-400" />
+                  <div>
+                    <h2 className="text-lg font-bold text-white">
+                      Overall College Leaderboard (Published Results)
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Points: 1st = 30 · 2nd = 20 · 3rd = 10
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {overallLeaderboard.length === 0 ? (
+                <p className="py-4 text-sm text-slate-400">
+                  Publish at least one scored event to compute the overall college leaderboard.
+                </p>
+              ) : (
+                <div className="admin-scrollbar overflow-x-auto">
+                  <table className="w-full min-w-[540px] border-collapse text-left text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase">
+                        <th className="py-2.5 pr-3">Rank</th>
+                        <th className="py-2.5 pr-3">College</th>
+                        <th className="py-2.5 px-2 text-center">1st (×30)</th>
+                        <th className="py-2.5 px-2 text-center">2nd (×20)</th>
+                        <th className="py-2.5 px-2 text-center">3rd (×10)</th>
+                        <th className="py-2.5 pl-3 text-right">Total Points</th>
+                        <th className="py-2.5 pl-3 text-right">Event Score</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/80">
+                      {overallLeaderboard.map((row, idx) => (
+                        <tr key={row.collegeName} className="text-slate-100">
+                          <td className="py-3 pr-3 font-bold text-amber-400">#{idx + 1}</td>
+                          <td className="py-3 pr-3 font-semibold">{row.collegeName}</td>
+                          <td className="py-3 px-2 text-center text-amber-300">
+                            {row.firstCount}
+                          </td>
+                          <td className="py-3 px-2 text-center text-slate-200">
+                            {row.secondCount}
+                          </td>
+                          <td className="py-3 px-2 text-center text-orange-300">
+                            {row.thirdCount}
+                          </td>
+                          <td className="py-3 pl-3 text-right font-bold text-emerald-400">
+                            {row.trophyPoints}
+                          </td>
+                          <td className="py-3 pl-3 text-right text-slate-300">{row.totalScore}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Day 1 / Day 2 Toggle + Event-wise Publish Grid */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/95 p-4">
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  Day-Wise Events &amp; Publish Status
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Select Day 1 or Day 2 to view and publish events for that day.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {([1, 2] as const).map((dayNum) => {
+                  const dayCount = visibleEvents.filter((e) => e.day === dayNum).length;
+                  return (
+                    <button
+                      key={dayNum}
+                      type="button"
+                      onClick={() => setOverviewDayFilter(dayNum)}
+                      className={`cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                        overviewDayFilter === dayNum
+                          ? "bg-indigo-600 text-white shadow-sm"
+                          : "border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
+                      }`}
+                    >
+                      Day {dayNum} ({dayCount})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {overviewDayEvents.map((ev) => {
+                const sheet = store[ev.slug];
+                const count = sheet?.entries.length ?? 0;
+                const winner =
+                  sheet?.entries.find((e) => e.rank === 1) ??
+                  [...(sheet?.entries ?? [])].sort((a, b) => b.score - a.score)[0];
+
+                return (
+                  <article
+                    key={ev.slug}
+                    className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/95 p-4"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-400">
+                          Day {ev.day} · {ev.club ?? "Event"}
+                        </span>
+                        {sheet?.published ? (
+                          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                            Published
+                          </span>
+                        ) : count > 0 ? (
+                          <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-500/30">
+                            Draft
+                          </span>
+                        ) : (
+                          <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-400">
+                            No Scores
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-2 text-base font-bold text-white">{ev.title}</h3>
+                      {winner ? (
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-300">
+                          <Award className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                          <span className="truncate">
+                            Top: <strong className="text-white">{winner.teamName}</strong> (
+                            {winner.score} pts)
+                          </span>
+                        </p>
+                      ) : (
+                        <p className="mt-1.5 text-xs text-slate-500">No scores entered yet.</p>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex items-center gap-2 border-t border-slate-800 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSlug(ev.slug);
+                          setTab("score");
+                        }}
+                        className="flex-1 cursor-pointer rounded-lg border border-slate-700 bg-slate-800 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                      >
+                        {admin.role === "Coordinator" && sheet?.published
+                          ? "View Scores"
+                          : "Score / Edit"}
+                      </button>
+                      {count > 0 ? (
+                        admin.role === "Coordinator" && sheet?.published ? (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300">
+                            <Lock className="h-3.5 w-3.5" /> Locked
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePublishEvent(ev.slug, !sheet?.published)}
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                              sheet?.published
+                                ? "border border-amber-500/35 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                                : "bg-emerald-600 text-white hover:bg-emerald-500"
+                            }`}
+                          >
+                            {sheet?.published ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5" /> Unpublish
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3.5 w-3.5" /> Publish
+                              </>
+                            )}
+                          </button>
+                        )
+                      ) : null}
+                      {isMasterAdmin && sheet && sheet.entries.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => handleClearEventScores(ev.slug)}
+                          title="Master Admin: Clear all scores for this event"
+                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        ) : tab === "logs" && isMasterAdmin ? (
+          <section className="space-y-3">
+            <div className="flex flex-col gap-2.5 rounded-xl border border-slate-800 bg-slate-900/95 px-4 py-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <h2 className="text-sm font-bold text-white sm:text-base">
+                    Master Activity &amp; Audit Logs ({filteredAuditLogs.length})
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    Chronological terminal log of scoring, publishing, team changes &amp; cart edits.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={logsLoading}
+                  onClick={async () => {
+                    setLogsLoading(true);
+                    const fresh = await fetchAuditLogsFromSupabase();
+                    setAuditLogs(fresh);
+                    setLogsLoading(false);
+                  }}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${logsLoading ? "animate-spin" : ""}`} />
+                  <span>{logsLoading ? "Refreshing..." : "Refresh Logs"}</span>
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ["all", "All"],
+                      ["scoring", "Scoring & Publish"],
+                      ["team", "Teams"],
+                      ["participant", "Participants"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setLogCategoryFilter(key)}
+                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                        logCategoryFilter === key
+                          ? "bg-indigo-600 text-white"
+                          : "border border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full sm:w-80">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                  <input
+                    type="text"
+                    value={logSearch}
+                    onChange={(e) => setLogSearch(e.target.value)}
+                    placeholder="grep actor, event, team, action..."
+                    className="h-8 w-full rounded-lg border border-slate-700 bg-slate-950 pr-3 pl-9 font-mono text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#05080f] shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-800/90 bg-slate-950/90 px-4 py-2 font-mono text-[11px] text-slate-400">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500/80" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
+                  <span className="ml-1.5 text-slate-300">traces-master-audit.log</span>
+                </div>
+                <span>{filteredAuditLogs.length} line(s)</span>
+              </div>
+
+              {filteredAuditLogs.length === 0 ? (
+                <div className="px-4 py-8 font-mono text-xs text-slate-500">
+                  $ tail -f traces-master-audit.log — no matching log entries yet.
+                </div>
+              ) : (
+                <div className="admin-scrollbar max-h-[65vh] divide-y divide-slate-800/40 overflow-y-auto px-4 py-2 font-mono text-[12px] leading-relaxed">
+                  {filteredAuditLogs.map((log) => {
+                    const catColor =
+                      log.category === "scoring"
+                        ? "text-amber-400"
+                        : log.category === "team"
+                          ? "text-sky-400"
+                          : "text-emerald-400";
+                    return (
+                      <div
+                        key={log.id}
+                        className="py-1.5 break-words transition hover:bg-slate-900/50"
+                      >
+                        <span className="text-slate-500">
+                          [{new Date(log.createdAt).toLocaleString()}]
+                        </span>{" "}
+                        <span className={`font-bold uppercase ${catColor}`}>
+                          [{log.category}]
+                        </span>{" "}
+                        <span className="font-semibold text-indigo-300">{log.action}</span>{" "}
+                        <span className="text-slate-500">|</span>{" "}
+                        <span className="font-semibold text-white">{log.actorName}</span>{" "}
+                        <span className="text-slate-400">({log.actorRole})</span>{" "}
+                        <span className="text-slate-500">-&gt;</span>{" "}
+                        <span className="text-cyan-300">{log.targetLabel}</span>{" "}
+                        <span className="text-slate-500">|</span>{" "}
+                        <span className="text-slate-300">{log.details}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        ) : null}
+      </div>
+    </main>
+
+      {/* Master Admin: Manage Team Modal */}
+      {editingTeam && isMasterAdmin ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-edit-team-title"
+          className="fixed inset-0 z-[125] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setEditingTeam(null)}
+        >
+          <div
+            className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+              <div>
+                <p className="font-mono text-[11px] font-semibold text-indigo-300 uppercase">
+                  Leader: {editingTeam.leaderId} · {editingTeam.collegeName}
+                </p>
+                <h2 id="admin-edit-team-title" className="text-lg font-bold text-white">
+                  Master Control — Manage Team
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingTeam(null)}
+                aria-label="Close team modal"
+                className="relative z-10 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="admin-scrollbar flex-1 space-y-5 overflow-y-auto px-5 py-4">
+              {teamEditError ? (
+                <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                  {teamEditError}
+                </div>
+              ) : null}
+
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                  Team Name
+                </label>
+                <input
+                  type="text"
+                  value={teamEditName}
+                  onChange={(e) => setTeamEditName(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/75 p-3">
+                <p className="text-xs font-semibold text-sky-300">
+                  Team Members ({editingTeam.members.length})
+                </p>
+                <div className="space-y-1.5">
+                  {editingTeam.members.map((m) => (
+                    <div
+                      key={m.participantId}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-semibold text-white">{m.fullName}</span>
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                          {m.participantId}
+                        </span>
+                        {m.role === "leader" ? (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                            Leader
+                          </span>
+                        ) : null}
+                      </div>
+                      {m.role !== "leader" ? (
+                        <button
+                          type="button"
+                          disabled={teamEditBusy}
+                          onClick={() => handleMasterRemoveTeamMember(m.participantId)}
+                          className="cursor-pointer rounded border border-rose-500/35 bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                        >
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+                  <input
+                    type="text"
+                    value={teamEditMemberId}
+                    onChange={(e) => setTeamEditMemberId(e.target.value)}
+                    placeholder="TRACES ID (e.g. TX00000)"
+                    className="h-9 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  />
+                  <input
+                    type="email"
+                    value={teamEditMemberEmail}
+                    onChange={(e) => setTeamEditMemberEmail(e.target.value)}
+                    placeholder="Registered Gmail ID"
+                    className="h-9 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={teamEditBusy}
+                    onClick={handleMasterAddTeamMember}
+                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-200">
+                  Team Events ({teamEditEvents.length} selected)
+                </p>
+                <div className="admin-scrollbar grid max-h-56 gap-2 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {eventsData
+                    .filter((ev) => ev.mode !== "solo")
+                    .map((ev) => {
+                      const checked = teamEditEvents.includes(ev.slug);
+                      const clash = checked
+                        ? findClashingMission(
+                            ev,
+                            teamEditEvents.filter((s) => s !== ev.slug)
+                          )
+                        : findClashingMission(ev, teamEditEvents);
+                      return (
+                        <label
+                          key={ev.slug}
+                          className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition ${
+                            checked
+                              ? "border-emerald-500/45 bg-emerald-500/12 text-emerald-200"
+                              : clash
+                                ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                                : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setTeamEditError(null);
+                              if (!checked && clash) {
+                                setTeamEditError(
+                                  `Cannot add "${ev.title}" — time clash with "${clash.title}" (Day ${clash.day}, ${formatTimeRange(clash)}).`
+                                );
+                                return;
+                              }
+                              setTeamEditEvents((prev) =>
+                                checked
+                                  ? prev.filter((s) => s !== ev.slug)
+                                  : [...prev, ev.slug]
+                              );
+                            }}
+                            className="mt-0.5 h-3.5 w-3.5 accent-emerald-500"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-semibold">{ev.title}</p>
+                            <p className="truncate text-[10px] text-slate-400">
+                              Day {ev.day} · {formatTimeRange(ev)}
+                            </p>
+                          </div>
+                        </label>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-5 py-3.5">
+              <button
+                type="button"
+                onClick={() => handleMasterDisbandTeam(editingTeam)}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Disband Team</span>
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingTeam(null)}
+                  className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-slate-700 bg-slate-800 px-4 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={teamEditBusy}
+                  onClick={handleSaveTeamMasterEdit}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>{teamEditBusy ? "Saving..." : "Save Team"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Participant Details & Events Editor Modal (Dark Theme + Time Clash Detection) */}
+      {editingParticipant && editForm ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-edit-participant-title"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => {
+            setEditingParticipant(null);
+            setEditForm(null);
+            setEditClashError(null);
+          }}
+        >
+          <div
+            className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+              <div>
+                <p className="font-mono text-[11px] font-semibold text-indigo-300 uppercase">
+                  {editingParticipant.participantId} ·{" "}
+                  {editingParticipant.isLocked ? "Confirmed & Locked" : "Not Locked"}
+                </p>
+                <h2 id="admin-edit-participant-title" className="text-lg font-bold text-white">
+                  {isMasterAdmin
+                    ? "View & Edit Participant Details & Events"
+                    : "Participant Details & Events"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingParticipant(null);
+                  setEditForm(null);
+                  setEditClashError(null);
+                }}
+                aria-label="Close modal"
+                className="relative z-10 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="admin-scrollbar flex-1 space-y-5 overflow-y-auto px-5 py-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!isMasterAdmin}
+                    value={editForm.fullName}
+                    onChange={(e) =>
+                      setEditForm((prev) => (prev ? { ...prev, fullName: e.target.value } : prev))
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white focus:border-indigo-500 focus:outline-none disabled:opacity-65"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                    Team Name
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!isMasterAdmin}
+                    value={editForm.teamName}
+                    onChange={(e) =>
+                      setEditForm((prev) => (prev ? { ...prev, teamName: e.target.value } : prev))
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white focus:border-indigo-500 focus:outline-none disabled:opacity-65"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                    College / Institution
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!isMasterAdmin}
+                    value={editForm.collegeName}
+                    onChange={(e) =>
+                      setEditForm((prev) =>
+                        prev ? { ...prev, collegeName: e.target.value } : prev
+                      )
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white focus:border-indigo-500 focus:outline-none disabled:opacity-65"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                    Department
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!isMasterAdmin}
+                    value={editForm.department}
+                    onChange={(e) =>
+                      setEditForm((prev) =>
+                        prev ? { ...prev, department: e.target.value } : prev
+                      )
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white focus:border-indigo-500 focus:outline-none disabled:opacity-65"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                    Year of Study
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!isMasterAdmin}
+                    value={editForm.yearOfStudy}
+                    onChange={(e) =>
+                      setEditForm((prev) =>
+                        prev ? { ...prev, yearOfStudy: e.target.value } : prev
+                      )
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white focus:border-indigo-500 focus:outline-none disabled:opacity-65"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                    Date of Birth (DOB)
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!isMasterAdmin}
+                    value={editForm.dob}
+                    onChange={(e) =>
+                      setEditForm((prev) => (prev ? { ...prev, dob: e.target.value } : prev))
+                    }
+                    placeholder="YYYY-MM-DD"
+                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white focus:border-indigo-500 focus:outline-none disabled:opacity-65"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                    Mobile
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!isMasterAdmin}
+                    value={editForm.maskedMobile}
+                    onChange={(e) =>
+                      setEditForm((prev) =>
+                        prev ? { ...prev, maskedMobile: e.target.value } : prev
+                      )
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white focus:border-indigo-500 focus:outline-none disabled:opacity-65"
+                  />
+                </div>
+              </div>
+
+              {/* Team Members Preview */}
+              {(() => {
+                const pid = editingParticipant.participantId.trim().toUpperCase();
+                const teamEntry = teamByParticipantId.get(pid);
+                const key = editForm.teamName.trim().toLowerCase();
+                const byNameMates = (teamMembersByKey.get(key) ?? []).filter(
+                  (m) => m.participantId.trim().toUpperCase() !== pid
+                );
+                const matesMap = new Map<string, UnifiedParticipantRow>();
+                for (const m of byNameMates) {
+                  matesMap.set(m.participantId.trim().toUpperCase(), m);
+                }
+                if (teamEntry) {
+                  for (const tm of teamEntry.team.members) {
+                    const tpid = tm.participantId.trim().toUpperCase();
+                    if (tpid === pid || matesMap.has(tpid)) continue;
+                    matesMap.set(
+                      tpid,
+                      participantById.get(tpid) ?? {
+                        participantId: tm.participantId,
+                        fullName: tm.fullName,
+                        collegeName: teamEntry.team.collegeName,
+                        teamName: teamEntry.team.teamName,
+                        department: tm.department ?? "",
+                        yearOfStudy: tm.yearOfStudy ?? "",
+                        maskedMobile: "Not provided",
+                        lockedSlugs: teamEntry.team.selectedEvents,
+                        sheetEventTitles: [],
+                        isLocked: teamEntry.team.isLocked,
+                      }
+                    );
+                  }
+                }
+                for (const rm of editingParticipant.teamMembers ?? []) {
+                  const rpid = rm.participantId.trim().toUpperCase();
+                  if (rpid === pid || matesMap.has(rpid)) continue;
+                  matesMap.set(
+                    rpid,
+                    participantById.get(rpid) ?? {
+                      participantId: rm.participantId,
+                      fullName: rm.fullName,
+                      collegeName: editingParticipant.collegeName,
+                      teamName: editForm.teamName,
+                      department: rm.department ?? "",
+                      yearOfStudy: rm.yearOfStudy ?? "",
+                      maskedMobile: "Not provided",
+                      lockedSlugs: [],
+                      sheetEventTitles: [],
+                      isLocked: false,
+                    }
+                  );
+                }
+                const mates = Array.from(matesMap.values());
+                return (
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
+                    <p className="text-xs font-semibold text-sky-300">
+                      Team Members in "{editForm.teamName}" ({mates.length + 1})
+                    </p>
+                    {mates.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {mates.map((m) => (
+                          <button
+                            key={m.participantId}
+                            type="button"
+                            onClick={() => openParticipantEditor(m)}
+                            className="cursor-pointer rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
+                          >
+                            {m.fullName} ({m.participantId})
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-xs text-slate-500">
+                        No other teammates currently in this team.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Events Selector with Time Clash Detection */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-slate-200">
+                    Confirmed Events ({editForm.lockedSlugs.length} selected)
+                  </p>
+                  <input
+                    type="text"
+                    value={editEventFilter}
+                    onChange={(e) => setEditEventFilter(e.target.value)}
+                    placeholder="Filter events..."
+                    className="h-8 w-48 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+
+                {editClashError ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-200"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    <span>{editClashError}</span>
+                  </div>
+                ) : null}
+
+                <div className="admin-scrollbar grid max-h-60 gap-2 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70 p-3 sm:grid-cols-2">
+                  {eventsData
+                    .filter((ev) =>
+                      `${ev.title} ${ev.club ?? ""}`
+                        .toLowerCase()
+                        .includes(editEventFilter.trim().toLowerCase())
+                    )
+                    .map((ev) => {
+                      const checked = editForm.lockedSlugs.includes(ev.slug);
+                      const clash = checked
+                        ? findClashingMission(
+                            ev,
+                            editForm.lockedSlugs.filter((s) => s !== ev.slug)
+                          )
+                        : findClashingMission(ev, editForm.lockedSlugs);
+
+                      return (
+                        <label
+                          key={ev.slug}
+                          className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition ${
+                            checked && clash
+                              ? "border-rose-500/45 bg-rose-500/12 text-rose-200"
+                              : checked
+                                ? "border-emerald-500/45 bg-emerald-500/12 text-emerald-200"
+                                : clash
+                                  ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                                  : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={!isMasterAdmin}
+                            checked={checked}
+                            onChange={() => {
+                              setEditClashError(null);
+                              if (!checked && clash) {
+                                setEditClashError(
+                                  `Cannot add "${ev.title}" — time clash with "${clash.title}" (Day ${clash.day}, ${formatTimeRange(clash)}).`
+                                );
+                                return;
+                              }
+                              setEditForm((prev) => {
+                                if (!prev) return prev;
+                                const next = checked
+                                  ? prev.lockedSlugs.filter((s) => s !== ev.slug)
+                                  : [...prev.lockedSlugs, ev.slug];
+                                return { ...prev, lockedSlugs: next };
+                              });
+                            }}
+                            className="mt-0.5 h-3.5 w-3.5 accent-emerald-500"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-semibold">{ev.title}</p>
+                            <p className="truncate text-[10px] text-slate-400">
+                              Day {ev.day} · {formatTimeRange(ev)} · {ev.club ?? "General"}
+                            </p>
+                            {clash ? (
+                              <p className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-amber-300">
+                                <AlertTriangle className="h-3 w-3 shrink-0" />
+                                <span className="truncate">
+                                  Clashes with {clash.title}
+                                </span>
+                              </p>
+                            ) : null}
+                          </div>
+                        </label>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-5 py-3.5">
+              <div>
+                {isMasterAdmin && editingParticipant.isLocked ? (
+                  <button
+                    type="button"
+                    onClick={handleUnlockParticipant}
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+                  >
+                    <Unlock className="h-3.5 w-3.5" />
+                    <span>Unlock Cart</span>
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingParticipant(null);
+                    setEditForm(null);
+                    setEditClashError(null);
+                  }}
+                  className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-slate-700 bg-slate-800 px-4 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                >
+                  Close
+                </button>
+                {isMasterAdmin ? (
+                  <button
+                    type="button"
+                    onClick={handleSaveParticipantEdit}
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-500"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Save Details &amp; Events</span>
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Global Confirmation Modal for Master Edits & Score Publishing */}
+      {confirmModal ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-confirm-title"
+          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => {
+            if (!confirmBusy) setConfirmModal(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    confirmModal.tone === "rose"
+                      ? "bg-rose-500/15 text-rose-400"
+                      : confirmModal.tone === "amber"
+                        ? "bg-amber-500/15 text-amber-400"
+                        : "bg-emerald-500/15 text-emerald-400"
+                  }`}
+                >
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <h3 id="admin-confirm-title" className="text-base font-bold text-white">
+                  {confirmModal.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmModal(null)}
+                aria-label="Cancel confirmation"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-slate-300">
+              {confirmModal.message}
+            </p>
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmModal(null)}
+                className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-slate-700 bg-slate-800 px-4 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={async () => {
+                  setConfirmBusy(true);
+                  try {
+                    await confirmModal.onConfirm();
+                  } finally {
+                    setConfirmBusy(false);
+                    setConfirmModal(null);
+                  }
+                }}
+                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-white disabled:opacity-50 ${
+                  confirmModal.tone === "rose"
+                    ? "bg-rose-600 hover:bg-rose-500"
+                    : confirmModal.tone === "amber"
+                      ? "bg-amber-600 hover:bg-amber-500"
+                      : "bg-emerald-600 hover:bg-emerald-500"
+                }`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>{confirmBusy ? "Processing..." : confirmModal.confirmLabel}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

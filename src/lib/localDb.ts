@@ -130,17 +130,61 @@ export async function syncParticipantsFromSupabase(): Promise<SupabaseParticipan
   const supabase = getSupabaseClient();
   if (!supabase) return [];
   try {
-    const { data, error } = await supabase
-      .from("participants")
-      .select("*")
-      .order("college_name", { ascending: true });
+    const [{ data, error }, { data: teamsData }, { data: membersData }] = await Promise.all([
+      supabase.from("participants").select("*").order("college_name", { ascending: true }),
+      supabase.from("teams").select("*"),
+      supabase.from("team_members").select("*"),
+    ]);
     if (error || !Array.isArray(data)) return [];
-    const rows = data as SupabaseParticipantRow[];
+
+    const teamsById = new Map<
+      string,
+      { teamName: string; selectedEvents: string[]; isLocked: boolean }
+    >();
+    if (Array.isArray(teamsData)) {
+      for (const t of teamsData as Array<{
+        id: string;
+        team_name: string;
+        selected_events?: string[] | null;
+        is_locked?: boolean;
+      }>) {
+        teamsById.set(String(t.id), {
+          teamName: String(t.team_name),
+          selectedEvents: Array.isArray(t.selected_events) ? t.selected_events : [],
+          isLocked: Boolean(t.is_locked),
+        });
+      }
+    }
+
+    const memberTeamMap = new Map<string, string>();
+    if (Array.isArray(membersData)) {
+      for (const m of membersData as Array<{ participant_id: string; team_id: string }>) {
+        memberTeamMap.set(String(m.participant_id).trim().toUpperCase(), String(m.team_id));
+      }
+    }
+
+    const rows = (data as SupabaseParticipantRow[]).map((r) => {
+      const pid = r.participant_id.trim().toUpperCase();
+      const teamId = memberTeamMap.get(pid);
+      const teamInfo = teamId ? teamsById.get(teamId) : undefined;
+      if (!teamInfo) return r;
+      const personal = Array.isArray(r.selected_events) ? r.selected_events : [];
+      const mergedEvents = Array.from(new Set([...personal, ...teamInfo.selectedEvents]));
+      return {
+        ...r,
+        team_name: teamInfo.teamName,
+        selected_events: mergedEvents,
+        is_locked: Boolean(r.is_locked || teamInfo.isLocked),
+      };
+    });
+
     const db = loadLockedDb();
+    const supabaseIds = new Set<string>();
     let changed = false;
     for (const r of rows) {
+      const pid = r.participant_id.trim().toUpperCase();
+      supabaseIds.add(pid);
       if (r.is_locked) {
-        const pid = r.participant_id.trim().toUpperCase();
         db[pid] = {
           participantId: pid,
           fullName: r.full_name,
@@ -158,6 +202,15 @@ export async function syncParticipantsFromSupabase(): Promise<SupabaseParticipan
           accommodationRequired: r.accommodation_required ?? undefined,
           paymentStatus: r.payment_status ?? undefined,
         };
+        changed = true;
+      } else if (db[pid]) {
+        delete db[pid];
+        changed = true;
+      }
+    }
+    for (const localPid of Object.keys(db)) {
+      if (!supabaseIds.has(localPid.trim().toUpperCase())) {
+        delete db[localPid];
         changed = true;
       }
     }
@@ -211,11 +264,33 @@ export function adminSaveParticipantRecord(
 export function adminUnlockParticipantRecord(participantId: string): void {
   const db = loadLockedDb();
   const normalizedId = participantId.trim().toUpperCase();
-  const existing = db[normalizedId];
-  if (existing) {
+  if (db[normalizedId]) {
     delete db[normalizedId];
     saveLockedDb(db);
-    void upsertParticipantToSupabase({ ...existing, lockedSlugs: [] }, false);
+  }
+  try {
+    window.localStorage.removeItem(`traces_selected_missions_v2:${normalizedId}`);
+  } catch {
+    // Ignore storage errors
+  }
+
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    void (async () => {
+      try {
+        await supabase
+          .from("participants")
+          .update({
+            is_locked: false,
+            locked_at: null,
+            selected_events: [],
+            updated_at: new Date().toISOString(),
+          })
+          .eq("participant_id", normalizedId);
+      } catch {
+        // Non-blocking
+      }
+    })();
   }
 }
 
@@ -281,11 +356,16 @@ export interface LockedEventPerformer {
   collegeName: string;
   participantNames: string[];
   participantIds: string[];
+  members: Array<{
+    participantId: string;
+    fullName: string;
+    collegeName: string;
+  }>;
 }
 
 /**
  * Return unique teams/participants who locked a given mission slug.
- * Groups teammates from the same college + teamName into one team performer row.
+ * Groups teammates sharing the same team name into one team performer row.
  */
 export function getLockedPerformersForEvent(
   db: LockedRegistrationMap,
@@ -295,20 +375,32 @@ export function getLockedPerformersForEvent(
 
   for (const rec of Object.values(db)) {
     if (!rec.lockedSlugs.includes(eventSlug)) continue;
-    const key = `${rec.collegeName.trim().toLowerCase()}::${rec.teamName.trim().toLowerCase()}`;
+    const pid = rec.participantId.trim().toUpperCase();
+    const cleanTeam = rec.teamName.trim();
+    const defaultSolo = `${rec.fullName.trim()} (${pid})`.toLowerCase();
+    const isCustomTeam = Boolean(cleanTeam && cleanTeam.toLowerCase() !== defaultSolo);
+    const key = isCustomTeam ? `team::${cleanTeam.toLowerCase()}` : `solo::${pid}`;
     let group = map.get(key);
     if (!group) {
       group = {
         key,
-        teamName: rec.teamName.trim(),
+        teamName: cleanTeam || `${rec.fullName} (${pid})`,
         collegeName: rec.collegeName.trim(),
         participantNames: [],
         participantIds: [],
+        members: [],
       };
       map.set(key, group);
     }
-    group.participantNames.push(rec.fullName);
-    group.participantIds.push(rec.participantId);
+    if (!group.participantIds.includes(pid)) {
+      group.participantNames.push(rec.fullName);
+      group.participantIds.push(pid);
+      group.members.push({
+        participantId: pid,
+        fullName: rec.fullName,
+        collegeName: rec.collegeName.trim(),
+      });
+    }
   }
 
   return Array.from(map.values());

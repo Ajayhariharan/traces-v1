@@ -89,6 +89,31 @@ body::-webkit-scrollbar {
   height: 0;
 }
 
+/* Sleek dark scrollbar for Admin & Coordinator dashboard cards and modals */
+.admin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.55) rgba(15, 23, 42, 0.35);
+}
+
+.admin-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.admin-scrollbar::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.35);
+  border-radius: 9999px;
+}
+
+.admin-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.55);
+  border-radius: 9999px;
+}
+
+.admin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(129, 140, 248, 0.78);
+}
+
 /* Mythic God of War carved monument display font */
 .font-display {
   font-family: "Cinzel", "Plus Jakarta Sans", "Noto Sans Tamil", Georgia, serif;
