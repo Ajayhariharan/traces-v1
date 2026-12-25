@@ -206,7 +206,7 @@ html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="adm
 }
 
 /* Guarantee comfortable scroll clearance above fixed floating navigation dock */
-html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="home"]):not([data-bifrost-page="events"]):not([data-bifrost-page="clubs"]) main {
+html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="home"]):not([data-bifrost-page="events"]):not([data-bifrost-page="clubs"]):not([data-bifrost-page="team"]) main {
   padding-bottom: calc(var(--nav-height) + var(--nav-gap) + env(safe-area-inset-bottom, 0px)) !important;
 }
 

@@ -27,11 +27,9 @@ export function ScrollProgressBar() {
       setScrollable(true);
 
       const pct = Math.max(0, Math.min(1, window.scrollY / maxScroll));
-      const track = trackRef.current;
       const thumb = thumbRef.current;
-      if (track && thumb) {
-        const travel = Math.max(0, track.clientHeight - thumb.clientHeight);
-        thumb.style.transform = `translate3d(0, ${(pct * travel).toFixed(1)}px, 0)`;
+      if (thumb) {
+        thumb.style.height = `${(pct * 100).toFixed(1)}%`;
       }
       setPctLabel(Math.round(pct * 100));
     };
@@ -123,17 +121,17 @@ export function ScrollProgressBar() {
           active ? "w-2 ring-[#D4B074]/45" : "w-1.5 opacity-80"
         }`}
       >
-        {/* Instant 1:1 GPU-accelerated thumb pill (zero CSS transition lag) */}
+        {/* Progress fill bar from top to current scroll position */}
         <div
           ref={thumbRef}
           style={{
-            height: "20%",
+            height: "0%",
             background: "#D4B074",
             boxShadow: active
               ? "0 0 10px rgba(212, 176, 116, 0.85)"
               : "0 0 4px rgba(212, 176, 116, 0.45)",
           }}
-          className="absolute inset-x-0 top-0 rounded-full will-change-transform"
+          className="absolute inset-x-0 top-0 rounded-full will-change-[height]"
         />
       </div>
     </div>

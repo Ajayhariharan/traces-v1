@@ -354,12 +354,8 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
       if (speed >= 3) {
         emitSparks(nextX, nextY, moveDx, moveDy, speed);
 
-        // Gentle tilt on movement (keep cracked Mjölnir upright & crisp)
-        if (!reducedMotion && !isStriking) {
-          const rawTilt = Math.atan2(moveDy, Math.abs(moveDx) + 18) * (180 / Math.PI) * 0.35;
-          currentTilt = Math.max(-14, Math.min(14, rawTilt));
-          dirEl.style.transform = `rotate(${currentTilt.toFixed(1)}deg)`;
-        }
+        // Keep Mjölnir fixed facing top-left to bottom-right without movement-based rotation
+        dirEl.style.transform = "none";
 
         if (!isStriking && !isHovering) {
           setCursorStateClass("flying");
@@ -368,7 +364,7 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
         idleTimer = window.setTimeout(() => {
           if (!isStriking && !isHovering) {
             setCursorStateClass("idle");
-            dirEl.style.transform = "rotate(0deg)";
+            dirEl.style.transform = "none";
           }
         }, 480);
 

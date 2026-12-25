@@ -592,7 +592,6 @@ export default function App() {
         return (
           <Home
             participant={participant}
-            introPlaying={showIntro}
             onOpenLogin={handleOpenLoginOrDashboard}
             onNavigatePage={navigateTo}
           />
@@ -651,8 +650,8 @@ export default function App() {
         onSignOut={handleSignOut}
       />
 
-      {/* Shared atmospheric background across all non-home routes (single shared WebGL context) */}
-      {!showIntro && page !== "home" ? (
+      {/* Shared atmospheric background across non-home/non-team routes (TeamPage uses its own pillar bg) */}
+      {!showIntro && page !== "home" && page !== "team" ? (
         visualConfig.livingBifrost && page !== "admin" ? (
           <div
             aria-hidden="true"
@@ -672,9 +671,7 @@ export default function App() {
                           ? 0.3
                           : page === "register" || page === "cart" || page === "contact"
                             ? 0.25
-                            : page === "team"
-                              ? 0.25
-                              : 0.45
+                            : 0.45
               }
             />
           </div>

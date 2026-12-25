@@ -91,7 +91,7 @@ export function AsgardTitleOverlay({
       {/* SKY LAYER (Phase 04 & 05): strictly ABOVE the pulled-back dome finial tip (~24% viewport height) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center justify-start pt-[clamp(18px,6.5vh,68px)]"
+        className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center justify-start pt-[clamp(58px,13vh,138px)]"
       >
         {/* Central Word Group: TCE (outline -> bottom-to-top metallic fill reveal) */}
         <div
@@ -118,7 +118,7 @@ export function AsgardTitleOverlay({
       <div
         ref={(el) => { refsObj.current.assembledWrap = el; }}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center pt-[clamp(18px,6.5vh,68px)]"
+        className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center pt-[clamp(58px,13vh,138px)]"
         style={{ opacity: 0 }}
       >
         <div className="relative inline-block">
