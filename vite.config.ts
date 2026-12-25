@@ -11,8 +11,20 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "three-vendor": ["three"],
+          "motion-vendor": ["gsap", "lenis"],
+          "react-vendor": ["react", "react-dom"],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     open: false,
+    allowedHosts: true,
   },
 });

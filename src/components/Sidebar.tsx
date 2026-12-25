@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
+import { phase3VisualConfig, visualConfig } from "@/config/visual";
 import type { PageRoute } from "@/types/navigation";
 import type { LoggedInParticipant } from "./LoginModal";
 
@@ -45,13 +46,15 @@ export function Sidebar({
 
   if (!open) return null;
 
+  const useRealmMenu = visualConfig.livingBifrost && phase3VisualConfig.menuAnimations;
+
   return (
     <div aria-label="Navigation menu" className="fixed inset-0 z-50">
-      {/* Transparent unblurred click-outside overlay */}
+      {/* Click-outside atmospheric backdrop */}
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="absolute inset-0 bg-black/28"
+        className={`absolute inset-0 ${useRealmMenu ? "bifrost-realm-backdrop" : "bg-black/28"}`}
       />
 
       {/* Minimal borderless classic serif list anchored below the top-right toggle */}
@@ -70,13 +73,18 @@ export function Sidebar({
             style={{
               backgroundImage: "linear-gradient(180deg, #fff1ba 0%, #ffd166 55%, #b98b3d 100%)",
               filter: "drop-shadow(0 2px 12px rgba(0, 0, 0, 0.95))",
+              ...(useRealmMenu ? { animationDelay: "30ms" } : {}),
             }}
-            className="bg-clip-text font-display text-base font-extrabold tracking-[0.14em] text-transparent uppercase transition-opacity hover:opacity-80 sm:text-lg"
+            className={`bg-clip-text font-display text-base font-extrabold tracking-[0.14em] text-transparent uppercase transition-opacity hover:opacity-80 sm:text-lg ${
+              useRealmMenu ? "bifrost-realm-item" : ""
+            }`}
           >
             Register for {BRAND.name}
           </a>
 
-          {SIDEBAR_ITEMS.map((item) => {
+          {useRealmMenu ? <div className="bifrost-divider w-44 opacity-70" /> : null}
+
+          {SIDEBAR_ITEMS.map((item, idx) => {
             const isActive = activePage === item.page;
             return (
               <button
@@ -86,16 +94,23 @@ export function Sidebar({
                   onNavigatePage(item.page);
                   onClose();
                 }}
+                style={useRealmMenu ? { animationDelay: `${70 + idx * 45}ms` } : undefined}
                 className={`cursor-pointer font-display text-base tracking-[0.12em] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] transition-all duration-150 hover:-translate-x-1 sm:text-lg ${
+                  useRealmMenu
+                    ? `bifrost-realm-item ${isActive ? "bifrost-realm-item--active" : ""}`
+                    : ""
+                } ${
                   isActive
-                    ? "font-bold text-[#6EE7B7]"
-                    : "font-semibold text-[#F2ECE1] hover:text-[#FFD166]"
+                    ? "font-bold text-[#39FFD1]"
+                    : "font-semibold text-[#F2ECE1] hover:text-[#FFD580]"
                 }`}
               >
                 {item.label}
               </button>
             );
           })}
+
+          {useRealmMenu ? <div className="bifrost-divider w-36 opacity-60" /> : null}
 
           {/* Sign Out / Login directly BELOW Stay, FAQs & Contact */}
           {participant ? (
@@ -105,7 +120,10 @@ export function Sidebar({
                 onSignOut();
                 onClose();
               }}
-              className="mt-1 cursor-pointer font-display text-sm font-semibold tracking-[0.14em] text-[#D4B074] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] transition-all duration-150 hover:-translate-x-1 hover:text-[#FFF1BA] sm:text-base"
+              style={useRealmMenu ? { animationDelay: `${70 + SIDEBAR_ITEMS.length * 45}ms` } : undefined}
+              className={`mt-1 cursor-pointer font-display text-sm font-semibold tracking-[0.14em] text-[#D4B074] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] transition-all duration-150 hover:-translate-x-1 hover:text-[#FFF1BA] sm:text-base ${
+                useRealmMenu ? "bifrost-realm-item" : ""
+              }`}
             >
               Sign Out
             </button>
@@ -116,7 +134,10 @@ export function Sidebar({
                 onClose();
                 onOpenLogin();
               }}
-              className="mt-1 cursor-pointer font-display text-sm font-semibold tracking-[0.14em] text-[#BFF0D5] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] transition-all duration-150 hover:-translate-x-1 hover:text-white sm:text-base"
+              style={useRealmMenu ? { animationDelay: `${70 + SIDEBAR_ITEMS.length * 45}ms` } : undefined}
+              className={`mt-1 cursor-pointer font-display text-sm font-semibold tracking-[0.14em] text-[#BFF0D5] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] transition-all duration-150 hover:-translate-x-1 hover:text-white sm:text-base ${
+                useRealmMenu ? "bifrost-realm-item" : ""
+              }`}
             >
               Participant Login
             </button>

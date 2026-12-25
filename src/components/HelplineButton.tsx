@@ -3,6 +3,7 @@ import { Check, Copy, Instagram, Mail, MessageCircle, PhoneCall, X } from "lucid
 import { DEFAULT_ACCOMMODATION_CONFIG } from "@/config/accommodation";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
+import { visualConfig } from "@/config/visual";
 
 export function HelplineButton({
   onJumpToContact,
@@ -47,16 +48,29 @@ export function HelplineButton({
         <div
           role="dialog"
           aria-label={`${BRAND.name} Official Helpline`}
-          className="relative mb-3 w-[380px] max-w-[calc(100vw-2rem)] drop-shadow-[0_24px_48px_rgba(0,0,0,0.88)] sm:w-[410px]"
+          className={
+            visualConfig.livingBifrost
+              ? "bifrost-modal-surface relative mb-3 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden sm:w-[370px]"
+              : "relative mb-3 w-[380px] max-w-[calc(100vw-2rem)] drop-shadow-[0_24px_48px_rgba(0,0,0,0.88)] sm:w-[410px]"
+          }
         >
-          <img
-            src="/brand/login-runestone.png"
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
-          />
-          <div className="relative z-10 px-[19%] py-[18%]">
+          {visualConfig.livingBifrost ? (
+            <>
+              <span aria-hidden="true" className="bifrost-corner bifrost-corner--tl" />
+              <span aria-hidden="true" className="bifrost-corner bifrost-corner--tr" />
+              <span aria-hidden="true" className="bifrost-corner bifrost-corner--bl" />
+              <span aria-hidden="true" className="bifrost-corner bifrost-corner--br" />
+            </>
+          ) : (
+            <img
+              src="/brand/login-runestone.png"
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
+            />
+          )}
+          <div className={visualConfig.livingBifrost ? "relative z-10 px-5 py-5" : "relative z-10 px-[19%] py-[18%]"}>
             <div className="flex items-start justify-between gap-2 border-b border-[#D4B074]/30 pb-2.5">
               <div>
                 <p className="font-mono-hud text-[9.5px] font-semibold tracking-[0.18em] text-[#D4B074] uppercase">

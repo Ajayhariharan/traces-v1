@@ -1,0 +1,42 @@
+{
+  "feature": "THE CONVERGENCE — AJAY x GOKUL (Antigravity.txt Spec)",
+  "route": "/team",
+  "offlineOnly": true,
+  "activeAssets": {
+    "environment": [
+      "/assets/team-convergence-v3/environment/mountain-valley.jpg",
+      "/assets/team-convergence/env-night-mountains.jpg"
+    ],
+    "ajayPoses": {
+      "source": "Ajay.png (connected-component extraction, uneven spacing respected)",
+      "idle": "/assets/team-convergence-v3/characters/ajay/idle.webp",
+      "lean": "/assets/team-convergence-v3/characters/ajay/lean.webp",
+      "launch": "/assets/team-convergence-v3/characters/ajay/launch.webp",
+      "reach": "/assets/team-convergence-v3/characters/ajay/reach.webp"
+    },
+    "gokulPoses": {
+      "source": "Gokul.png (connected-component extraction, uneven spacing respected)",
+      "idle": "/assets/team-convergence-v3/characters/gokul/idle.webp",
+      "lean": "/assets/team-convergence-v3/characters/gokul/lean.webp",
+      "launch": "/assets/team-convergence-v3/characters/gokul/launch.webp",
+      "reach": "/assets/team-convergence-v3/characters/gokul/reach.webp"
+    },
+    "mutualForearmGrip": {
+      "source": "Grip.png (4x2 storyboard, cells 1-7 keyed from dark navy) + Final.png (lock pose)",
+      "frames": [
+        "/assets/team-convergence-v3/hands/mutual-grip-01.webp",
+        "/assets/team-convergence-v3/hands/mutual-grip-02.webp",
+        "/assets/team-convergence-v3/hands/mutual-grip-03.webp",
+        "/assets/team-convergence-v3/hands/mutual-grip-04.webp",
+        "/assets/team-convergence-v3/hands/mutual-grip-05.webp",
+        "/assets/team-convergence-v3/hands/mutual-grip-06.webp",
+        "/assets/team-convergence-v3/hands/mutual-grip-07.webp"
+      ],
+      "finalLock": "/assets/team-convergence-v3/hands/mutual-grip-final.webp",
+      "anchors": {
+        "braceletA": { "x": 0.3422, "y": 0.4477, "maskColor": "#081426" },
+        "braceletG": { "x": 0.5878, "y": 0.4497, "maskColor": "#5b3a0e" }
+      }
+    }
+  }
+}

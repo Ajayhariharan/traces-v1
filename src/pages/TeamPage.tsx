@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ChevronDown } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { eventsData } from "@/data/events";
 import { teamData } from "@/data/team";
+import { TeamConvergence } from "@/components/team/convergence/TeamConvergence";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -145,8 +146,18 @@ export function TeamPage() {
   const heroMediaRef = useRef<HTMLDivElement | null>(null);
   const heroCueRef = useRef<HTMLButtonElement | null>(null);
   const bgParallaxRef = useRef<HTMLDivElement | null>(null);
+  const [convergenceReady, setConvergenceReady] = useState(false);
+
+  const handleConvergenceReady = useCallback(() => {
+    setConvergenceReady(true);
+  }, []);
+
+  const handleSkipToTeam = useCallback(() => {
+    document.getElementById("team-roster")?.scrollIntoView({ behavior: "smooth" });
+  }, []);
 
   useEffect(() => {
+    if (!convergenceReady) return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (reduced || !mainRef.current) return;
 
@@ -162,6 +173,7 @@ export function TeamPage() {
           start: "top top",
           end: "bottom top",
           scrub: 0.45,
+          refreshPriority: 0,
         },
       });
 
@@ -174,6 +186,7 @@ export function TeamPage() {
           start: "top top",
           end: "45% top",
           scrub: 0.35,
+          refreshPriority: 0,
         },
       });
 
@@ -190,6 +203,7 @@ export function TeamPage() {
             start: "top top",
             end: "bottom bottom",
             scrub: 0.6,
+            refreshPriority: 0,
           },
         }
       );
@@ -235,9 +249,10 @@ export function TeamPage() {
       });
     }, mainRef);
 
+    ScrollTrigger.sort();
     ScrollTrigger.refresh();
     return () => ctx.revert();
-  }, []);
+  }, [convergenceReady]);
 
   const { studentCoords, facultyCoords, missionCoords } = useMemo(() => {
     const students: TeamEntry[] = teamData
@@ -414,7 +429,7 @@ export function TeamPage() {
             ref={heroCueRef}
             type="button"
             onClick={() =>
-              document.getElementById("team-roster")?.scrollIntoView({ behavior: "smooth" })
+              document.getElementById("team-convergence")?.scrollIntoView({ behavior: "smooth" })
             }
             aria-label="Scroll to explore team"
             className="mt-5 inline-flex cursor-pointer items-center gap-2 bg-[#F6FF00] px-5 py-2 font-mono-hud text-[11px] font-extrabold tracking-[0.18em] text-[#070706] uppercase shadow-[0_0_24px_rgba(246,255,0,0.28)] transition hover:scale-105 hover:bg-[#FFFF52] active:scale-95"
@@ -433,6 +448,9 @@ export function TeamPage() {
           }}
         />
       </section>
+
+      {/* The Convergence — Ajay × Gokul motion-comic story (right after #team-hero, before #team-roster) */}
+      <TeamConvergence onReady={handleConvergenceReady} onSkipToTeam={handleSkipToTeam} />
 
       <div
         id="team-roster"

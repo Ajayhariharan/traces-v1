@@ -3,6 +3,7 @@ import { LogOut, X } from "lucide-react";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
+import { visualConfig } from "@/config/visual";
 
 export function Navbar({
   pageTitle,
@@ -60,7 +61,7 @@ export function Navbar({
                     "linear-gradient(180deg, #fff1ba 0%, #ffd166 55%, #b98b3d 100%)",
                   filter: "drop-shadow(0 3px 12px rgba(0, 0, 0, 0.8))",
                 }}
-                className="truncate bg-clip-text text-lg font-black tracking-[0.12em] text-transparent uppercase sm:text-2xl lg:text-[1.75rem]"
+                className="max-w-[54vw] bg-clip-text text-sm leading-tight font-black tracking-[0.09em] text-transparent uppercase sm:max-w-none sm:text-2xl sm:tracking-[0.12em] lg:text-[1.75rem]"
               >
                 {pageTitle}
               </span>
@@ -162,7 +163,11 @@ export function Navbar({
           onClick={() => setLogoutConfirmOpen(false)}
         >
           <div
-            className="relative w-full max-w-sm rounded-2xl border border-[#D4B074]/50 bg-[#0d1416] p-6 text-[#F2ECE1] shadow-[0_24px_60px_rgba(0,0,0,0.88)]"
+            className={
+              visualConfig.livingBifrost
+                ? "bifrost-modal-surface relative w-full max-w-sm p-6 text-[#F4F6F8]"
+                : "relative w-full max-w-sm rounded-2xl border border-[#D4B074]/50 bg-[#0d1416] p-6 text-[#F2ECE1] shadow-[0_24px_60px_rgba(0,0,0,0.88)]"
+            }
             onClick={(e) => e.stopPropagation()}
           >
             <button

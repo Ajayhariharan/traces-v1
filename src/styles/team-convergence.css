@@ -1,0 +1,181 @@
+/* ==========================================================================
+   TRACES'27 — THE CONVERGENCE (AJAY × GOKUL) V2 — /team
+   Full-bleed 100vw × 100dvh living canvas + real-time SVG title & bracelets.
+   Zero horizontal borders, zero blurred duplicate backdrops, zero scene labels.
+   ========================================================================== */
+
+.conv-section {
+  position: relative;
+  width: 100%;
+  background-color: #060b0d;
+  color: #f8f1dd;
+  overflow-x: clip;
+}
+
+.conv-stage {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: #060b0d;
+}
+
+.conv-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Soft radial vignette for cinematic focus without any hard borders */
+.conv-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 92% 84% at 50% 48%,
+    transparent 52%,
+    rgba(6, 11, 13, 0.42) 86%,
+    rgba(6, 11, 13, 0.8) 100%
+  );
+}
+
+/* Subtle paper grain overlay (zero layout cost) */
+.conv-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: radial-gradient(rgba(255, 240, 210, 0.45) 0.6px, transparent 0.6px);
+  background-size: 4px 4px;
+}
+
+/* Discreet Skip Intro control positioned cleanly below top-right menu button */
+.conv-skip-btn {
+  position: absolute;
+  top: max(74px, calc(env(safe-area-inset-top, 0px) + 64px));
+  right: max(16px, env(safe-area-inset-right, 16px));
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 212, 122, 0.42);
+  background: rgba(6, 11, 13, 0.68);
+  color: #f8f1dd;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 160ms ease;
+}
+
+.conv-skip-btn:hover {
+  border-color: #ffd47a;
+  background: rgba(255, 185, 37, 0.16);
+}
+
+.conv-skip-btn:focus-visible {
+  outline: 2px solid #00d9ff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 767px) {
+  .conv-skip-btn {
+    top: max(66px, calc(env(safe-area-inset-top, 0px) + 58px));
+    padding: 6px 12px;
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conv-grain {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   THE REALITY REVEAL — Original Portraits & Typography (02-portrait-layout.png)
+   ========================================================================== */
+
+.cel-portrait-mask {
+  mask-image: linear-gradient(180deg, #000 0%, #000 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 72%, transparent 100%);
+}
+
+.cel-title-grid {
+  display: grid;
+  width: 100%;
+  max-width: 1120px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(18px, 4vw, 64px);
+  padding-inline: clamp(16px, 4vw, 48px);
+}
+
+.cel-name-ajay,
+.cel-name-ajay-mob {
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  background: linear-gradient(180deg, #f2fcff 0%, #9ad9f8 46%, #4582aa 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 22px rgba(0, 0, 0, 0.92))
+    drop-shadow(0 0 18px rgba(80, 200, 255, 0.35));
+}
+
+.cel-name-ajay {
+  font-size: clamp(2.8rem, 6.2vw, 5.4rem);
+}
+
+.cel-name-ajay-mob {
+  font-size: clamp(2rem, 10vw, 2.75rem);
+}
+
+.cel-name-gokul,
+.cel-name-gokul-mob {
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  background: linear-gradient(180deg, #fff5c8 0%, #f6c243 48%, #b96e10 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 22px rgba(0, 0, 0, 0.92))
+    drop-shadow(0 0 18px rgba(255, 185, 37, 0.35));
+}
+
+.cel-name-gokul {
+  font-size: clamp(2.8rem, 6.2vw, 5.4rem);
+}
+
+.cel-name-gokul-mob {
+  font-size: clamp(2rem, 10vw, 2.75rem);
+}
+
+.cel-name-cross {
+  font-family: system-ui, sans-serif;
+  font-weight: 300;
+  font-size: clamp(2rem, 3.8vw, 3.4rem);
+  color: #fff2c8;
+  text-shadow:
+    0 0 14px rgba(255, 224, 130, 0.9),
+    0 0 32px rgba(255, 165, 30, 0.55);
+}

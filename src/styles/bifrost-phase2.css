@@ -1,0 +1,268 @@
+/* ==========================================================================
+   TRACES'27 — THE LIVING BIFROST Phase 2 Global Design System
+   Scoped via [data-bifrost-active="true"] so turning off
+   visualConfig.livingBifrost immediately restores the original presentation.
+   Does NOT touch Navbar, BottomNav, Sidebar, Cursor, Home animations, or Admin.
+   ========================================================================== */
+
+.bifrost-divider {
+  height: 1px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 229, 255, 0.35) 28%,
+    rgba(57, 255, 209, 0.6) 50%,
+    rgba(255, 213, 128, 0.35) 72%,
+    transparent 100%
+  );
+}
+
+.bifrost-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.7rem;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  background: rgba(5, 13, 24, 0.72);
+  color: var(--bifrost-cyan);
+}
+
+.bifrost-badge--emerald {
+  border-color: rgba(57, 255, 209, 0.42);
+  color: var(--divine-emerald);
+}
+
+.bifrost-badge--gold {
+  border-color: rgba(255, 213, 128, 0.55);
+  color: var(--celestial-gold);
+  box-shadow: 0 0 14px rgba(255, 213, 128, 0.18);
+}
+
+.bifrost-badge--silver {
+  border-color: rgba(186, 230, 253, 0.5);
+  color: #e0f2fe;
+}
+
+.bifrost-badge--bronze {
+  border-color: rgba(245, 158, 11, 0.48);
+  color: #fcd34d;
+}
+
+/* Reusable dark metallic surface for non-home pages */
+.bifrost-surface {
+  background: linear-gradient(
+    165deg,
+    rgba(7, 24, 39, 0.58) 0%,
+    rgba(5, 13, 24, 0.72) 55%,
+    rgba(2, 4, 8, 0.84) 100%
+  );
+  border: 1px solid rgba(57, 255, 209, 0.18);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(234, 251, 255, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Harmonize interactive inputs & selects on themed routes */
+html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="admin"]):not([data-bifrost-page="home"]) input:focus,
+html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="admin"]):not([data-bifrost-page="home"]) select:focus,
+html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="admin"]):not([data-bifrost-page="home"]) textarea:focus {
+  outline: none;
+  border-color: var(--bifrost-cyan) !important;
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.45), 0 0 16px rgba(0, 229, 255, 0.18) !important;
+}
+
+/* Subtle metallic upgrade for Event, Leaderboard, Cart, Schedule & Profile cards */
+.bifrost-card {
+  position: relative;
+  border-radius: 16px;
+  border: 1px solid rgba(161, 180, 197, 0.18);
+  background: linear-gradient(
+    160deg,
+    rgba(7, 24, 39, 0.62) 0%,
+    rgba(5, 13, 24, 0.78) 60%,
+    rgba(2, 4, 8, 0.88) 100%
+  );
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(234, 251, 255, 0.08);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms ease, box-shadow 240ms ease;
+}
+
+.bifrost-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 229, 255, 0.42);
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.62),
+    0 0 24px rgba(0, 229, 255, 0.14),
+    inset 0 1px 0 rgba(234, 251, 255, 0.16);
+}
+
+/* Leaderboard podium glow tiers */
+.bifrost-rank-1 {
+  border-color: rgba(255, 213, 128, 0.62) !important;
+  background: linear-gradient(
+    145deg,
+    rgba(66, 48, 12, 0.48) 0%,
+    rgba(7, 24, 39, 0.76) 55%,
+    rgba(2, 4, 8, 0.9) 100%
+  ) !important;
+  box-shadow:
+    0 16px 44px rgba(0, 0, 0, 0.55),
+    0 0 28px rgba(255, 213, 128, 0.22),
+    inset 0 1px 0 rgba(255, 236, 179, 0.3) !important;
+}
+
+.bifrost-rank-2 {
+  border-color: rgba(186, 230, 253, 0.5) !important;
+  background: linear-gradient(
+    145deg,
+    rgba(12, 42, 68, 0.48) 0%,
+    rgba(7, 24, 39, 0.76) 55%,
+    rgba(2, 4, 8, 0.9) 100%
+  ) !important;
+  box-shadow:
+    0 16px 42px rgba(0, 0, 0, 0.55),
+    0 0 24px rgba(56, 189, 248, 0.18),
+    inset 0 1px 0 rgba(224, 242, 254, 0.24) !important;
+}
+
+.bifrost-rank-3 {
+  border-color: rgba(245, 158, 11, 0.48) !important;
+  background: linear-gradient(
+    145deg,
+    rgba(56, 30, 12, 0.46) 0%,
+    rgba(7, 24, 39, 0.76) 55%,
+    rgba(2, 4, 8, 0.9) 100%
+  ) !important;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    0 0 22px rgba(245, 158, 11, 0.16),
+    inset 0 1px 0 rgba(253, 211, 77, 0.22) !important;
+}
+
+/* Modal Realm Chamber & Gateway enhancements */
+.bifrost-modal-surface {
+  border-radius: 20px;
+  border: 1px solid rgba(57, 255, 209, 0.28);
+  background: linear-gradient(
+    170deg,
+    rgba(7, 24, 39, 0.92) 0%,
+    rgba(5, 13, 24, 0.95) 55%,
+    rgba(2, 4, 8, 0.98) 100%
+  );
+  box-shadow:
+    0 30px 90px rgba(0, 0, 0, 0.8),
+    0 0 40px rgba(0, 229, 255, 0.12),
+    inset 0 1px 0 rgba(234, 251, 255, 0.14);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+@media (max-width: 767px) {
+  .bifrost-surface,
+  .bifrost-modal-surface {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+
+/* Global Living Bifrost button harmony across themed pages */
+html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="admin"]):not([data-bifrost-page="home"]) .glow-btn-assemble {
+  background: linear-gradient(
+    135deg,
+    rgba(7, 59, 56, 0.94) 0%,
+    rgba(7, 24, 39, 0.96) 55%,
+    rgba(0, 92, 114, 0.86) 100%
+  );
+  border: 1px solid rgba(57, 255, 209, 0.56);
+  color: var(--lightning-white);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.5),
+    0 0 20px rgba(0, 229, 255, 0.18),
+    inset 0 1px 0 rgba(234, 251, 255, 0.25);
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="admin"]):not([data-bifrost-page="home"]) .glow-btn-assemble:hover {
+  border-color: var(--divine-emerald);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.58),
+    0 0 28px rgba(57, 255, 209, 0.3);
+}
+
+/* Global safe-area tokens so floating dock never overlaps bottom content */
+:root {
+  --nav-height: 76px;
+  --nav-gap: 24px;
+}
+
+/* Replace legacy golden /brand/profile-celtic-frame.png on Dashboard when Living Bifrost is active */
+html[data-bifrost-active="true"] .profile-celtic-card {
+  border-image: none !important;
+  border-width: 1px !important;
+  border-color: rgba(57, 255, 209, 0.24) !important;
+  border-radius: 16px !important;
+  background: linear-gradient(
+    160deg,
+    rgba(7, 24, 39, 0.78) 0%,
+    rgba(5, 13, 24, 0.88) 58%,
+    rgba(2, 4, 8, 0.94) 100%
+  ) !important;
+  box-shadow:
+    0 20px 48px -12px rgba(0, 0, 0, 0.78),
+    0 0 24px rgba(0, 229, 255, 0.08),
+    inset 0 1px 0 rgba(234, 251, 255, 0.14) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html[data-bifrost-active="true"] .profile-celtic-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    130deg,
+    rgba(0, 229, 255, 0) 15%,
+    rgba(0, 229, 255, 0.36) 42%,
+    rgba(255, 213, 128, 0.28) 56%,
+    rgba(57, 255, 209, 0.36) 72%,
+    rgba(57, 255, 209, 0) 90%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Guarantee comfortable scroll clearance above fixed floating navigation dock */
+html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="home"]):not([data-bifrost-page="events"]):not([data-bifrost-page="clubs"]) main {
+  padding-bottom: calc(var(--nav-height) + var(--nav-gap) + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Subtle metallic text highlight for headings on themed pages */
+html[data-bifrost-active="true"] [data-bifrost-page="results"] h1,
+html[data-bifrost-active="true"] [data-bifrost-page="cart"] h1,
+html[data-bifrost-active="true"] [data-bifrost-page="sponsors"] h1,
+html[data-bifrost-active="true"] [data-bifrost-page="special"] h1,
+html[data-bifrost-active="true"] [data-bifrost-page="schedule"] h1,
+html[data-bifrost-active="true"] [data-bifrost-page="register"] h1,
+html[data-bifrost-active="true"] [data-bifrost-page="contact"] h1,
+html[data-bifrost-active="true"] [data-bifrost-page="about"] h1 {
+  background-image: linear-gradient(180deg, #eafbff 0%, #dbeafe 48%, #ffd580 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

@@ -46,7 +46,8 @@ export function ForgingParticlesCanvas({
       q === "REDUCED_MOTION" ||
       Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     const w0 = window.innerWidth;
-    const maxPts = reduced ? 0 : q === "LITE" ? 20 : q === "BALANCED" ? 45 : w0 >= 1440 ? 95 : 65;
+    const isMobile = w0 < 768;
+    const maxPts = reduced ? 0 : isMobile ? 16 : q === "LITE" ? 20 : q === "BALANCED" ? 45 : w0 >= 1440 ? 95 : 65;
 
     const rng = mulberry32(20270519);
     const pool: SeedPt[] = Array.from({ length: maxPts }, () => ({

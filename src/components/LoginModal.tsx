@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, BadgeCheck, KeyRound, LogIn, ShieldCheck, User, X } from "lucide-react";
 import { BRAND } from "@/config/brand";
+import { visualConfig } from "@/config/visual";
 import { siteConfig } from "@/config/site";
 import {
   type AdminRole,
@@ -140,22 +141,43 @@ export function LoginModal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[520px] drop-shadow-[0_28px_60px_rgba(0,0,0,0.88)]"
+        className={
+          visualConfig.livingBifrost
+            ? "bifrost-modal-surface relative w-full max-w-[490px] overflow-hidden"
+            : "relative w-full max-w-[520px] drop-shadow-[0_28px_60px_rgba(0,0,0,0.88)]"
+        }
         onClick={(e) => e.stopPropagation()}
       >
-        <img
-          src="/brand/login-runestone.png"
-          alt=""
-          aria-hidden="true"
-          draggable={false}
-          className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-[14%_18%] rounded-sm bg-[#060c0e]/45"
-        />
+        {visualConfig.livingBifrost ? (
+          <>
+            <span aria-hidden="true" className="bifrost-corner bifrost-corner--tl" />
+            <span aria-hidden="true" className="bifrost-corner bifrost-corner--tr" />
+            <span aria-hidden="true" className="bifrost-corner bifrost-corner--bl" />
+            <span aria-hidden="true" className="bifrost-corner bifrost-corner--br" />
+          </>
+        ) : (
+          <>
+            <img
+              src="/brand/login-runestone.png"
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[14%_18%] rounded-sm bg-[#060c0e]/45"
+            />
+          </>
+        )}
 
-        <div className="relative z-10 px-[21%] py-[18%] sm:px-[22%] sm:py-[17%]">
+        <div
+          className={
+            visualConfig.livingBifrost
+              ? "relative z-10 px-6 py-7 sm:px-8 sm:py-8"
+              : "relative z-10 px-[21%] py-[18%] sm:px-[22%] sm:py-[17%]"
+          }
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/80">

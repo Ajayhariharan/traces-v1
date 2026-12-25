@@ -11,6 +11,7 @@ import {
   User,
 } from "lucide-react";
 import type { LoggedInParticipant } from "@/components/LoginModal";
+import { phase3VisualConfig, visualConfig } from "@/config/visual";
 import type { PageRoute } from "@/types/navigation";
 
 interface BottomNavItem {
@@ -54,10 +55,17 @@ export function BottomNav({
   onOpenLogin: () => void;
 }) {
   const [hidden, setHidden] = useState(false);
+  const [rippleId, setRippleId] = useState<{ id: string; key: number } | null>(null);
   const activeIdx = getActiveIndex(activePage);
   const slotWidth = 100 / NAV_ITEMS.length;
+  const useCommandDeck = visualConfig.livingBifrost && phase3VisualConfig.navigationEnergy;
+  const useActiveRing = visualConfig.livingBifrost && phase3VisualConfig.activeIndicator;
+  const useRipples = visualConfig.livingBifrost && phase3VisualConfig.interactionRipples;
 
   const handleSelect = (item: BottomNavItem) => {
+    if (useRipples) {
+      setRippleId((prev) => ({ id: item.id, key: (prev?.key ?? 0) + 1 }));
+    }
     if (item.id === "profile") {
       if (participant) onNavigatePage("dashboard");
       else onOpenLogin();
@@ -97,16 +105,22 @@ export function BottomNav({
       className="pointer-events-none fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex items-center sm:right-5 sm:bottom-5"
     >
       <div
-        style={{
-          background:
-            "linear-gradient(135deg, rgba(255, 255, 255, 0.11) 0%, rgba(16, 36, 40, 0.46) 55%, rgba(255, 255, 255, 0.06) 100%)",
-          boxShadow:
-            "0 20px 44px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.08)",
-        }}
-        className="pointer-events-auto flex h-[52px] items-center gap-0.5 rounded-full border border-white/18 p-1 backdrop-blur-2xl sm:h-[62px] sm:gap-1 sm:p-1.5"
+        style={
+          useCommandDeck
+            ? undefined
+            : {
+                background:
+                  "linear-gradient(135deg, rgba(255, 255, 255, 0.11) 0%, rgba(16, 36, 40, 0.46) 55%, rgba(255, 255, 255, 0.06) 100%)",
+                boxShadow:
+                  "0 20px 44px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.08)",
+              }
+        }
+        className={`pointer-events-auto flex h-[52px] items-center gap-0.5 rounded-full p-1 sm:h-[62px] sm:gap-1 sm:p-1.5 ${
+          useCommandDeck ? "bifrost-dock-shell" : "border border-white/18 backdrop-blur-2xl"
+        }`}
       >
         <div className="relative h-full w-[min(308px,calc(100vw-7.75rem))] sm:w-[392px]">
-          {/* Sliding frosted glass active pill (hidden on sidebar-only pages) */}
+          {/* Sliding active indicator pill */}
           {activeIdx >= 0 ? (
             <div
               aria-hidden="true"
@@ -114,21 +128,28 @@ export function BottomNav({
                 width: `${slotWidth}%`,
                 transform: `translateX(${activeIdx * 100}%)`,
                 transition: "transform 360ms cubic-bezier(0.22, 1, 0.36, 1)",
-                background:
-                  "linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.11) 100%)",
-                boxShadow:
-                  "inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28)",
+                ...(useActiveRing
+                  ? {}
+                  : {
+                      background:
+                        "linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.11) 100%)",
+                      boxShadow:
+                        "inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28)",
+                    }),
               }}
-              className="absolute inset-y-0 left-0 rounded-full"
+              className={`absolute inset-y-0 left-0 rounded-full ${
+                useActiveRing ? "bifrost-dock-active-ring" : ""
+              }`}
             />
           ) : null}
 
-          {/* 7 Equal Glass Icon Tabs */}
+          {/* 7 Equal Icon Tabs */}
           <ul className="relative z-10 grid h-full grid-cols-7">
             {NAV_ITEMS.map((item, idx) => {
               const isActive = idx === activeIdx;
               const Icon = item.icon;
               const showBadge = item.id === "cart" && participant && cartCount > 0;
+              const showRipple = useRipples && rippleId?.id === item.id;
               return (
                 <li key={item.id} className="flex h-full items-center justify-center">
                   <button
@@ -137,13 +158,24 @@ export function BottomNav({
                     aria-label={item.label}
                     title={item.label}
                     aria-current={isActive ? "page" : undefined}
-                    className="relative flex h-full w-full cursor-pointer items-center justify-center rounded-full transition-transform duration-150 active:scale-95"
+                    className={`relative flex h-full w-full cursor-pointer items-center justify-center rounded-full active:scale-95 ${
+                      useCommandDeck ? "bifrost-nav-btn" : "transition-transform duration-150"
+                    }`}
                   >
+                    {showRipple ? (
+                      <span
+                        key={rippleId.key}
+                        aria-hidden="true"
+                        className="bifrost-nav-ripple"
+                      />
+                    ) : null}
                     <span className="relative inline-flex items-center justify-center">
                       <Icon
                         className={`h-[19px] w-[19px] transition-all duration-200 sm:h-[21px] sm:w-[21px] ${
                           isActive
-                            ? "scale-105 text-[#F8FAFC] drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]"
+                            ? useActiveRing
+                              ? "scale-105 text-[#EAFBFF] drop-shadow-[0_0_10px_rgba(57,255,209,0.72)]"
+                              : "scale-105 text-[#F8FAFC] drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]"
                             : "text-[#CBD5E1]/72 hover:text-[#F8FAFC]"
                         }`}
                         strokeWidth={isActive ? 2.25 : 1.75}

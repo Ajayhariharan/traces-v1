@@ -12,6 +12,14 @@
 @import "./styles/worthiness-test.css";
 @import "./styles/forging-tce.css";
 @import "./styles/mortals-credits.css";
+@import "./styles/team-convergence.css";
+@import "./styles/visual-tokens.css";
+@import "./styles/bifrost-theme.css";
+@import "./styles/bifrost-phase2.css";
+@import "./styles/navigation-effects.css";
+@import "./styles/page-transitions.css";
+@import "./styles/visual-animations.css";
+@import "./styles/visual-responsive.css";
 
 html[data-intro-active="true"],
 html[data-intro-active="true"] body {

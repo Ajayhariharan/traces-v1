@@ -354,14 +354,11 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
       if (speed >= 3) {
         emitSparks(nextX, nextY, moveDx, moveDy, speed);
 
-        // Update miniature Thor flying orientation (visual only — zero position delay)
+        // Gentle tilt on movement (keep cracked Mjölnir upright & crisp)
         if (!reducedMotion && !isStriking) {
-          if (Math.abs(moveDx) > 2.5) {
-            facing = moveDx >= 0 ? 1 : -1;
-          }
-          const rawTilt = Math.atan2(moveDy, Math.abs(moveDx) + 6) * (180 / Math.PI);
-          currentTilt = Math.max(-32, Math.min(32, rawTilt));
-          dirEl.style.transform = `scaleX(${facing}) rotate(${currentTilt.toFixed(1)}deg)`;
+          const rawTilt = Math.atan2(moveDy, Math.abs(moveDx) + 18) * (180 / Math.PI) * 0.35;
+          currentTilt = Math.max(-14, Math.min(14, rawTilt));
+          dirEl.style.transform = `rotate(${currentTilt.toFixed(1)}deg)`;
         }
 
         if (!isStriking && !isHovering) {
@@ -371,7 +368,7 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
         idleTimer = window.setTimeout(() => {
           if (!isStriking && !isHovering) {
             setCursorStateClass("idle");
-            dirEl.style.transform = `scaleX(${facing}) rotate(0deg)`;
+            dirEl.style.transform = "rotate(0deg)";
           }
         }, 480);
 
@@ -537,7 +534,6 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
         className="pointer-events-none fixed inset-0 z-[2147483646]"
       />
       <div ref={dotRef} aria-hidden="true" className="thor-cursor-anchor thor-cursor-idle">
-        <span className="thor-cursor-hotspot" />
         <div className="thor-cursor-icon">
           <div ref={dirRef} className="thor-cursor-direction">
             <ThorCharacter />

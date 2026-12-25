@@ -81,9 +81,13 @@ export function YggdrasilExperience({
   const [rot, setRot] = useState({ yaw: 0, pitch: 0.22 }); // radians
   const [activeIdx, setActiveIdx] = useState(0);
   const [selectedRealm, setSelectedRealm] = useState<RealmVisualConfig | null>(null);
-  const [viewportW, setViewportW] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth : 1280
+  const [viewport, setViewport] = useState(() =>
+    typeof window !== "undefined"
+      ? { w: window.innerWidth, h: window.innerHeight }
+      : { w: 1280, h: 782 }
   );
+  const viewportW = viewport.w;
+  const viewportH = viewport.h;
 
   const draggingRef = useRef(false);
   const startPosRef = useRef({ x: 0, y: 0 });
@@ -103,7 +107,7 @@ export function YggdrasilExperience({
   }, [allEvents]);
 
   useEffect(() => {
-    const onResize = () => setViewportW(window.innerWidth);
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -143,8 +147,18 @@ export function YggdrasilExperience({
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedRealm]);
 
-  // Responsive 3D globe radius
-  const radius = viewportW < 640 ? 150 : viewportW < 1024 ? 225 : 275;
+  // Responsive elliptical orbit radii — same continuous rotating orbital ring on mobile & desktop
+  const isMobile = viewportW < 768;
+  const rx = isMobile
+    ? Math.max(122, Math.min(168, (viewportW - 104) / 2))
+    : viewportW < 1024
+      ? Math.min(340, Math.max(260, (viewportW - 180) / 2))
+      : Math.min(540, Math.max(380, (viewportW - 210) / 2));
+  const ry = isMobile
+    ? Math.max(182, Math.min(228, (viewportH - 300) / 2))
+    : viewportW < 1024
+      ? Math.min(205, Math.max(175, (viewportH - 270) / 2))
+      : Math.min(248, Math.max(210, (viewportH - 260) / 2));
 
   const handlePointerDown = (e: React.PointerEvent) => {
     draggingRef.current = true;
@@ -204,42 +218,71 @@ export function YggdrasilExperience({
   const selectedEvents = selectedRealm ? eventsByRealm[selectedRealm.id] ?? [] : [];
 
   return (
-    <div className="relative flex h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-transparent pt-16 pb-20 select-none">
-      {/* Central Interactive 3D Globe Stage */}
+    <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-x-clip bg-transparent pt-20 pb-28 select-none sm:h-[100dvh] sm:overflow-hidden sm:pb-24">
+      {/* Dynamic subtle ambient aura tinted to the active club's accent color */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 transition-colors duration-500"
+        style={{
+          background: `radial-gradient(ellipse 52% 44% at 50% 48%, ${activeRealm.primaryColor}1c 0%, transparent 72%)`,
+        }}
+      />
+
+      {/* Unified Continuous Rotating Orbital Stage (desktop & mobile) */}
       <div
         onPointerDown={handlePointerDown}
-        aria-label="Rotating Nine Realms 3D globe around Shrishti — drag to spin, click any realm to open its scroll"
-        className="relative flex w-full cursor-grab items-center justify-center active:cursor-grabbing"
-        style={{ height: `${Math.max(430, radius * 2.15)}px` }}
+        aria-label="Orbiting Nine Realms ring around Shrishti — drag to rotate, click any realm to view missions"
+        className="relative z-10 flex w-full cursor-grab items-center justify-center active:cursor-grabbing"
+        style={{ height: `${Math.max(isMobile ? 450 : 500, ry * 2.45)}px` }}
       >
-        {/* Center Shrishti centerpiece — back cards orbit behind it, front cards orbit in front */}
         <div
           aria-hidden="true"
-          style={{ zIndex: 50 }}
+          style={{
+            width: `${rx * 2}px`,
+            height: `${ry * 2}px`,
+          }}
+          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#39FFD1]/18 shadow-[inset_0_0_44px_rgba(0,229,255,0.06)]"
+        />
+
+        <div
+          aria-hidden="true"
+          style={{ zIndex: 40 }}
           className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center"
         >
           <span
-            className="block font-display text-4xl font-black tracking-[0.22em] text-transparent uppercase sm:text-6xl lg:text-7xl"
+            className="block font-display text-2xl font-black tracking-[0.2em] text-transparent uppercase sm:text-5xl lg:text-6xl"
             style={{
               backgroundImage:
-                "linear-gradient(180deg, #FFF1C2 0%, #D4B074 52%, #7E5E2D 100%)",
+                "linear-gradient(180deg, #EAFBFF 0%, #39FFD1 52%, #FFD580 100%)",
               WebkitBackgroundClip: "text",
               filter:
-                "drop-shadow(0 0 28px rgba(212,176,116,0.45)) drop-shadow(0 8px 24px rgba(0,0,0,0.9))",
+                "drop-shadow(0 0 28px rgba(0,229,255,0.42)) drop-shadow(0 8px 24px rgba(0,0,0,0.9))",
             }}
           >
             Shrishti
           </span>
+          <span className="mt-1 block font-mono-hud text-[9px] font-semibold tracking-[0.24em] text-[#A1B4C5]/85 uppercase sm:mt-1.5 sm:text-[10.5px] sm:tracking-[0.28em]">
+            Nine Realms
+          </span>
         </div>
-        {positioned.map(({ realm, p }) => {
-          const x = p.x * radius * 1.18;
-          const y = p.y * radius * 0.94;
-          const depthNorm = (p.z + 1) / 2; // 0 (back) -> 1 (front)
-          const scale = 0.56 + depthNorm * 0.52;
-          const opacity = 0.36 + depthNorm * 0.64;
-          const zIndex = Math.round(depthNorm * 100);
-          const count = (eventsByRealm[realm.id] ?? []).length;
+
+        {positioned.map(({ realm, idx }) => {
+          const baseAngle = (idx / YGGDRASIL_REALMS.length) * Math.PI * 2 + rot.yaw;
+          const x = Math.cos(baseAngle) * rx;
+          const y = Math.sin(baseAngle) * ry;
+          const depthNorm = (Math.sin(baseAngle) + 1) / 2;
           const isFront = realm.id === activeRealm.id;
+          const scale = isMobile
+            ? isFront
+              ? 1.04
+              : 0.82 + depthNorm * 0.1
+            : isFront
+              ? 1.06
+              : 0.86 + depthNorm * 0.1;
+          const opacity = isFront ? 1 : 0.78 + depthNorm * 0.2;
+          const zIndex = isFront ? 35 : Math.round(10 + depthNorm * 22);
+          const count = (eventsByRealm[realm.id] ?? []).length;
+          const accent = realm.primaryColor || "#39FFD1";
 
           return (
             <button
@@ -250,18 +293,16 @@ export function YggdrasilExperience({
                 transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`,
                 opacity: opacity.toFixed(3),
                 zIndex,
+                borderColor: isFront ? accent : `${accent}55`,
+                boxShadow: isFront
+                  ? `0 18px 42px rgba(0,0,0,0.88), 0 0 26px ${accent}52, inset 0 1px 0 rgba(234,251,255,0.28)`
+                  : `0 12px 26px rgba(0,0,0,0.75), 0 0 12px ${accent}1f`,
               }}
-              className={`group absolute flex w-[132px] cursor-pointer flex-col items-center rounded-2xl border p-2.5 text-center transition-[border-color,box-shadow] duration-200 sm:w-[158px] sm:p-3.5 ${
-                isFront
-                  ? "border-[#FFD166]/80 bg-[#0b1516]/94 shadow-[0_20px_48px_rgba(0,0,0,0.84),0_0_28px_rgba(212,176,116,0.24)]"
-                  : "border-[#A1D0B5]/28 bg-[#081012]/86 shadow-[0_14px_30px_rgba(0,0,0,0.72)] hover:border-[#D4B074]/75"
-              }`}
+              className="group absolute flex w-[88px] cursor-pointer flex-col items-center rounded-2xl border bg-[#050d18]/92 px-1.5 py-1.5 text-center backdrop-blur-md transition-[border-color,box-shadow] duration-200 hover:bg-[#071827]/95 sm:w-[124px] sm:px-2 sm:py-2 lg:w-[132px] lg:px-2.5 lg:py-2"
             >
-              {/* Circular Realm Medallion */}
               <div
-                className={`relative h-[70px] w-[70px] overflow-hidden rounded-full border-2 sm:h-[88px] sm:w-[88px] ${
-                  isFront ? "border-[#FFD166]/85" : "border-[#D4B074]/45"
-                }`}
+                style={{ borderColor: isFront ? accent : `${accent}70` }}
+                className="relative h-[38px] w-[38px] overflow-hidden rounded-full border-2 sm:h-[46px] sm:w-[46px] lg:h-[52px] lg:w-[52px]"
               >
                 {realm.imagePath ? (
                   <img
@@ -271,7 +312,10 @@ export function YggdrasilExperience({
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-[#0f2422] font-display text-2xl font-bold text-[#6EE7B7]">
+                  <div
+                    style={{ color: accent }}
+                    className="flex h-full w-full items-center justify-center bg-[#071827] font-display text-base font-bold sm:text-lg"
+                  >
                     {realm.runeGlyph}
                   </div>
                 )}
@@ -281,27 +325,30 @@ export function YggdrasilExperience({
                 />
               </div>
 
-              <p className="mt-2 font-display text-[11px] font-bold tracking-wide text-[#F2ECE1] sm:text-[13px]">
+              <p className="mt-1 font-display text-[9.5px] leading-tight font-bold tracking-wide text-[#F4F6F8] sm:mt-1.5 sm:text-[11.5px]">
                 {realm.clubName}
               </p>
-              <p className="mt-0.5 font-mono-hud text-[8.5px] font-semibold tracking-[0.12em] text-[#D4B074] uppercase sm:text-[9.5px]">
+              <p
+                style={{ color: accent }}
+                className="mt-0.5 hidden font-mono-hud text-[8.5px] leading-none font-semibold tracking-[0.1em] uppercase sm:block"
+              >
                 {realm.realmName}
               </p>
-              <span className="mt-1.5 rounded-full border border-[#6EE7B7]/35 bg-[#0f6b56]/25 px-2 py-0.5 font-mono-hud text-[9px] font-bold text-[#BFF0D5]">
-                {count} {count === 1 ? "Mission" : "Missions"}
+              <span className="mt-1 rounded-full border border-[#39FFD1]/32 bg-[#073B38]/45 px-1.5 py-0.5 font-mono-hud text-[7.5px] leading-none font-bold text-[#EAFBFF] sm:px-2 sm:text-[8.5px]">
+                {count} {count === 1 ? "Ev" : "Evs"}
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* Controls & Ordered Club Label */}
-      <div className="relative z-20 mt-1 flex items-center gap-5">
+      {/* Controls & Ordered Club Label — constrained cleanly inside 320px+ mobile viewports */}
+      <div className="relative z-20 mt-2 flex w-full max-w-[440px] items-center justify-between gap-2 px-3 sm:mt-3 sm:gap-4 sm:px-0">
         <button
           type="button"
           onClick={() => stepClub(-1)}
           aria-label="Previous club"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/45 bg-[#091214]/80 text-[#F2ECE1] backdrop-blur-md transition hover:border-[#FFD166] hover:text-[#FFD166]"
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#39FFD1]/45 bg-[#050d18]/88 text-[#EAFBFF] backdrop-blur-md transition hover:border-[#39FFD1] hover:text-[#39FFD1]"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -309,14 +356,16 @@ export function YggdrasilExperience({
         <button
           type="button"
           onClick={() => setSelectedRealm(activeRealm)}
-          className="min-w-[230px] cursor-pointer text-center sm:min-w-[280px]"
+          className="min-w-0 flex-1 cursor-pointer text-center"
         >
-          <p className="font-display text-sm font-bold tracking-[0.12em] text-[#F2ECE1] uppercase sm:text-base">
+          <p className="truncate font-display text-xs font-bold tracking-[0.1em] text-[#F4F6F8] uppercase sm:text-sm">
             {activeRealm.clubName} ·{" "}
-            <span className="text-[#D4B074]">{activeRealm.realmName}</span>
+            <span style={{ color: activeRealm.primaryColor || "#FFD580" }}>
+              {activeRealm.realmName}
+            </span>
           </p>
-          <p className="mt-0.5 font-mono-hud text-[10px] tracking-[0.16em] text-[#8FA39A] uppercase">
-            {activeIdx + 1} / {YGGDRASIL_REALMS.length} · Click a realm to open scroll
+          <p className="mt-0.5 font-mono-hud text-[9.5px] tracking-[0.12em] text-[#A1B4C5] uppercase sm:text-[10px]">
+            {activeIdx + 1} / {YGGDRASIL_REALMS.length} · Tap to explore
           </p>
         </button>
 
@@ -324,58 +373,56 @@ export function YggdrasilExperience({
           type="button"
           onClick={() => stepClub(1)}
           aria-label="Next club"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/45 bg-[#091214]/80 text-[#F2ECE1] backdrop-blur-md transition hover:border-[#FFD166] hover:text-[#FFD166]"
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#39FFD1]/45 bg-[#050d18]/88 text-[#EAFBFF] backdrop-blur-md transition hover:border-[#39FFD1] hover:text-[#39FFD1]"
         >
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
 
-      {/* Parchment Scroll opens directly IN FRONT of the rotating globe cards */}
+      {/* Living Bifrost Realm Chamber Modal (replaces legacy parchment scroll) */}
       {selectedRealm ? (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`${selectedRealm.clubName} missions scroll`}
+          aria-label={`${selectedRealm.clubName} missions`}
           onClick={() => setSelectedRealm(null)}
-          className="pointer-events-auto fixed inset-0 z-[150] flex items-center justify-center bg-black/28 p-4"
+          className="pointer-events-auto fixed inset-0 z-[150] flex items-center justify-center bg-[#020408]/78 p-4 backdrop-blur-md"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{
-              borderStyle: "solid",
-              borderColor: "transparent",
-              borderWidth: "60px 44px",
-              borderImageSource: 'url("/brand/dossier-scroll.png")',
-              borderImageSlice: "130 95 130 95 fill",
-              borderImageRepeat: "stretch",
-            }}
-            className="relative flex max-h-[86dvh] w-full max-w-[540px] flex-col text-[#1c1612] drop-shadow-[0_32px_68px_rgba(0,0,0,0.92)]"
+            className="bifrost-modal-surface relative flex max-h-[84dvh] w-full max-w-[540px] flex-col overflow-hidden text-[#F4F6F8]"
           >
-            {/* Scroll Header — padded cleanly away from top roller & side edges */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#5e493e]/30 px-2 pt-3 pb-3 sm:px-4 sm:pt-4">
+            <span aria-hidden="true" className="bifrost-corner bifrost-corner--tl" />
+            <span aria-hidden="true" className="bifrost-corner bifrost-corner--tr" />
+            <span aria-hidden="true" className="bifrost-corner bifrost-corner--bl" />
+            <span aria-hidden="true" className="bifrost-corner bifrost-corner--br" />
+
+            <div className="flex items-start justify-between gap-3 border-b border-[#39FFD1]/18 px-6 pt-5 pb-4">
               <div>
-                <p className="font-mono-hud text-[10px] font-bold tracking-[0.18em] text-[#0b4f40] uppercase">
+                <p
+                  style={{ color: selectedRealm.primaryColor || "#39FFD1" }}
+                  className="font-mono-hud text-[10px] font-bold tracking-[0.18em] uppercase"
+                >
                   {selectedRealm.realmName} · {selectedEvents.length}{" "}
                   {selectedEvents.length === 1 ? "Mission" : "Missions"}
                 </p>
-                <h2 className="mt-0.5 font-display text-2xl font-extrabold text-[#16100c]">
+                <h2 className="bifrost-title mt-1 font-display text-2xl font-extrabold">
                   {selectedRealm.clubName}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedRealm(null)}
-                aria-label="Close realm scroll"
-                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#5e493e]/35 bg-[#f2e8dc]/75 text-[#1c1612] transition hover:bg-[#f2e8dc]"
+                aria-label="Close realm missions"
+                className="bifrost-btn-secondary inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#EAFBFF]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Scrollable Missions List inside the Parchment */}
-            <div className="mt-3 flex-1 overflow-y-auto px-2 pb-4 sm:px-4 sm:pb-5">
+            <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:pb-6">
               {selectedEvents.length === 0 ? (
-                <p className="py-8 text-center text-sm font-medium text-[#4a3930]">
+                <p className="py-8 text-center text-sm font-medium text-[#A1B4C5]">
                   No missions listed for this realm yet.
                 </p>
               ) : (
@@ -388,27 +435,27 @@ export function YggdrasilExperience({
                           setSelectedRealm(null);
                           onSelectEvent(ev);
                         }}
-                        className="group flex w-full cursor-pointer items-start justify-between gap-3 rounded border border-[#5e493e]/30 bg-[#f2e8dc]/45 p-3 text-left transition hover:border-[#0b4f40] hover:bg-[#f7efe6]/75"
+                        className="bifrost-card group flex w-full cursor-pointer items-start justify-between gap-3 p-3.5 text-left"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono-hud text-xs font-extrabold text-[#0b4f40]">
+                            <span className="font-mono-hud text-xs font-extrabold text-[#39FFD1]">
                               {String(idx + 1).padStart(2, "0")}
                             </span>
-                            <p className="truncate font-display text-base font-bold text-[#16100c]">
+                            <p className="truncate font-display text-base font-bold text-[#F4F6F8]">
                               {ev.title}
                             </p>
                           </div>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-hud text-[10.5px] font-medium text-[#4a3930]">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-hud text-[10.5px] font-medium text-[#A1B4C5]">
                             <span className="inline-flex items-center gap-1">
-                              <Calendar className="h-3 w-3 text-[#0b4f40]" />
+                              <Calendar className="h-3 w-3 text-[#00E5FF]" />
                               Day {ev.day} · {ev.timeDisplay ?? "TBA"}
                             </span>
                             <span className="inline-flex items-center gap-1">
                               {ev.mode === "solo" ? (
-                                <User className="h-3 w-3 text-[#5e493e]" />
+                                <User className="h-3 w-3 text-[#39FFD1]" />
                               ) : (
-                                <Users className="h-3 w-3 text-[#5e493e]" />
+                                <Users className="h-3 w-3 text-[#39FFD1]" />
                               )}
                               {ev.mode === "solo"
                                 ? "Solo"
@@ -416,13 +463,13 @@ export function YggdrasilExperience({
                             </span>
                             {ev.venue ? (
                               <span className="inline-flex items-center gap-1">
-                                <MapPin className="h-3 w-3 text-[#5e493e]" />
+                                <MapPin className="h-3 w-3 text-[#FFD580]" />
                                 {ev.venue}
                               </span>
                             ) : null}
                           </div>
                         </div>
-                        <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-[#0b4f40] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-[#39FFD1] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                       </button>
                     </li>
                   ))}

@@ -1,0 +1,177 @@
+/* ==========================================================================
+   TRACES'27 — PHASE 3: THE BIFROST COMMAND DECK (Navigation Effects)
+   ========================================================================== */
+
+.bifrost-dock-shell {
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    rgba(2, 4, 8, 0.84) 0%,
+    rgba(5, 13, 24, 0.88) 52%,
+    rgba(7, 59, 56, 0.42) 100%
+  );
+  border: 1px solid rgba(57, 255, 209, 0.24);
+  box-shadow:
+    0 22px 52px -10px rgba(0, 0, 0, 0.78),
+    0 0 28px rgba(0, 229, 255, 0.14),
+    inset 0 1px 0 rgba(234, 251, 255, 0.18),
+    inset 0 -1px 0 rgba(57, 255, 209, 0.14);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.bifrost-dock-shell::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    115deg,
+    rgba(0, 229, 255, 0) 12%,
+    rgba(0, 229, 255, 0.52) 34%,
+    rgba(255, 213, 128, 0.36) 50%,
+    rgba(57, 255, 209, 0.52) 66%,
+    rgba(57, 255, 209, 0) 88%
+  );
+  background-size: 260% 100%;
+  animation: bifrost-border-sweep 10s linear infinite;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+.bifrost-dock-active-ring {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(57, 255, 209, 0.26) 0%,
+    rgba(0, 229, 255, 0.16) 56%,
+    rgba(7, 24, 39, 0.1) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(57, 255, 209, 0.56),
+    0 0 18px rgba(0, 229, 255, 0.34),
+    0 0 8px rgba(255, 213, 128, 0.22);
+}
+
+.bifrost-dock-active-ring::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  border: 1px dashed rgba(255, 213, 128, 0.36);
+  animation: bifrost-ring-spin 16s linear infinite;
+  pointer-events: none;
+}
+
+.bifrost-nav-btn {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bifrost-nav-btn:hover {
+    transform: translateY(-2.5px);
+  }
+}
+
+.bifrost-nav-ripple {
+  position: absolute;
+  inset: 4px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(57, 255, 209, 0.85);
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.6);
+  pointer-events: none;
+  animation: bifrost-ripple-out 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Realm Menu (Sidebar) staggered entrance & energy underlines */
+.bifrost-realm-backdrop {
+  background: radial-gradient(
+    ellipse 65% 75% at 88% 24%,
+    rgba(7, 59, 56, 0.42) 0%,
+    rgba(5, 13, 24, 0.58) 46%,
+    rgba(2, 4, 8, 0.42) 100%
+  );
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: bifrost-backdrop-in 240ms ease-out both;
+}
+
+.bifrost-realm-item {
+  position: relative;
+  opacity: 0;
+  animation: bifrost-realm-slide 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bifrost-realm-item::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  height: 1px;
+  width: 0;
+  background: linear-gradient(90deg, transparent, var(--bifrost-cyan), var(--celestial-gold));
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.bifrost-realm-item:hover::after,
+.bifrost-realm-item--active::after {
+  width: 100%;
+}
+
+@keyframes bifrost-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bifrost-ripple-out {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes bifrost-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bifrost-realm-slide {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bifrost-dock-shell::before,
+  .bifrost-dock-active-ring::after,
+  .bifrost-nav-ripple,
+  .bifrost-realm-backdrop,
+  .bifrost-realm-item {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

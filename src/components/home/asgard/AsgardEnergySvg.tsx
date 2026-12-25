@@ -1,14 +1,14 @@
 /**
  * Architectural golden energy streams for THE ASCENSION OF ASGARD.
- * Coordinates are mapped strictly to /brand/tce-mythic-building.jpg (16:9, viewBox 0 0 1600 900).
+ * Coordinates are mapped strictly to /brand/tce-admin/TCE-Admin.webp (1672 × 941).
  *
- * Measured anchors:
- * - Left terrace edge:  (0, 382)   -> (612, 382)
- * - Right terrace edge: (1600, 382)-> (988, 382)
- * - Tower left wall:    (612, 382) -> (612, 290) -> cornice (588, 278) -> deck (684, 260) -> drum (676, 192)
- * - Tower right wall:   (988, 382) -> (988, 290) -> cornice (1012, 278) -> deck (916, 260) -> drum (924, 192)
- * - Dome curve:         left Q 696 112 800 84, right Q 904 112 800 84
- * - Finial tip:         (800, 48)
+ * Measured anchors from TCE-Blueprint.svg:
+ * - Left terrace edge:  (0, 510)    -> (635, 510)
+ * - Right terrace edge: (1672, 510) -> (1037, 510)
+ * - Tower left climb:   (635, 510) -> (635, 469) -> (602, 404) -> (639, 404) -> (639, 382)
+ *                       -> (705, 382) -> (696, 341) -> (729, 322) -> (729, 310) -> (743, 302)
+ *                       Q (764, 236) (821, 228) -> (836, 188)
+ * - Finial tip:         (836, 188)
  */
 export interface AsgardEnergyRefs {
   terraceLeft: SVGPathElement[];
@@ -21,21 +21,24 @@ export interface AsgardEnergyRefs {
   shock: SVGCircleElement | null;
 }
 
-const TERRACE_LEFT_D = "M 18 382 L 190 382 L 380 382 L 540 382 L 612 382";
-const TERRACE_RIGHT_D = "M 1582 382 L 1410 382 L 1220 382 L 1060 382 L 988 382";
+const TERRACE_LEFT_D = "M 18 510 L 210 510 L 420 510 L 560 510 L 635 510";
+const TERRACE_RIGHT_D = "M 1654 510 L 1462 510 L 1252 510 L 1112 510 L 1037 510";
 const TERRACE_LEFT_SPARK_D =
-  "M 110 382 L 148 371 L 196 382 L 265 374 L 318 382 L 430 370 L 492 382 L 575 372 L 612 382";
+  "M 110 510 L 154 499 L 208 510 L 285 501 L 348 510 L 455 498 L 518 510 L 594 500 L 635 510";
 const TERRACE_RIGHT_SPARK_D =
-  "M 1490 382 L 1452 371 L 1404 382 L 1335 374 L 1282 382 L 1170 370 L 1108 382 L 1025 372 L 988 382";
+  "M 1562 510 L 1518 499 L 1464 510 L 1387 501 L 1324 510 L 1217 498 L 1154 510 L 1078 500 L 1037 510";
 
 const CLIMB_LEFT_D =
-  "M 612 382 L 612 292 L 588 278 L 620 262 L 684 260 L 684 202 L 672 190 Q 700 112 800 84 L 800 48";
+  "M 635 510 L 635 469 L 602 404 L 639 404 L 639 382 L 705 382 L 696 341 L 729 322 L 729 310 L 743 302 Q 764 236 821 228 L 836 188";
 const CLIMB_RIGHT_D =
-  "M 988 382 L 988 292 L 1012 278 L 980 262 L 916 260 L 916 202 L 928 190 Q 900 112 800 84 L 800 48";
+  "M 1037 510 L 1037 469 L 1070 404 L 1033 404 L 1033 382 L 967 382 L 976 341 L 943 322 L 943 310 L 929 302 Q 908 236 851 228 L 836 188";
 const CLIMB_LEFT_SPARK_D =
-  "M 612 365 L 600 330 L 612 296 L 594 275 L 642 260 L 676 238 L 682 196 Q 718 128 800 84 L 800 48";
+  "M 635 496 L 620 456 L 606 404 L 648 390 L 702 374 L 700 338 L 732 308 Q 768 242 822 224 L 836 188";
 const CLIMB_RIGHT_SPARK_D =
-  "M 988 365 L 1000 330 L 988 296 L 1006 275 L 958 260 L 924 238 L 918 196 Q 882 128 800 84 L 800 48";
+  "M 1037 496 L 1052 456 L 1066 404 L 1024 390 L 970 374 L 972 338 L 940 308 Q 904 242 850 224 L 836 188";
+
+const DOME_RIM_D =
+  "M 743 302 Q 764 236 821 228 L 836 188 L 851 228 Q 908 236 929 302";
 
 export function AsgardEnergySvg({
   refsObj,
@@ -44,7 +47,7 @@ export function AsgardEnergySvg({
 }) {
   return (
     <svg
-      viewBox="0 0 1600 900"
+      viewBox="0 0 1672 941"
       fill="none"
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-[15] h-full w-full overflow-visible select-none"
@@ -81,21 +84,21 @@ export function AsgardEnergySvg({
       {/* Subtle dome rim illumination during Phase 03–05 (GPU-friendly layered strokes) */}
       <g ref={(el) => { refsObj.current.domeGlow = el; }} opacity={0}>
         <path
-          d="M 676 190 Q 702 112 800 84 Q 898 112 924 190"
+          d={DOME_RIM_D}
           stroke="#D6A447"
           strokeWidth="16"
           strokeOpacity="0.16"
           strokeLinecap="round"
         />
         <path
-          d="M 676 190 Q 702 112 800 84 Q 898 112 924 190"
+          d={DOME_RIM_D}
           stroke="#F4D17A"
           strokeWidth="7"
           strokeOpacity="0.32"
           strokeLinecap="round"
         />
         <path
-          d="M 676 190 Q 702 112 800 84 Q 898 112 924 190"
+          d={DOME_RIM_D}
           stroke="#FFF0BC"
           strokeWidth="2"
           strokeOpacity="0.82"
@@ -255,42 +258,42 @@ export function AsgardEnergySvg({
       <g
         ref={(el) => { refsObj.current.beam = el; }}
         opacity={0}
-        style={{ transformOrigin: "800px 48px" }}
+        style={{ transformOrigin: "836px 188px" }}
       >
-        <rect x="768" y="-220" width="64" height="268" fill="url(#asgard-beam-grad)" opacity="0.55" />
-        <rect x="794" y="-220" width="12" height="268" fill="url(#asgard-beam-grad)" />
-        <rect x="798.5" y="-220" width="3" height="268" fill="#FFFDF5" opacity="0.92" />
+        <rect x="804" y="-80" width="64" height="268" fill="url(#asgard-beam-grad)" opacity="0.55" />
+        <rect x="830" y="-80" width="12" height="268" fill="url(#asgard-beam-grad)" />
+        <rect x="834.5" y="-80" width="3" height="268" fill="#FFFDF5" opacity="0.92" />
       </g>
 
-      {/* Phase 04: Restrained radial shockwave centered on finial tip (800, 48) */}
+      {/* Phase 04: Restrained radial shockwave centered on finial tip (836, 188) */}
       <circle
         ref={(el) => { refsObj.current.shock = el; }}
-        cx="800"
-        cy="48"
+        cx="836"
+        cy="188"
         r="14"
         fill="none"
         stroke="#FFF0BC"
         strokeWidth="2.5"
         opacity={0}
-        style={{ transformOrigin: "800px 48px" }}
+        style={{ transformOrigin: "836px 188px" }}
       />
 
-      {/* Phase 03–04: Concentrated golden energy sphere at exact finial tip (800, 48) */}
+      {/* Phase 03–04: Concentrated golden energy sphere at exact finial tip (836, 188) */}
       <g
         ref={(el) => { refsObj.current.sphere = el; }}
         opacity={0}
-        style={{ transformOrigin: "800px 48px" }}
+        style={{ transformOrigin: "836px 188px" }}
       >
-        <circle cx="800" cy="48" r="58" fill="url(#asgard-sphere-grad)" />
-        <circle cx="800" cy="48" r="10" fill="#FFFDF5" />
+        <circle cx="836" cy="188" r="58" fill="url(#asgard-sphere-grad)" />
+        <circle cx="836" cy="188" r="10" fill="#FFFDF5" />
         <path
-          d="M 762 48 A 38 14 0 0 1 838 48"
+          d="M 798 188 A 38 14 0 0 1 874 188"
           stroke="#FFF0BC"
           strokeWidth="1.2"
           strokeOpacity="0.65"
         />
         <path
-          d="M 774 34 L 786 44 M 826 34 L 814 44 M 800 10 L 800 26"
+          d="M 810 174 L 822 184 M 862 174 L 850 184 M 836 150 L 836 166"
           stroke="#87E7FF"
           strokeWidth="1"
           strokeOpacity="0.7"

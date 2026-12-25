@@ -11,6 +11,9 @@ import { LoginModal, type LoggedInParticipant } from "@/components/LoginModal";
 import { Navbar } from "@/components/Navbar";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
 import { Sidebar } from "@/components/Sidebar";
+import { BifrostEnvironment } from "@/components/visual/BifrostEnvironment";
+import { BifrostTransition } from "@/components/visual/BifrostTransition";
+import { visualConfig } from "@/config/visual";
 import type { EventItem } from "@/data/events";
 import { getLockedParticipantRecord } from "@/lib/localDb";
 import {
@@ -159,6 +162,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = "dark";
+    if (visualConfig.livingBifrost) {
+      document.documentElement.dataset.bifrostActive = "true";
+    } else {
+      delete document.documentElement.dataset.bifrostActive;
+    }
   }, []);
 
   useEffect(() => {
@@ -653,34 +661,66 @@ export default function App() {
         onSignOut={handleSignOut}
       />
 
-      {/* Shared Welcome-page atmospheric backgrounds (bg & sbg) across all other tabs */}
+      {/* Shared atmospheric background across all non-home routes (single shared WebGL context) */}
       {!showIntro && page !== "home" ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
-        >
-          <img
-            src={
-              page === "events" || page === "schedule" || page === "about" || page === "cart"
-                ? "/brand/sbg.jpg"
-                : "/brand/background.jpg"
-            }
-            alt=""
-            draggable={false}
-            className="h-full w-full object-cover object-center opacity-70"
-          />
+        visualConfig.livingBifrost && page !== "admin" ? (
           <div
-            style={{
-              background:
-                "radial-gradient(ellipse at 50% 35%, rgba(6, 11, 13, 0.42) 0%, rgba(5, 9, 11, 0.78) 100%)",
-            }}
-            className="absolute inset-0"
-          />
-        </div>
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+          >
+            <BifrostEnvironment
+              intensity={
+                page === "clubs"
+                  ? 0.85
+                  : page === "results"
+                    ? 0.7
+                    : page === "events"
+                      ? 0.55
+                      : page === "dashboard"
+                        ? 0.35
+                        : page === "schedule" || page === "venues"
+                          ? 0.3
+                          : page === "register" || page === "cart" || page === "contact"
+                            ? 0.25
+                            : page === "team"
+                              ? 0.25
+                              : 0.45
+              }
+            />
+          </div>
+        ) : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+          >
+            <img
+              src={
+                page === "events" || page === "schedule" || page === "about" || page === "cart"
+                  ? "/brand/sbg.jpg"
+                  : "/brand/background.jpg"
+              }
+              alt=""
+              draggable={false}
+              className="h-full w-full object-cover object-center opacity-70"
+            />
+            <div
+              style={{
+                background:
+                  "radial-gradient(ellipse at 50% 35%, rgba(6, 11, 13, 0.42) 0%, rgba(5, 9, 11, 0.78) 100%)",
+              }}
+              className="absolute inset-0"
+            />
+          </div>
+        )
       ) : null}
 
       {/* Active Page (only mounted after intro completes so hero logo & relic animations start fresh) */}
-      <div className="relative z-10 w-full">{renderPage()}</div>
+      <div
+        data-bifrost-page={visualConfig.livingBifrost ? page : undefined}
+        className="relative z-10 w-full"
+      >
+        {renderPage()}
+      </div>
 
       {/* Floating Notched Bottom Navigation Bar (shown on all pages) */}
       {showIntro ? null : (
@@ -711,6 +751,9 @@ export default function App() {
       {/* Thor lightning + trailing sparks cursor (desktop fine pointer) & touch ripple (mobile) */}
       {showIntro ? null : <CustomCursor pointerRef={pointerRef} />}
       {showIntro ? null : <TouchRipple />}
+
+      {/* Non-blocking Bifrost Travel Page Transition Overlay (Phase 3) */}
+      {showIntro ? null : <BifrostTransition activePage={page} />}
 
       {/* Minimal floating right-edge portfolio scrollbar */}
       {showIntro ? null : <ScrollProgressBar />}

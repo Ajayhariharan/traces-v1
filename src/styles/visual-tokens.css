@@ -1,0 +1,19 @@
+/* ==========================================================================
+   TRACES'27 — THE LIVING BIFROST Design Tokens
+   ========================================================================== */
+
+:root {
+  --void-black: #020408;
+  --midnight-blue: #050D18;
+  --cosmic-blue: #071827;
+  --deep-emerald: #073B38;
+  --bifrost-cyan: #00E5FF;
+  --divine-emerald: #39FFD1;
+  --electric-blue: #3377FF;
+  --celestial-gold: #FFD580;
+  --lightning-white: #EAFBFF;
+  --primary-text: #F4F6F8;
+  --secondary-text: #A1B4C5;
+  --danger: #FF596A;
+  --success: #40E7A4;
+}

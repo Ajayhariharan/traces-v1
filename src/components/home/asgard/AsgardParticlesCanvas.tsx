@@ -50,7 +50,7 @@ export function AsgardParticlesCanvas({
     const q = document.documentElement.dataset.quality;
     const qScale = q === "REDUCED_MOTION" ? 0 : q === "LITE" ? 0.35 : q === "BALANCED" ? 0.65 : 1;
     const w0 = window.innerWidth;
-    const baseMax = prefersReduced ? 0 : w0 >= 1440 ? 140 : w0 >= 1024 ? 95 : 42;
+    const baseMax = prefersReduced ? 0 : w0 >= 1440 ? 140 : w0 >= 1024 ? 95 : 22;
     const maxParticles = Math.round(baseMax * qScale);
 
     const rng = mulberry32(20270123);

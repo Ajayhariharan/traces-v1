@@ -1,7 +1,7 @@
 /**
- * Miniature comic-style animated flying Thor character holding Mjölnir.
- * Designed for crisp legibility at 44–52px against both dark and light backgrounds.
- * Leading hammer head is anchored near viewBox (52, 26) to align with the pointer hotspot.
+ * Comic-style cracked Mjölnir hammer cursor icon.
+ * Matches the approved hammer reference with bold ink outlines, metallic beveled
+ * head, dark lightning cracks, brown leather-wrapped handle, silver bands, and loop strap.
  */
 export function ThorCharacter() {
   return (
@@ -11,187 +11,122 @@ export function ThorCharacter() {
       aria-hidden="true"
       className="thor-cursor-body h-full w-full overflow-visible select-none"
     >
-      {/* Flowing bright red cape trailing behind */}
-      <g className="thor-cursor-cape">
+      <g transform="rotate(14 32 32)">
+        {/* Wrist strap loop at bottom of handle */}
         <path
-          d="M 33 24 C 24 22, 14 25, 4 31 C 10 34, 15 36, 9 41 C 18 40, 27 36, 35 31 Z"
-          fill="#DC2626"
+          d="M 27.5 52.5 C 24 58.5, 29.5 62, 33.5 59.5 C 36.2 57.8, 35.5 54, 33.5 52"
           stroke="#0A0614"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M 31 27 C 22 28, 15 31, 9 35"
-          stroke="#991B1B"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 29 24.5 C 21 25, 13 27.5, 7 30.5"
-          stroke="#F87171"
-          strokeWidth="1"
-          strokeLinecap="round"
-          opacity="0.7"
-        />
-      </g>
-
-      {/* Legs bent backwards in flying pose */}
-      <g className="thor-cursor-legs">
-        <path
-          d="M 29 36 L 19 42 L 13 48"
-          stroke="#0A0614"
-          strokeWidth="6.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M 29 36 L 19 42 L 13 48"
-          stroke="#1E293B"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* Boot wrap */}
-        <path
-          d="M 18 43 L 13 48"
-          stroke="#94A3B8"
           strokeWidth="2.8"
           strokeLinecap="round"
         />
-        <path
-          d="M 32 39 L 25 46 L 20 51"
-          stroke="#0A0614"
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M 32 39 L 25 46 L 20 51"
-          stroke="#334155"
-          strokeWidth="3.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
 
-      {/* Armored torso */}
-      <g>
-        <path
-          d="M 28 31 L 36 24 L 44 29 L 36 40 L 28 36 Z"
-          fill="#1E293B"
+        {/* Handle dark core */}
+        <rect
+          x="27.2"
+          y="29"
+          width="9.6"
+          height="21.5"
+          rx="1.8"
+          fill="#6B3A18"
           stroke="#0A0614"
-          strokeWidth="2"
-          strokeLinejoin="round"
+          strokeWidth="2.4"
         />
-        {/* Iconic silver Asgardian chest discs */}
-        <circle cx="35.5" cy="28.5" r="1.7" fill="#E2E8F0" stroke="#0A0614" strokeWidth="0.9" />
-        <circle cx="39.5" cy="30.5" r="1.7" fill="#CBD5E1" stroke="#0A0614" strokeWidth="0.9" />
-        <circle cx="33.5" cy="32.5" r="1.6" fill="#CBD5E1" stroke="#0A0614" strokeWidth="0.9" />
-        <circle cx="37.2" cy="34.2" r="1.6" fill="#94A3B8" stroke="#0A0614" strokeWidth="0.9" />
-        {/* Golden belt accent */}
-        <path d="M 29.5 34.8 L 36.2 38.6" stroke="#FFD166" strokeWidth="2.1" strokeLinecap="round" />
-      </g>
 
-      {/* Golden flowing hair */}
-      <g className="thor-cursor-hair">
-        <path
-          d="M 38 17 C 33 17, 29 20, 27 25 C 31 24, 34 24, 37 25 Z"
-          fill="#F5B642"
-          stroke="#0A0614"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-      </g>
+        {/* Alternating brown leather wraps & silver grip bands */}
+        <path d="M 27.6 33 L 36.4 33" stroke="#CBD5E1" strokeWidth="2.1" />
+        <path d="M 27.6 36.8 L 36.4 36.8" stroke="#0A0614" strokeWidth="1.2" />
+        <path d="M 27.6 39.2 L 36.4 39.2" stroke="#CBD5E1" strokeWidth="2.1" />
+        <path d="M 27.6 43 L 36.4 43" stroke="#0A0614" strokeWidth="1.2" />
+        <path d="M 27.6 45.4 L 36.4 45.4" stroke="#CBD5E1" strokeWidth="2.1" />
 
-      {/* Head & silver winged Norse helmet */}
-      <g className="thor-cursor-head">
-        <circle cx="40.5" cy="20.5" r="5" fill="#FCD3B0" stroke="#0A0614" strokeWidth="1.8" />
-        {/* Helmet dome */}
+        {/* Silver pommel cap */}
         <path
-          d="M 35.6 19.5 C 36.5 14.5, 43.8 14.2, 45.4 18.8 L 35.6 19.5 Z"
+          d="M 26.2 48.2 L 37.8 48.2 L 35.8 53.2 L 28.2 53.2 Z"
           fill="#CBD5E1"
           stroke="#0A0614"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-        {/* Helmet wing */}
-        <path
-          d="M 37.8 17.6 L 31.8 11.8 L 34.5 18.8 Z"
-          fill="#F8FAFC"
-          stroke="#0A0614"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-        {/* Small glowing electric-blue eyes */}
-        <g className="thor-cursor-eyes">
-          <ellipse cx="42.5" cy="20.4" rx="1.2" ry="0.9" fill="#38BDF8" />
-          <circle cx="42.6" cy="20.4" r="0.55" fill="#E8FAFF" />
-        </g>
-        {/* Tiny helmet nose guard */}
-        <path d="M 43.8 18.8 L 44.3 21.4" stroke="#94A3B8" strokeWidth="1.2" strokeLinecap="round" />
-      </g>
-
-      {/* Leading arm + Mjölnir hammer (hotspot sits near hammer head center x=52, y=26) */}
-      <g className="thor-cursor-arm">
-        {/* Armored leading arm */}
-        <path
-          d="M 39 27 L 46 27.5"
-          stroke="#0A0614"
-          strokeWidth="5.2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 39 27 L 46 27.5"
-          stroke="#CBD5E1"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-
-        {/* Hammer handle */}
-        <path
-          d="M 44 29 L 50.5 24"
-          stroke="#0A0614"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 44 29 L 50.5 24"
-          stroke="#92400E"
           strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <path d="M 29.2 49.6 L 34.4 49.6" stroke="#F8FAFC" strokeWidth="1.2" strokeLinecap="round" />
+
+        {/* Main metallic hammer head */}
+        <rect
+          x="13"
+          y="9.5"
+          width="38"
+          height="21"
+          rx="4.2"
+          fill="#94A3B8"
+          stroke="#0A0614"
+          strokeWidth="2.8"
+          strokeLinejoin="round"
+        />
+
+        {/* Left bright metallic bevel */}
+        <path
+          d="M 15.2 12 L 21 12 L 21 28 L 15.2 28 C 14.3 28 14.3 27.2 14.3 26.2 L 14.3 13.8 C 14.3 12.8 14.3 12 15.2 12 Z"
+          fill="#E2E8F0"
+        />
+
+        {/* Right shaded metallic bevel */}
+        <path
+          d="M 43 12 L 48.8 12 C 49.7 12 49.7 12.8 49.7 13.8 L 49.7 26.2 C 49.7 27.2 49.7 28 48.8 28 L 43 28 Z"
+          fill="#64748B"
+        />
+
+        {/* Inner face specular highlight */}
+        <path
+          d="M 22.5 11.4 L 41.5 11.4 L 41.5 16.5 L 22.5 19 Z"
+          fill="#CBD5E1"
+          opacity="0.72"
+        />
+        <path
+          d="M 33 11.4 L 41.5 11.4 L 40 15.5 L 34.5 14 Z"
+          fill="#F8FAFC"
+          opacity="0.65"
+        />
+
+        {/* Left & right vertical bevel ink creases */}
+        <path d="M 21 10 L 21 30" stroke="#0A0614" strokeWidth="1.9" />
+        <path d="M 43 10 L 43 30" stroke="#0A0614" strokeWidth="1.9" />
+
+        {/* Iconic branched cracks across the steel face */}
+        <path
+          d="M 21.5 18.2 L 26.5 19.6 L 31.2 16.8 L 35.8 20.6 L 42.5 19.8"
+          stroke="#0A0614"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M 26.5 19.6 L 28.4 24.4 L 26.2 28.5"
+          stroke="#0A0614"
+          strokeWidth="1.45"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M 35.8 20.6 L 33.4 24.2 L 36.8 28"
+          stroke="#0A0614"
+          strokeWidth="1.45"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M 31.2 16.8 L 29.8 12.6"
+          stroke="#0A0614"
+          strokeWidth="1.35"
           strokeLinecap="round"
         />
 
-        {/* Mjölnir head (leading strike surface right at pointer hotspot) */}
-        <g className="thor-cursor-hammer">
-          <rect
-            x="47.2"
-            y="18.2"
-            width="10.8"
-            height="8.4"
-            rx="1.6"
-            transform="rotate(-22 52.6 22.4)"
-            fill="#94A3B8"
-            stroke="#0A0614"
-            strokeWidth="1.9"
-          />
-          <rect
-            x="48.5"
-            y="19.3"
-            width="8.2"
-            height="3.2"
-            rx="0.8"
-            transform="rotate(-22 52.6 22.4)"
-            fill="#E2E8F0"
-            opacity="0.85"
-          />
-          {/* Subtle electric-blue rune highlight on hammer face */}
-          <path
-            d="M 50.6 23.2 L 54.4 21.8"
-            stroke="#38BDF8"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-        </g>
+        {/* Subtle blue Odinforce glint inside crack */}
+        <path
+          d="M 26.5 19.6 L 31.2 16.8 L 35.8 20.6"
+          stroke="#7DD3FC"
+          strokeWidth="0.7"
+          strokeLinecap="round"
+          opacity="0.6"
+        />
       </g>
     </svg>
   );

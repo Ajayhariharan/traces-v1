@@ -160,7 +160,15 @@ export function ResultsPage() {
                       return (
                         <li
                           key={entry.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-[#A1D0B5]/16 bg-[#071011]/78 px-3 py-2.5"
+                          className={`flex items-center justify-between gap-3 rounded-xl border border-[#A1D0B5]/16 bg-[#071011]/78 px-3 py-2.5 ${
+                            entry.rank === 1
+                              ? "bifrost-rank-1"
+                              : entry.rank === 2
+                                ? "bifrost-rank-2"
+                                : entry.rank === 3
+                                  ? "bifrost-rank-3"
+                                  : ""
+                          }`}
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <span

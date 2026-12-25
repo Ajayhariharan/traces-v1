@@ -32,12 +32,12 @@ export function AsgardTitleOverlay({
       {/* Single accessible heading for screen readers */}
       <h2 className="sr-only">IT&apos;S TCE FEST</h2>
 
-      {/* TERRACE-MASKED LAYER (Phase 02 emergence): clipped strictly at the building terrace line (42.4%)
+      {/* TERRACE-MASKED LAYER (Phase 02 emergence): clipped strictly at the building terrace line (54.2% = 510/941)
           so IT'S and FEST physically rise out from behind the left and right terraces without ever
           overlapping windows, pillars, or the central dome. */}
       <div
         aria-hidden="true"
-        className="asgard-perspective-stage pointer-events-none absolute inset-x-0 top-0 h-[42.4%] overflow-hidden"
+        className="asgard-perspective-stage pointer-events-none absolute inset-x-0 top-0 h-[54.2%] overflow-hidden"
       >
         {/* Left Word Group: IT'S */}
         <div

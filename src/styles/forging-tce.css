@@ -137,3 +137,58 @@
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   Scroll-controlled Cinematic Dome Focus Overlays (opacity starts strictly at 0)
+   ========================================================================== */
+.tce-bottom-focus-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 16;
+  will-change: opacity;
+  background: linear-gradient(
+    to top,
+    rgba(2, 5, 12, 0.90) 0%,
+    rgba(3, 7, 15, 0.76) 14%,
+    rgba(4, 9, 18, 0.48) 28%,
+    rgba(5, 10, 20, 0.20) 42%,
+    rgba(5, 10, 20, 0.06) 54%,
+    rgba(5, 10, 20, 0.00) 64%,
+    transparent 100%
+  );
+}
+
+/* Restrained warm sunset dome emphasis centered on finial/dome (50%, 28%) */
+.tce-dome-emphasis {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 15;
+  will-change: opacity;
+  background: radial-gradient(
+    ellipse 34% 26% at 50% 28%,
+    rgba(255, 213, 145, 0.09) 0%,
+    rgba(255, 213, 145, 0.03) 55%,
+    transparent 100%
+  );
+}
+
+@media (max-width: 767px) {
+  .tce-bottom-focus-overlay {
+    background: linear-gradient(
+      to top,
+      rgba(2, 5, 12, 0.88) 0%,
+      rgba(3, 7, 15, 0.72) 15%,
+      rgba(4, 9, 18, 0.42) 30%,
+      rgba(5, 10, 20, 0.14) 44%,
+      transparent 58%
+    );
+  }
+}

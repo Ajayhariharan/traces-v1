@@ -359,47 +359,44 @@
   animation: odin-here-ping 2.4s ease-out infinite;
 }
 
-/* Classic Scroll Hover / Focus Preview Card (using dossier-scroll.png) */
+/* Living Bifrost Hover / Focus Preview Card (replaces legacy dossier-scroll.png) */
 .odin-preview-card {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
   width: 300px;
   z-index: 30;
-  padding: 0.6rem 0.55rem;
-  color: #1c1612;
-  border-style: solid;
-  border-color: transparent;
-  border-width: 26px 22px;
-  border-image-source: url("/brand/dossier-scroll.png");
-  border-image-slice: 168 132 168 132 fill;
-  border-image-repeat: stretch;
-  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.85));
+  padding: 1rem 1.1rem;
+  color: #f4f6f8;
+  border-radius: 16px;
+  border: 1px solid rgba(57, 255, 209, 0.34);
+  background: linear-gradient(
+    165deg,
+    rgba(7, 24, 39, 0.92) 0%,
+    rgba(5, 13, 24, 0.95) 60%,
+    rgba(2, 4, 8, 0.98) 100%
+  );
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.85),
+    0 0 24px rgba(0, 229, 255, 0.14),
+    inset 0 1px 0 rgba(234, 251, 255, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   animation: odin-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .odin-preview-card * {
-  color: #1c1612 !important;
-  border-color: rgba(78, 59, 49, 0.38) !important;
-}
-
-.odin-preview-card .text-\[\#CBD5E1\],
-.odin-preview-card .text-\[\#94A3B8\] {
-  color: #4a3930 !important;
+  border-color: rgba(161, 180, 197, 0.22) !important;
 }
 
 .odin-preview-card button:last-of-type {
-  background: linear-gradient(135deg, #0b4f40 0%, #116f59 100%) !important;
-  border-color: #083b2f !important;
-  color: #f5efe3 !important;
-}
-
-.odin-preview-card button:last-of-type * {
-  color: #f5efe3 !important;
+  background: linear-gradient(135deg, #073b38 0%, #0b4f40 100%) !important;
+  border-color: rgba(57, 255, 209, 0.5) !important;
+  color: #eafbff !important;
 }
 
 .odin-preview-card ul button:hover {
-  background: rgba(11, 79, 64, 0.1) !important;
+  background: rgba(0, 229, 255, 0.1) !important;
 }
 
 .odin-preview-card--right {
