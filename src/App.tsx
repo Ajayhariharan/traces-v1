@@ -12,7 +12,6 @@ import { Navbar } from "@/components/Navbar";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
 import { Sidebar } from "@/components/Sidebar";
 import { BifrostEnvironment } from "@/components/visual/BifrostEnvironment";
-import { BifrostTransition } from "@/components/visual/BifrostTransition";
 import { visualConfig } from "@/config/visual";
 import type { EventItem } from "@/data/events";
 import { getLockedParticipantRecord } from "@/lib/localDb";
@@ -104,7 +103,6 @@ export default function App() {
   useAdaptiveQuality();
   const [introExiting, setIntroExiting] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
-  const [loginOpen, setLoginOpen] = useState(false);
   const [loginMode, setLoginMode] = useState<"participant" | "admin">("participant");
   const [adminSession, setAdminSession] = useState<AdminSession | null>(() => readAdminSession());
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -118,9 +116,7 @@ export default function App() {
     return p ? readStoredMissionSlugs(p.participantId, p.eventTitles) : [];
   });
   const [page, setPage] = useState<PageRoute>(() => {
-    const initial = pathToRoute(window.location.pathname);
-    if (initial === "dashboard" && !readStoredParticipant()) return "home";
-    return initial;
+    return pathToRoute(window.location.pathname);
   });
 
   const pointerRef = useRef<SharedPointer>({ x: -200, y: -200, active: false });
@@ -176,29 +172,29 @@ export default function App() {
         setShowIntro(false);
         document.documentElement.removeAttribute("data-intro-active");
       }
-      if (next === "dashboard" && !readStoredParticipant()) {
-        setPage("home");
-      } else {
-        setPage(next);
-      }
+      setPage(next);
       window.scrollTo({ top: 0 });
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  const navigateTo = useCallback((nextPage: PageRoute) => {
-    if (nextPage !== "home") {
-      setShowIntro(false);
-      document.documentElement.removeAttribute("data-intro-active");
-    }
-    setPage(nextPage);
-    const targetPath = ROUTE_TO_PATH[nextPage];
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({}, "", targetPath);
-    }
-    window.scrollTo({ top: 0 });
-  }, []);
+  const navigateTo = useCallback(
+    (nextPage: PageRoute) => {
+      if (nextPage === page) return;
+      if (nextPage !== "home") {
+        setShowIntro(false);
+        document.documentElement.removeAttribute("data-intro-active");
+      }
+      setPage(nextPage);
+      const targetPath = ROUTE_TO_PATH[nextPage];
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, "", targetPath);
+      }
+      window.scrollTo({ top: 0 });
+    },
+    [page]
+  );
 
   const openEventsWithFilter = useCallback(
     (preset: EventFilterPreset) => {
@@ -384,7 +380,6 @@ export default function App() {
       } catch {
         // Ignore sessionStorage errors
       }
-      setLoginOpen(false);
       navigateTo("dashboard");
     },
     [navigateTo]
@@ -409,7 +404,7 @@ export default function App() {
       navigateTo("admin");
     } else {
       setLoginMode("participant");
-      setLoginOpen(true);
+      navigateTo("dashboard");
     }
   }, [participant, adminSession, navigateTo]);
 
@@ -419,19 +414,12 @@ export default function App() {
     return () => window.removeEventListener("storage", syncAdmin);
   }, []);
 
-  useEffect(() => {
-    if (page === "admin" && !adminSession) {
-      setLoginMode("admin");
-      setLoginOpen(true);
-    }
-  }, [page, adminSession]);
-
   const handleSwitchToAdmin = useCallback(() => {
     if (adminSession) {
       navigateTo("admin");
     } else {
       setLoginMode("admin");
-      setLoginOpen(true);
+      navigateTo("dashboard");
     }
   }, [adminSession, navigateTo]);
 
@@ -439,7 +427,6 @@ export default function App() {
     (session: AdminSession) => {
       setAdminSession(session);
       writeAdminSession(session);
-      setLoginOpen(false);
       navigateTo("admin");
     },
     [navigateTo]
@@ -555,15 +542,14 @@ export default function App() {
           );
         }
         return (
-          <main className="flex min-h-screen w-full items-center justify-center px-4 pt-24 pb-28">
-            <button
-              type="button"
-              onClick={handleSwitchToAdmin}
-              className="glow-btn-assemble inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg px-6 text-xs font-semibold uppercase"
-            >
-              <span>Open Admin Sign In</span>
-            </button>
-          </main>
+          <LoginModal
+            open
+            asPage
+            initialMode="admin"
+            onClose={() => navigateTo("home")}
+            onAuthenticated={handleAuthenticated}
+            onAdminAuthenticated={handleAdminAuthenticated}
+          />
         );
       case "dashboard":
         if (participant) {
@@ -592,10 +578,13 @@ export default function App() {
           );
         }
         return (
-          <Home
-            participant={participant}
-            onOpenLogin={handleOpenLoginOrDashboard}
-            onNavigatePage={navigateTo}
+          <LoginModal
+            open
+            asPage
+            initialMode={loginMode}
+            onClose={() => navigateTo("home")}
+            onAuthenticated={handleAuthenticated}
+            onAdminAuthenticated={handleAdminAuthenticated}
           />
         );
       case "home":
@@ -603,6 +592,7 @@ export default function App() {
         return (
           <Home
             participant={participant}
+            introPlaying={showIntro}
             onOpenLogin={handleOpenLoginOrDashboard}
             onNavigatePage={navigateTo}
           />
@@ -739,21 +729,9 @@ export default function App() {
       {/* Event Details Modal */}
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
 
-      {/* Participant / Admin Sign In Modal */}
-      <LoginModal
-        open={loginOpen}
-        initialMode={loginMode}
-        onClose={() => setLoginOpen(false)}
-        onAuthenticated={handleAuthenticated}
-        onAdminAuthenticated={handleAdminAuthenticated}
-      />
-
       {/* Thor lightning + trailing sparks cursor (desktop fine pointer) & touch ripple (mobile) */}
       {showIntro ? null : <CustomCursor pointerRef={pointerRef} />}
       {showIntro ? null : <TouchRipple />}
-
-      {/* Non-blocking Bifrost Travel Page Transition Overlay (Phase 3) */}
-      {showIntro ? null : <BifrostTransition activePage={page} />}
 
       {/* Minimal floating right-edge portfolio scrollbar */}
       {showIntro ? null : <ScrollProgressBar />}

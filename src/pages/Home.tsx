@@ -121,10 +121,12 @@ function Sec2RuneTwinkle() {
 
 export function Home({
   participant,
+  introPlaying = false,
   onOpenLogin,
   onNavigatePage,
 }: {
   participant: LoggedInParticipant | null;
+  introPlaying?: boolean;
   onOpenLogin: () => void;
   onNavigatePage: (page: PageRoute) => void;
 }) {
@@ -146,6 +148,7 @@ export function Home({
   const stoneParallaxRef = useRef<HTMLDivElement | null>(null);
   const fadeBottomRef = useRef<HTMLDivElement | null>(null);
   const sec1CueRef = useRef<HTMLButtonElement | null>(null);
+  const sec1DateRef = useRef<HTMLDivElement | null>(null);
 
   // Awakening of Mjölnir (100% scroll-driven intro before Section 1 dispersion)
   const awakeningMaskRef = useRef<HTMLDivElement | null>(null);
@@ -156,6 +159,8 @@ export function Home({
   const awakeningHintRef = useRef<HTMLDivElement | null>(null);
   const awakeningFxRef = useRef<FxController | null>(null);
   const awakeningImpactFiredRef = useRef(false);
+  const autoAwakenTlRef = useRef<gsap.core.Timeline | null>(null);
+  const autoAwakenPlayedRef = useRef(false);
 
   const sec2LayerRef = useRef<HTMLDivElement | null>(null);
   const sec2BgRef = useRef<HTMLDivElement | null>(null);
@@ -207,7 +212,7 @@ export function Home({
 
   const lenisRef = useRef<Lenis | null>(null);
   const pinTriggerRef = useRef<ScrollTrigger | null>(null);
-  const INTRO_OFFSET = 18;
+  const INTRO_OFFSET = 0;
   const [registeredCount, setRegisteredCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -292,7 +297,7 @@ export function Home({
       const aPx = stage.querySelector(".hero-px-a");
       const cesPx = stage.querySelector(".hero-px-ces");
 
-      // ---- Initial state for Awakening of Mjölnir (100% pure black until user scrolls) ----
+      // ---- Initial state: Ready for automatic top-right Mjölnir drop after intro loading ----
       gsap.set(awakeningMaskRef.current, { opacity: 1, "--illu-r": "0%" });
       gsap.set(awakeningShockwaveRef.current, { opacity: 0, scale: 0.15 });
       gsap.set(awakeningShadowRef.current, { opacity: 0 });
@@ -308,7 +313,10 @@ export function Home({
       gsap.set(awakeningTitleRef.current, { yPercent: 62, opacity: 0 });
       gsap.set(fadeBottomRef.current, { opacity: 0 });
       gsap.set(sec1CueRef.current, { opacity: 0, y: 0 });
-      gsap.set(awakeningHintRef.current, { opacity: 1, y: 0 });
+      if (sec1DateRef.current) {
+        gsap.set(sec1DateRef.current, { opacity: 0, x: 24 });
+      }
+      gsap.set(awakeningHintRef.current, { opacity: 0, y: -16 });
 
       gsap.set(sec2BgRef.current, { opacity: 0, scale: 1.1 });
       gsap.set(sec2CardRef.current, { opacity: 0, y: 80, scale: 0.9 });
@@ -390,7 +398,7 @@ export function Home({
           trigger: stage,
           start: "top top",
           end: () =>
-            "+=" + Math.round(window.innerHeight * (window.innerWidth < 768 ? 7.2 : 8.6)),
+            "+=" + Math.round(window.innerHeight * (window.innerWidth < 768 ? 5.2 : 6.2)),
           pin: true,
           scrub: true,
           pinSpacing: true,
@@ -398,9 +406,11 @@ export function Home({
           anticipatePin: 1,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
+            if (self.progress > 0.01 && autoAwakenTlRef.current?.isActive()) {
+              autoAwakenTlRef.current.progress(1);
+            }
             const totalDur = tlRef?.duration() || INTRO_OFFSET + 25.1;
             const t = self.progress * totalDur;
-            const awakenP = gsap.utils.clamp(0, 1, t / INTRO_OFFSET);
 
             if (sec2LayerRef.current) {
               sec2LayerRef.current.style.pointerEvents =
@@ -408,52 +418,16 @@ export function Home({
             }
             if (sec1CueRef.current) {
               sec1CueRef.current.style.pointerEvents =
-                t >= 16.56 && t < INTRO_OFFSET + 2.0 ? "auto" : "none";
+                t < INTRO_OFFSET + 2.0 ? "auto" : "none";
             }
 
-            // Drive deterministic golden particles for THE FORGING OF TCE (t = 19.6 -> 27.2)
+            // Drive deterministic golden particles for THE FORGING OF TCE (t = 1.6 -> 9.2)
             const forgingP = gsap.utils.clamp(0, 1, (t - (INTRO_OFFSET + 1.6)) / 7.6);
             forgingParticlesRef.current?.setProgress(forgingP);
 
-            // Drive deterministic golden particles for THE ASCENSION OF ASGARD (t = 27.2 -> 34.2)
+            // Drive deterministic golden particles for THE ASCENSION OF ASGARD (t = 9.2 -> 16.2)
             const asgardP = gsap.utils.clamp(0, 1, (t - (INTRO_OFFSET + 9.2)) / 7.0);
             asgardParticlesRef.current?.setProgress(asgardP);
-
-            // Drive procedural lightning canvas strictly from scroll progress
-            const fx = awakeningFxRef.current;
-            if (!fx) return;
-
-            if (awakenP <= 0.005) {
-              awakeningImpactFiredRef.current = false;
-              fx.setPhase("off");
-            } else if (awakenP < 0.05) {
-              awakeningImpactFiredRef.current = false;
-              fx.setPhase("charge");
-            } else if (awakenP < 0.28) {
-              awakeningImpactFiredRef.current = false;
-              const rect = awakeningMjolnirRef.current?.getBoundingClientRect();
-              if (rect) {
-                fx.setPhase(
-                  "flight",
-                  rect.left + rect.width * 0.46,
-                  rect.top + rect.height * 0.62
-                );
-              } else {
-                fx.setPhase("flight");
-              }
-            } else if (awakenP < 0.65) {
-              if (!awakeningImpactFiredRef.current) {
-                awakeningImpactFiredRef.current = true;
-                const rect = awakeningShadowRef.current?.getBoundingClientRect();
-                const ix = rect ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5;
-                const iy = rect ? rect.top + rect.height * 0.5 : window.innerHeight * 0.61;
-                fx.triggerImpact(ix, iy);
-              } else {
-                fx.setPhase("done");
-              }
-            } else {
-              fx.setPhase("done");
-            }
           },
         },
       });
@@ -461,90 +435,17 @@ export function Home({
       tlRef = tl;
       pinTriggerRef.current = tl.scrollTrigger ?? null;
 
-      // ================================================================
-      // PHASE 0 (t = 0 -> 18): THE AWAKENING OF MJÖLNIR (100% scroll-driven)
-      //  0% -  5% (0.00 ->  0.90): Pitch black; top-right storm charge
-      //  5% - 28% (0.90 ->  5.04): Mjölnir descends diagonally to pedestal
-      // 28% - 32% (5.04 ->  5.76): Impact burst, shockwave, local contact glow
-      // 32% - 38% (5.76 ->  6.84): Impact hold — mountains remain pitch dark
-      // 38% - 65% (6.84 -> 11.70): Expanding radial illumination reveals valley
-      // 65% - 70% (11.70 -> 12.60): Full valley visible; title still hidden
-      // 70% - 92% (12.60 -> 16.56): TRACES logo rises from behind mountain ridge
-      // 92% - 100%(16.56 -> 18.00): Final resting hero + scroll cue fades in
-      // ================================================================
-      tl.to(
-        awakeningHintRef.current,
-        { opacity: 0, y: -16, duration: 0.85, ease: "none" },
-        0
-      )
-        .to(
-          awakeningMjolnirRef.current,
-          { autoAlpha: 1, duration: 0.36, ease: "none" },
-          0.9
-        )
-        .to(
-          awakeningMjolnirRef.current,
-          { x: 0, y: 0, scale: 1, rotation: 0, duration: 4.14, ease: "power1.in" },
-          0.9
-        )
-        .to(
-          awakeningShockwaveRef.current,
-          { scale: 3.4, opacity: 0.95, duration: 0.36, ease: "power2.out" },
-          5.04
-        )
-        .to(
-          awakeningShockwaveRef.current,
-          { opacity: 0, duration: 0.36, ease: "none" },
-          5.4
-        )
-        .to(
-          awakeningShadowRef.current,
-          { opacity: 0.95, duration: 0.5, ease: "none" },
-          5.04
-        )
-        .to(
-          awakeningMaskRef.current,
-          { "--illu-r": "16%", duration: 0.72, ease: "none" },
-          5.04
-        )
-        // Impact hold: t = 5.76 -> 6.84 (only pedestal contact area lit)
-        .to({}, { duration: 1.08 }, 5.76)
-        // Expanding radial illumination from pedestal through mountains & sky
-        .to(
-          awakeningMaskRef.current,
-          { "--illu-r": "135%", duration: 4.86, ease: "power1.inOut" },
-          6.84
-        )
-        // Full valley illuminated briefly before logo rises: t = 11.7 -> 12.6
-        .to(
-          fadeBottomRef.current,
-          { opacity: 1, duration: 2.4, ease: "none" },
-          11.2
-        )
-        // TRACES logo rises from behind transparent mountain.png ridge
-        .to(
-          awakeningTitleRef.current,
-          { yPercent: 0, opacity: 1, duration: 3.96, ease: "power2.out" },
-          12.6
-        )
-        // Final resting state
-        .to(
-          awakeningMaskRef.current,
-          { opacity: 0, duration: 1.2, ease: "none" },
-          16.56
-        )
-        .to(
-          sec1CueRef.current,
-          { opacity: 1, duration: 1.2, ease: "none" },
-          16.56
-        );
-
-      // Phase 1: Every layer in Section 1 moves in 3D parallax & disperses (shifted by +INTRO_OFFSET)
+      // Phase 1: Every layer in Section 1 moves in 3D parallax & disperses (starts at scrollY = 0)
       tl.to(
         sec1CueRef.current,
         { y: -22, opacity: 0, duration: 1.4, ease: "power1.out" },
         INTRO_OFFSET + 0
       )
+        .to(
+          sec1DateRef.current,
+          { x: 24, opacity: 0, duration: 1.4, ease: "power1.out" },
+          INTRO_OFFSET + 0
+        )
         .to(
           fadeBottomRef.current,
           { opacity: 0, duration: 2.0, ease: "power1.out" },
@@ -958,6 +859,118 @@ export function Home({
     };
   }, [reducedMotion]);
 
+  // Automatic top-right Mjölnir drop & TRACES logo rise right after intro loading finishes
+  useEffect(() => {
+    if (introPlaying || reducedMotion || autoAwakenPlayedRef.current) return;
+    if (!awakeningMjolnirRef.current || !awakeningMaskRef.current) return;
+
+    autoAwakenPlayedRef.current = true;
+    const fx = awakeningFxRef.current;
+    fx?.setPhase("charge");
+
+    const autoTl = gsap.timeline({
+      onComplete: () => {
+        fx?.setPhase("done");
+      },
+    });
+    autoAwakenTlRef.current = autoTl;
+
+    autoTl
+      .to(
+        awakeningMjolnirRef.current,
+        {
+          autoAlpha: 1,
+          duration: 0.18,
+          ease: "none",
+        },
+        0.12
+      )
+      .to(
+        awakeningMjolnirRef.current,
+        {
+          x: 0,
+          y: 0,
+          scale: 1,
+          rotation: 0,
+          duration: 0.95,
+          ease: "power2.in",
+          onUpdate: () => {
+            const rect = awakeningMjolnirRef.current?.getBoundingClientRect();
+            if (rect) {
+              fx?.setPhase(
+                "flight",
+                rect.left + rect.width * 0.46,
+                rect.top + rect.height * 0.62
+              );
+            } else {
+              fx?.setPhase("flight");
+            }
+          },
+        },
+        0.12
+      )
+      .call(
+        () => {
+          const rect = awakeningShadowRef.current?.getBoundingClientRect();
+          const ix = rect ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5;
+          const iy = rect ? rect.top + rect.height * 0.5 : window.innerHeight * 0.61;
+          fx?.triggerImpact(ix, iy);
+        },
+        undefined,
+        1.07
+      )
+      .to(
+        awakeningShockwaveRef.current,
+        { scale: 3.4, opacity: 0.95, duration: 0.3, ease: "power2.out" },
+        1.07
+      )
+      .to(
+        awakeningShockwaveRef.current,
+        { opacity: 0, duration: 0.3, ease: "none" },
+        1.32
+      )
+      .to(
+        awakeningShadowRef.current,
+        { opacity: 0.95, duration: 0.35, ease: "none" },
+        1.07
+      )
+      .to(
+        awakeningMaskRef.current,
+        { "--illu-r": "135%", duration: 1.05, ease: "power1.inOut" },
+        1.07
+      )
+      .to(
+        fadeBottomRef.current,
+        { opacity: 1, duration: 0.7, ease: "none" },
+        1.55
+      )
+      .to(
+        awakeningTitleRef.current,
+        { yPercent: 0, opacity: 1, duration: 0.85, ease: "power2.out" },
+        1.75
+      )
+      .to(
+        awakeningMaskRef.current,
+        { opacity: 0, duration: 0.5, ease: "none" },
+        2.35
+      )
+      .to(
+        sec1CueRef.current,
+        { opacity: 1, duration: 0.5, ease: "none" },
+        2.5
+      )
+      .to(
+        sec1DateRef.current,
+        { opacity: 1, x: 0, duration: 0.55, ease: "power2.out" },
+        2.5
+      );
+
+    return () => {
+      autoTl.kill();
+      autoAwakenTlRef.current = null;
+    };
+  }, [introPlaying, reducedMotion]);
+
   const handleEnterSecondSection = () => {
     const trig = pinTriggerRef.current;
     if (trig) {
@@ -1020,7 +1033,7 @@ export function Home({
               {BRAND.name} — {siteConfig.descriptor}
             </h1>
             <p className="mt-2.5 max-w-3xl text-[11.5px] leading-relaxed text-[#A1B4C5] sm:text-xs md:text-[13px] lg:text-[14px] xl:text-[15px]">
-              {siteConfig.subtitle} · {siteConfig.tagline}.
+              <span className="font-semibold text-[#FFD580]">Organised by Shrishti</span> · {siteConfig.subtitle} · {siteConfig.tagline}.
             </p>
 
             {/* Key Details */}
@@ -1070,7 +1083,7 @@ export function Home({
               {BRAND.name} — {siteConfig.descriptor}
             </h1>
             <p className="mt-2.5 max-w-3xl text-[11px] leading-relaxed text-[#E2E8F0] drop-shadow-[0_1px_6px_rgba(0,0,0,0.92)] sm:text-xs md:text-[12px] lg:text-[13.5px] xl:text-[14.5px]">
-              {siteConfig.subtitle} · {siteConfig.tagline}.
+              <span className="font-semibold text-[#D4B074]">Organised by Shrishti</span> · {siteConfig.subtitle} · {siteConfig.tagline}.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-[#E2E8F0] sm:mt-5 sm:gap-2.5 sm:text-xs">
@@ -1323,6 +1336,53 @@ export function Home({
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </button>
         ) : null}
+
+        {/* Festival Date Ribbon on Welcome Page (appears after TRACES logo rises) */}
+        <div
+          ref={sec1DateRef}
+          aria-label="Festival dates: Jan 23 - 24"
+          className="pointer-events-none absolute right-2 bottom-[25%] z-30 flex items-center select-none sm:right-8 sm:bottom-[23%]"
+        >
+          <div className="relative flex items-center pr-4">
+            <div
+              className="relative flex items-center py-2 pr-7 pl-12 sm:py-2.5 sm:pr-9 sm:pl-20"
+              style={{
+                background:
+                  "linear-gradient(90deg, rgba(6, 10, 14, 0) 0%, rgba(12, 16, 20, 0.72) 28%, rgba(42, 48, 52, 0.84) 100%)",
+                clipPath:
+                  "polygon(0 0, calc(100% - 14px) 0, calc(100% - 14px) calc(50% - 8px), 100% 50%, calc(100% - 14px) calc(50% + 8px), calc(100% - 14px) 100%, 0 100%)",
+                boxShadow: "inset 0 1px 0 rgba(226, 232, 240, 0.35), inset 0 -1px 0 rgba(226, 232, 240, 0.35)",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-[14px] w-px bg-[#E2E8F0]/40"
+              />
+              <span className="font-display text-lg font-medium tracking-[0.06em] text-[#F1F5F9] drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] sm:text-2xl">
+                Jan 23 - 24
+              </span>
+            </div>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 64"
+              className="-ml-3.5 h-12 w-5 shrink-0 text-[#E2E8F0]/85 drop-shadow-[0_0_8px_rgba(226,232,240,0.35)] sm:h-14 sm:w-6"
+              fill="none"
+            >
+              <path
+                d="M2 2 L2 14 L8 20 L8 24 L18 32 L8 40 L8 44 L2 50 L2 62"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="square"
+              />
+              <path
+                d="M11 23 L21 32 L11 41"
+                stroke="currentColor"
+                strokeWidth="1.35"
+                strokeLinecap="square"
+              />
+            </svg>
+          </div>
+        </div>
 
         {/* Festival Information & Countdown (relocated after IT'S TCE FEST, directly above Footer) */}
         {!reducedMotion ? (
@@ -1667,43 +1727,6 @@ export function Home({
                 Gokul
               </span>
             </p>
-          </div>
-
-          {/* 3-Column Horizontal Contact Row */}
-          <div className="mt-8 grid w-full max-w-4xl grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-8">
-            <div className="text-center">
-              <p className="font-display text-base font-bold tracking-wide text-[#F2ECE1] sm:text-lg">
-                Demo 1
-              </p>
-              <a
-                href="tel:11111"
-                className="mt-1 inline-block font-mono-hud text-sm tracking-wider text-[#CFD9D2] transition hover:text-[#6EE7B7]"
-              >
-                11111
-              </a>
-            </div>
-            <div className="text-center">
-              <p className="font-display text-base font-bold tracking-wide text-[#F2ECE1] sm:text-lg">
-                Enquiry Desk
-              </p>
-              <a
-                href={siteConfig.contact.enquiryPhone.tel}
-                className="mt-1 inline-block font-mono-hud text-sm tracking-wider text-[#CFD9D2] transition hover:text-[#6EE7B7]"
-              >
-                {siteConfig.contact.enquiryPhone.display}
-              </a>
-            </div>
-            <div className="text-center">
-              <p className="font-display text-base font-bold tracking-wide text-[#F2ECE1] sm:text-lg">
-                Demo 2
-              </p>
-              <a
-                href="tel:11111"
-                className="mt-1 inline-block font-mono-hud text-sm tracking-wider text-[#CFD9D2] transition hover:text-[#6EE7B7]"
-              >
-                11111
-              </a>
-            </div>
           </div>
         </div>
       </footer>

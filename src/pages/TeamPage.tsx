@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ChevronDown } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { eventsData } from "@/data/events";
 import { teamData } from "@/data/team";
@@ -143,8 +142,6 @@ function TeamArchCard({ member, compact = false }: { member: TeamEntry; compact?
 
 export function TeamPage() {
   const mainRef = useRef<HTMLElement | null>(null);
-  const heroMediaRef = useRef<HTMLDivElement | null>(null);
-  const heroCueRef = useRef<HTMLButtonElement | null>(null);
   const bgParallaxRef = useRef<HTMLDivElement | null>(null);
   const [convergenceReady, setConvergenceReady] = useState(false);
 
@@ -162,35 +159,7 @@ export function TeamPage() {
     if (reduced || !mainRef.current) return;
 
     const ctx = gsap.context(() => {
-      // 1. Hero GIF scroll-driven depth zoom & fade parallax
-      gsap.to(heroMediaRef.current, {
-        yPercent: 20,
-        scale: 1.16,
-        opacity: 0.2,
-        ease: "none",
-        scrollTrigger: {
-          trigger: "#team-hero",
-          start: "top top",
-          end: "bottom top",
-          scrub: 0.45,
-          refreshPriority: 0,
-        },
-      });
-
-      gsap.to(heroCueRef.current, {
-        y: -26,
-        opacity: 0,
-        ease: "none",
-        scrollTrigger: {
-          trigger: "#team-hero",
-          start: "top top",
-          end: "45% top",
-          scrub: 0.35,
-          refreshPriority: 0,
-        },
-      });
-
-      // 2. Fixed temple pillars background slow depth drift
+      // 1. Fixed temple pillars background slow depth drift
       gsap.fromTo(
         bgParallaxRef.current,
         { yPercent: -5, scale: 1.1 },
@@ -321,135 +290,7 @@ export function TeamPage() {
         }}
       />
 
-      {/* Full-viewport Hazard Marquee Hero (Studio Macaco style) with leftward scrolling yellow stripes */}
-      <section
-        id="team-hero"
-        aria-label="Meet Our Team Intro"
-        className="hazard-halftone-bg relative flex h-[100dvh] w-full flex-col items-center justify-center overflow-hidden"
-      >
-        {/* Subtle technical corner crosshairs */}
-        <span aria-hidden="true" className="pointer-events-none absolute top-[18%] left-[15%] font-mono-hud text-xl font-thin text-white/30">+</span>
-        <span aria-hidden="true" className="pointer-events-none absolute top-[21%] right-[31%] font-mono-hud text-lg font-thin text-[#F6FF00]/80">+</span>
-        <span aria-hidden="true" className="pointer-events-none absolute top-[23%] right-[16%] font-mono-hud text-xl font-thin text-white/30">+</span>
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-[22%] left-[31%] font-mono-hud text-lg font-thin text-[#F6FF00]/80">+</span>
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-[18%] left-[15%] font-mono-hud text-xl font-thin text-white/30">+</span>
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-[18%] right-[15%] font-mono-hud text-xl font-thin text-white/30">+</span>
-
-        {/* Left & Right abstract vertical monolith blocks framing the hazard band */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-[12%] left-2 hidden flex-col justify-between sm:flex md:left-5">
-          <div className="h-24 w-7 bg-[#030303] border border-white/5" />
-          <div className="h-32 w-8 bg-[#030303]" />
-          <div className="h-20 w-7 bg-[#030303]" />
-        </div>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-[12%] right-2 hidden flex-col justify-between sm:flex md:right-5">
-          <div className="h-28 w-7 bg-[#030303] border border-white/5" />
-          <div className="h-24 w-8 bg-[#030303]" />
-          <div className="h-32 w-7 bg-[#030303]" />
-        </div>
-
-        {/* Diagonal electric-yellow hazard stripes scrolling continuously leftward like a marquee */}
-        <div
-          aria-hidden="true"
-          className="hazard-stripe-marquee pointer-events-none absolute inset-x-0 top-1/2 h-[26vh] min-h-[160px] max-h-[250px] -translate-y-1/2 opacity-95 shadow-[0_0_60px_rgba(246,255,0,0.12)]"
-        />
-
-        {/* Center dark-gold metallic armored helmet silhouette sitting in front of the moving stripes */}
-        <div
-          ref={heroMediaRef}
-          className="pointer-events-none relative z-10 flex h-full w-full items-center justify-center will-change-transform"
-        >
-          <svg
-            viewBox="0 0 600 760"
-            fill="none"
-            aria-hidden="true"
-            className="h-[92vh] w-auto max-w-[92vw] drop-shadow-[0_28px_60px_rgba(0,0,0,0.92)]"
-          >
-            <defs>
-              <linearGradient id="armorDark" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#26210c" />
-                <stop offset="45%" stopColor="#0f0e08" />
-                <stop offset="100%" stopColor="#050504" />
-              </linearGradient>
-              <linearGradient id="armorGold" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#FFF59D" />
-                <stop offset="40%" stopColor="#E6CA1E" />
-                <stop offset="100%" stopColor="#4F4209" />
-              </linearGradient>
-              <linearGradient id="armorMid" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#5C5016" />
-                <stop offset="50%" stopColor="#1D1A0B" />
-                <stop offset="100%" stopColor="#090805" />
-              </linearGradient>
-            </defs>
-            {/* Torso / broad shoulder armor */}
-            <path d="M120 760 L198 545 L280 480 L380 475 L465 535 L525 760 Z" fill="url(#armorDark)" />
-            <path d="M202 548 L292 505 L368 525 L418 760 L260 760 Z" fill="url(#armorMid)" opacity="0.72" />
-            <path d="M402 492 L485 552 L538 760 L445 760 Z" fill="#1C1909" />
-            <path d="M214 548 L295 508 L268 625 L198 612 Z" fill="#080806" stroke="url(#armorGold)" strokeWidth="1.5" opacity="0.85" />
-            {/* Neck armored cables */}
-            <path d="M250 492 L292 390 L372 415 L366 510 Z" fill="#070705" />
-            {/* Main angular helmet dome & visor */}
-            <path d="M292 14 L235 128 L195 162 L176 268 L152 332 L205 398 L242 440 L330 415 L392 365 L408 260 L374 172 L338 118 Z" fill="url(#armorDark)" />
-            {/* Upper swept wing crest */}
-            <path d="M292 14 L245 148 L302 128 L334 38 Z" fill="url(#armorMid)" stroke="url(#armorGold)" strokeWidth="1.4" />
-            <path d="M242 152 L332 104 L374 166 L278 192 Z" fill="#1D1A0B" stroke="#7A6818" strokeWidth="1.2" />
-            {/* Secondary angular cheek & crown plates */}
-            <path d="M196 164 L276 192 L262 292 L182 272 Z" fill="#14130A" />
-            <path d="M276 192 L374 166 L396 256 L292 276 Z" fill="url(#armorMid)" />
-            <path d="M180 272 L262 292 L242 436 L154 334 Z" fill="#050504" />
-            {/* Side temple mechanical highlight (glowing gold glint like reference) */}
-            <path d="M286 205 L334 192 L348 228 L296 244 Z" fill="url(#armorGold)" opacity="0.92" />
-            <path d="M292 248 L368 232 L386 276 L312 294 Z" fill="#3B330D" stroke="#D4BC22" strokeWidth="1.2" />
-            {/* Dark visor slit & chin edge */}
-            <path d="M178 274 L248 294 L228 368 L160 330 Z" fill="#020202" />
-            <path d="M228 368 L286 356 L306 404 L242 436 Z" fill="#1E1B0C" stroke="#A6921C" strokeWidth="1.2" />
-            {/* Crisp gold specular rim lines */}
-            <path d="M292 14 L236 128 L195 162 L176 268" stroke="url(#armorGold)" strokeWidth="2.2" fill="none" strokeLinejoin="round" />
-            <path d="M336 118 L374 172 L408 260 L392 365" stroke="#B59F1F" strokeWidth="1.6" fill="none" />
-            <path d="M202 548 L280 480 L380 475 L465 535" stroke="url(#armorGold)" strokeWidth="1.6" fill="none" opacity="0.7" />
-          </svg>
-        </div>
-
-        {/* Center Hero Lockup over lower armor chest (exact Studio Macaco layout) */}
-        <div className="absolute inset-x-0 bottom-[10%] z-20 flex flex-col items-center px-4 text-center sm:bottom-[11%]">
-          <p className="font-mono-hud text-[11px] font-bold tracking-[0.42em] text-white/95 uppercase sm:text-xs">
-            TRACES’27
-          </p>
-          <h1
-            className="mt-1 font-display text-4xl font-black tracking-[0.12em] text-white uppercase drop-shadow-[0_6px_26px_rgba(0,0,0,0.95)] sm:text-6xl"
-            style={{ transform: "skewX(-10deg)" }}
-          >
-            OUR TEAM
-          </h1>
-          <p className="mt-2 font-mono-hud text-[11px] tracking-[0.1em] text-[#E2E8E2] sm:text-xs">
-            {"{the mortals behind the myth}"}
-          </p>
-
-          <button
-            ref={heroCueRef}
-            type="button"
-            onClick={() =>
-              document.getElementById("team-convergence")?.scrollIntoView({ behavior: "smooth" })
-            }
-            aria-label="Scroll to explore team"
-            className="mt-5 inline-flex cursor-pointer items-center gap-2 bg-[#F6FF00] px-5 py-2 font-mono-hud text-[11px] font-extrabold tracking-[0.18em] text-[#070706] uppercase shadow-[0_0_24px_rgba(246,255,0,0.28)] transition hover:scale-105 hover:bg-[#FFFF52] active:scale-95"
-          >
-            <span>Scroll To Explore</span>
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Smooth dark fade merging bottom edge into the temple hall roster */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24"
-          style={{
-            background: "linear-gradient(to bottom, transparent 0%, rgba(6,10,12,0.95) 100%)",
-          }}
-        />
-      </section>
-
-      {/* The Convergence — Ajay × Gokul motion-comic story (right after #team-hero, before #team-roster) */}
+      {/* The Convergence — Ajay × Gokul motion-comic story (before #team-roster) */}
       <TeamConvergence onReady={handleConvergenceReady} onSkipToTeam={handleSkipToTeam} />
 
       <div

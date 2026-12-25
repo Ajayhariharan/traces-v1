@@ -128,8 +128,7 @@ export function ScrollProgressBar() {
           ref={thumbRef}
           style={{
             height: "20%",
-            background:
-              "linear-gradient(180deg, #FFF3CC 0%, #D4B074 52%, #6EE7B7 100%)",
+            background: "#D4B074",
             boxShadow: active
               ? "0 0 10px rgba(212, 176, 116, 0.85)"
               : "0 0 4px rgba(212, 176, 116, 0.45)",

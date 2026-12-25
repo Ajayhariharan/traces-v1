@@ -23,7 +23,6 @@ import {
 import { formatTimeRange, getSortedMissions } from "@/lib/missionSchedule";
 import { recordAuditLog } from "@/lib/auditLog";
 import type { TeamRecord } from "@/lib/teamDb";
-import { visualConfig } from "@/config/visual";
 import type { PageRoute } from "@/types/navigation";
 
 export function CartPage({
@@ -140,60 +139,38 @@ export function CartPage({
   return (
     <main className="min-h-screen w-full px-4 pt-24 pb-28 sm:px-8 lg:px-12">
       <div className="mx-auto w-full max-w-6xl space-y-6">
-        {/* Summary Banner (Living Bifrost Mission Vault when enabled, original cart-tablet.png fallback) */}
-        <section
-          className={
-            visualConfig.livingBifrost
-              ? "bifrost-hero-panel relative overflow-hidden"
-              : "relative overflow-hidden drop-shadow-[0_18px_36px_rgba(0,0,0,0.82)]"
-          }
-        >
-          {visualConfig.livingBifrost ? (
-            <>
-              <span aria-hidden="true" className="bifrost-corner bifrost-corner--tl" />
-              <span aria-hidden="true" className="bifrost-corner bifrost-corner--tr" />
-              <span aria-hidden="true" className="bifrost-corner bifrost-corner--bl" />
-              <span aria-hidden="true" className="bifrost-corner bifrost-corner--br" />
-            </>
-          ) : (
-            <>
-              <img
-                src="/brand/cart-tablet.png"
-                alt=""
-                aria-hidden="true"
-                draggable={false}
-                className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[#f6ecd7]/25"
-              />
-            </>
-          )}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-6 py-5 sm:px-9 sm:py-6">
+        {/* Gold-leaf Norse Stone Tablet Summary Banner */}
+        <section className="relative drop-shadow-[0_18px_36px_rgba(0,0,0,0.82)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 origin-center scale-x-[1.09] scale-y-[1.14]"
+          >
+            <img
+              src="/brand/cart-tablet.png"
+              alt=""
+              draggable={false}
+              className="h-full w-full select-none object-fill"
+            />
+            <div
+              className="absolute inset-0 bg-[#f6ecd7]/25"
+              style={{
+                WebkitMaskImage: 'url("/brand/cart-tablet.png")',
+                maskImage: 'url("/brand/cart-tablet.png")',
+                WebkitMaskSize: "100% 100%",
+                maskSize: "100% 100%",
+              }}
+            />
+          </div>
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-8 py-5 sm:px-12 sm:py-6">
             <div className="flex flex-wrap items-center gap-3">
-              <span
-                className={`flex h-11 w-11 items-center justify-center rounded-xl border shadow-md ${
-                  visualConfig.livingBifrost
-                    ? "border-[#39FFD1]/40 bg-[#071827]/85 text-[#39FFD1]"
-                    : "border-[#5e4226]/45 bg-[#1b140d]/85 text-[#F1D38D]"
-                }`}
-              >
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#5e4226]/45 bg-[#1b140d]/85 text-[#F1D38D] shadow-md">
                 <ShoppingBag className="h-5 w-5" />
               </span>
               <div>
-                <p
-                  className={`font-mono-hud text-[10px] font-extrabold tracking-[0.18em] uppercase ${
-                    visualConfig.livingBifrost ? "text-[#39FFD1]" : "text-[#0b4f40]"
-                  }`}
-                >
+                <p className="font-mono-hud text-[10px] font-extrabold tracking-[0.18em] text-[#0b4f40] uppercase">
                   Clash-Free Personal Schedule
                 </p>
-                <p
-                  className={`font-display text-lg font-extrabold sm:text-xl ${
-                    visualConfig.livingBifrost ? "text-[#F4F6F8]" : "text-[#1a120b]"
-                  }`}
-                >
+                <p className="font-display text-lg font-extrabold text-[#1a120b] sm:text-xl">
                   {missions.length} {missions.length === 1 ? "Mission" : "Missions"} Selected
                 </p>
               </div>
@@ -326,38 +303,33 @@ export function CartPage({
             {visibleMissions.map((ev) => (
               <article
                 key={ev.slug}
-                className={
-                  visualConfig.livingBifrost
-                    ? "bifrost-card group relative flex min-h-[218px] flex-col justify-between overflow-hidden"
-                    : "group relative flex min-h-[218px] flex-col justify-between drop-shadow-[0_18px_32px_rgba(0,0,0,0.82)] transition-transform duration-200 hover:-translate-y-1"
-                }
+                className="group relative flex min-h-[218px] flex-col justify-between drop-shadow-[0_18px_32px_rgba(0,0,0,0.82)] transition-transform duration-200 hover:-translate-y-1"
               >
-                {visualConfig.livingBifrost ? null : (
-                  <>
-                    <img
-                      src="/brand/cart-tablet.png"
-                      alt=""
-                      aria-hidden="true"
-                      draggable={false}
-                      className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-[6px] bg-[#f7edd9]/28"
-                    />
-                  </>
-                )}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 origin-center scale-x-[1.09] scale-y-[1.12]"
+                >
+                  <img
+                    src="/brand/cart-tablet.png"
+                    alt=""
+                    draggable={false}
+                    className="h-full w-full select-none object-fill"
+                  />
+                  <div
+                    className="absolute inset-0 bg-[#f7edd9]/28"
+                    style={{
+                      WebkitMaskImage: 'url("/brand/cart-tablet.png")',
+                      maskImage: 'url("/brand/cart-tablet.png")',
+                      WebkitMaskSize: "100% 100%",
+                      maskSize: "100% 100%",
+                    }}
+                  />
+                </div>
 
-                <div className="relative z-10 flex h-full flex-col justify-between px-6 py-5">
+                <div className="relative z-10 flex h-full flex-col justify-between px-8 py-6">
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <span
-                        className={
-                          visualConfig.livingBifrost
-                            ? "bifrost-badge bifrost-badge--emerald"
-                            : "rounded border border-[#5e4226]/45 bg-[#1b140d]/82 px-2.5 py-0.5 font-mono-hud text-[10px] font-bold text-[#F1D38D] uppercase"
-                        }
-                      >
+                      <span className="rounded border border-[#5e4226]/45 bg-[#1b140d]/82 px-2.5 py-0.5 font-mono-hud text-[10px] font-bold text-[#F1D38D] uppercase">
                         Day {ev.day} · {ev.mode === "solo" ? "Solo" : "Team"}
                       </span>
                       {!isLocked && (ev.mode === "solo" || isTeamLeader) ? (
@@ -365,22 +337,12 @@ export function CartPage({
                           type="button"
                           onClick={() => onRemoveMission(ev.slug)}
                           aria-label={`Remove ${ev.title}`}
-                          className={
-                            visualConfig.livingBifrost
-                              ? "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#FF596A]/35 bg-[#FF596A]/10 text-[#FDA4AF] transition hover:border-[#FF596A] hover:bg-[#FF596A]/25 hover:text-white"
-                              : "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-[#5e4226]/45 bg-[#f7efe2]/75 text-[#4a3525] transition hover:border-[#8b2635] hover:bg-[#8b2635] hover:text-white"
-                          }
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-[#5e4226]/45 bg-[#f7efe2]/75 text-[#4a3525] transition hover:border-[#8b2635] hover:bg-[#8b2635] hover:text-white"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       ) : isLocked ? (
-                        <span
-                          className={
-                            visualConfig.livingBifrost
-                              ? "bifrost-badge bifrost-badge--gold"
-                              : "inline-flex items-center gap-1 rounded border border-[#0b4f40]/45 bg-[#0f6b56]/20 px-2 py-0.5 font-mono-hud text-[10px] font-bold text-[#0b4f40] uppercase"
-                          }
-                        >
+                        <span className="inline-flex items-center gap-1 rounded border border-[#0b4f40]/45 bg-[#0f6b56]/20 px-2 py-0.5 font-mono-hud text-[10px] font-bold text-[#0b4f40] uppercase">
                           <Lock className="h-3 w-3" />
                           <span>Locked</span>
                         </span>
@@ -392,58 +354,32 @@ export function CartPage({
                       )}
                     </div>
 
-                    <h2
-                      className={`font-display mt-3 text-lg font-extrabold ${
-                        visualConfig.livingBifrost ? "text-[#F4F6F8]" : "text-[#16100c]"
-                      }`}
-                    >
+                    <h2 className="font-display mt-3 text-lg font-extrabold text-[#16100c]">
                       {ev.title}
                     </h2>
                     {ev.club ? (
-                      <p
-                        className={`mt-0.5 font-mono-hud text-[11px] font-bold uppercase ${
-                          visualConfig.livingBifrost ? "text-[#39FFD1]" : "text-[#0b4f40]"
-                        }`}
-                      >
+                      <p className="mt-0.5 font-mono-hud text-[11px] font-bold text-[#0b4f40] uppercase">
                         {ev.club} Club
                       </p>
                     ) : null}
 
-                    <div
-                      className={`mt-3 space-y-1.5 text-xs font-semibold ${
-                        visualConfig.livingBifrost ? "text-[#CBD5E1]" : "text-[#2e231c]"
-                      }`}
-                    >
+                    <div className="mt-3 space-y-1.5 text-xs font-semibold text-[#2e231c]">
                       <p className="flex items-center gap-2">
-                        <Clock
-                          className={`h-3.5 w-3.5 shrink-0 ${
-                            visualConfig.livingBifrost ? "text-[#00E5FF]" : "text-[#0b4f40]"
-                          }`}
-                        />
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-[#0b4f40]" />
                         <span>{formatTimeRange(ev)}</span>
                       </p>
                       <p className="flex items-center gap-2">
-                        <MapPin
-                          className={`h-3.5 w-3.5 shrink-0 ${
-                            visualConfig.livingBifrost ? "text-[#FFD580]" : "text-[#5e3e1e]"
-                          }`}
-                        />
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#5e3e1e]" />
                         <span>{ev.venue ?? "TCE Campus"}</span>
                       </p>
                     </div>
                   </div>
 
-                  <div
-                    className={`mt-4 flex items-center justify-between border-t pt-3 ${
-                      visualConfig.livingBifrost ? "border-[#39FFD1]/20" : "border-[#5e4226]/35"
-                    }`}
-                  >
+                  <div className="mt-4 flex items-center justify-between border-t border-[#5e4226]/35 pt-3">
                     <button
                       type="button"
                       onClick={() => onSelectEvent(ev)}
-                      className={`inline-flex cursor-pointer items-center gap-1 text-xs font-extrabold hover:underline ${
-                        visualConfig.livingBifrost ? "text-[#39FFD1]" : "text-[#0b4f40]"
-                      }`}
+                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-extrabold text-[#0b4f40] hover:underline"
                     >
                       <span>Details</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />
@@ -486,7 +422,7 @@ export function CartPage({
           aria-labelledby="confirm-lock-title"
           className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="relative w-full max-w-md rounded-2xl border border-[#D4B074]/55 bg-[#0d1416] p-6 text-[#F2ECE1] shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+          <div className="profile-celtic-card relative w-full max-w-md p-5 text-[#F2ECE1]">
             <button
               type="button"
               onClick={() => setConfirmModalOpen(false)}

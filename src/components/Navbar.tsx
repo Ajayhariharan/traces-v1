@@ -163,11 +163,7 @@ export function Navbar({
           onClick={() => setLogoutConfirmOpen(false)}
         >
           <div
-            className={
-              visualConfig.livingBifrost
-                ? "bifrost-modal-surface relative w-full max-w-sm p-6 text-[#F4F6F8]"
-                : "relative w-full max-w-sm rounded-2xl border border-[#D4B074]/50 bg-[#0d1416] p-6 text-[#F2ECE1] shadow-[0_24px_60px_rgba(0,0,0,0.88)]"
-            }
+            className="profile-celtic-card relative w-full max-w-sm p-5 text-[#F2ECE1]"
             onClick={(e) => e.stopPropagation()}
           >
             <button

@@ -205,48 +205,6 @@ html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="adm
   --nav-gap: 24px;
 }
 
-/* Replace legacy golden /brand/profile-celtic-frame.png on Dashboard when Living Bifrost is active */
-html[data-bifrost-active="true"] .profile-celtic-card {
-  border-image: none !important;
-  border-width: 1px !important;
-  border-color: rgba(57, 255, 209, 0.24) !important;
-  border-radius: 16px !important;
-  background: linear-gradient(
-    160deg,
-    rgba(7, 24, 39, 0.78) 0%,
-    rgba(5, 13, 24, 0.88) 58%,
-    rgba(2, 4, 8, 0.94) 100%
-  ) !important;
-  box-shadow:
-    0 20px 48px -12px rgba(0, 0, 0, 0.78),
-    0 0 24px rgba(0, 229, 255, 0.08),
-    inset 0 1px 0 rgba(234, 251, 255, 0.14) !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-html[data-bifrost-active="true"] .profile-celtic-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    130deg,
-    rgba(0, 229, 255, 0) 15%,
-    rgba(0, 229, 255, 0.36) 42%,
-    rgba(255, 213, 128, 0.28) 56%,
-    rgba(57, 255, 209, 0.36) 72%,
-    rgba(57, 255, 209, 0) 90%
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
 /* Guarantee comfortable scroll clearance above fixed floating navigation dock */
 html[data-bifrost-active="true"] [data-bifrost-page]:not([data-bifrost-page="home"]):not([data-bifrost-page="events"]):not([data-bifrost-page="clubs"]) main {
   padding-bottom: calc(var(--nav-height) + var(--nav-gap) + env(safe-area-inset-bottom, 0px)) !important;

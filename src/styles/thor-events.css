@@ -150,28 +150,11 @@
   box-shadow: 0 0 0 2px var(--ev-glow);
 }
 
-/* Cluster Tab Rail — horizontally scrollable single row on mobile to save vertical space */
+/* Cluster Tab Rail */
 .thor-events__tabs {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.45rem;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  padding-bottom: 2px;
-}
-
-.thor-events__tabs::-webkit-scrollbar {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .thor-events__tabs {
-    flex-wrap: wrap;
-    overflow-x: visible;
-    padding-bottom: 0;
-  }
 }
 
 .thor-events__tab {
@@ -180,8 +163,6 @@
   gap: 0.45rem;
   min-height: 36px;
   padding: 0.4rem 0.9rem;
-  flex-shrink: 0;
-  white-space: nowrap;
   border: 1.5px solid var(--ev-border);
   background-color: var(--ev-surface);
   color: var(--ev-text-secondary);
@@ -266,16 +247,15 @@
   }
 }
 
-/* Left Column: Futuristic Dark Midnight Metallic Mission Cards */
+/* Left Column: Stacked Ancient Parchment Scroll Rail */
 .thor-archive__rail {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.45rem;
   border: none;
   background: transparent;
   padding-left: 0;
-  padding-right: 0.35rem;
-  padding-bottom: calc(var(--nav-height, 76px) + var(--nav-gap, 24px) + env(safe-area-inset-bottom, 0px));
+  padding-right: 0.25rem;
 }
 
 @media (min-width: 1024px) {
@@ -283,151 +263,83 @@
     height: 100%;
     min-height: 0;
     overflow-y: auto;
-    padding-bottom: calc(var(--nav-height, 76px) + var(--nav-gap, 28px) + env(safe-area-inset-bottom, 0px));
     scrollbar-width: thin;
-    scrollbar-color: rgba(0, 229, 255, 0.32) transparent;
+    scrollbar-color: rgba(196, 164, 118, 0.35) transparent;
   }
 }
 
 .thor-archive__item {
-  --ev-text-muted: #94a3b8;
-  --ev-primary: #39ffd1;
+  --ev-text-muted: #4b3928;
+  --ev-primary: #7c4a1d;
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.7rem;
   width: 100%;
-  min-height: 70px;
-  padding: 0.85rem 1rem 0.85rem 1.1rem;
+  min-height: 76px;
+  padding: 0.25rem 0.5rem;
   text-align: left;
-  color: #f4f6f8;
-  border: 1px solid rgba(161, 180, 197, 0.16);
-  border-radius: 12px;
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-  background: linear-gradient(
-    145deg,
-    rgba(7, 24, 39, 0.72) 0%,
-    rgba(5, 13, 24, 0.86) 62%,
-    rgba(2, 4, 8, 0.92) 100%
-  );
-  box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(234, 251, 255, 0.08);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background-color 180ms ease,
-    transform 180ms ease;
-}
-
-.thor-archive__item::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 14%;
-  bottom: 14%;
-  width: 2.5px;
-  border-radius: 9999px;
+  color: #1c140d;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 16px 28px;
+  border-image-source: url("/brand/mission-scroll.png");
+  border-image-slice: 88 90 88 90 fill;
+  border-image-repeat: stretch;
   background: transparent;
-  transition: background 180ms ease, box-shadow 180ms ease;
+  filter: brightness(0.8) saturate(0.92) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+  transition:
+    filter 170ms ease,
+    transform 170ms ease;
 }
 
 .thor-archive__item:hover {
-  border-color: rgba(0, 229, 255, 0.46);
-  box-shadow:
-    0 14px 32px rgba(0, 0, 0, 0.56),
-    0 0 20px rgba(0, 229, 255, 0.14),
-    inset 0 1px 0 rgba(234, 251, 255, 0.16);
+  filter: brightness(0.94) saturate(1) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.62));
   transform: translateX(4px);
 }
 
 .thor-archive__item--active {
-  --ev-text-muted: #a1b4c5;
-  --ev-primary: #39ffd1;
-  color: #eafbff;
-  border-color: rgba(57, 255, 209, 0.58);
-  background: linear-gradient(
-    145deg,
-    rgba(7, 59, 56, 0.62) 0%,
-    rgba(7, 24, 39, 0.88) 58%,
-    rgba(2, 4, 8, 0.94) 100%
-  );
-  box-shadow:
-    0 16px 36px rgba(0, 0, 0, 0.62),
-    0 0 24px rgba(57, 255, 209, 0.2),
-    inset 0 1px 0 rgba(234, 251, 255, 0.22);
-  transform: translateX(5px);
-}
-
-.thor-archive__item--active::before {
-  background: linear-gradient(180deg, #00e5ff, #39ffd1, #ffd580);
-  box-shadow: 0 0 12px rgba(57, 255, 209, 0.85);
+  --ev-text-muted: #46362c;
+  --ev-primary: #0e5c4a;
+  color: #16110e;
+  filter: brightness(1) saturate(1) drop-shadow(0 10px 22px rgba(0, 0, 0, 0.72));
+  transform: translateX(6px);
 }
 
 .thor-archive__item--active:hover {
-  border-color: rgba(57, 255, 209, 0.78);
+  filter: brightness(1.03) saturate(1) drop-shadow(0 10px 22px rgba(0, 0, 0, 0.72));
 }
 
 .thor-archive__item-num {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 1rem;
+  font-size: 0.85rem;
   font-weight: 800;
-  color: rgba(161, 180, 197, 0.65);
-  min-width: 28px;
+  color: #4f3d33;
+  min-width: 24px;
 }
 
 .thor-archive__item--active .thor-archive__item-num {
-  color: #39ffd1;
-  text-shadow: 0 0 12px rgba(57, 255, 209, 0.55);
+  color: #0e5c4a;
 }
 
-/* Outer Right Panel Frame — Dark Atmospheric Living Bifrost Chamber (no parchment!) */
+/* Outer 9-slice Scroll Frame (keeps top/bottom wooden rollers pinned while inner dossier scrolls) */
 .thor-stage-shell {
   position: relative;
   display: flex;
   flex-direction: column;
-  border-radius: 18px;
-  border: 1px solid rgba(57, 255, 209, 0.24);
-  background: linear-gradient(
-    165deg,
-    rgba(7, 24, 39, 0.82) 0%,
-    rgba(5, 13, 24, 0.9) 55%,
-    rgba(2, 4, 8, 0.95) 100%
-  );
-  box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.72),
-    0 0 36px rgba(0, 229, 255, 0.08),
-    inset 0 1px 0 rgba(234, 251, 255, 0.14);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  overflow: hidden;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 34px 26px;
+  border-image-source: url("/brand/dossier-scroll.png");
+  border-image-slice: 111 87 111 87 fill;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.72));
 }
 
-.thor-stage-shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    125deg,
-    rgba(0, 229, 255, 0) 10%,
-    rgba(0, 229, 255, 0.45) 35%,
-    rgba(255, 213, 128, 0.35) 50%,
-    rgba(57, 255, 209, 0.45) 65%,
-    rgba(57, 255, 209, 0) 90%
-  );
-  background-size: 260% 100%;
-  animation: bifrost-border-sweep 11s linear infinite;
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  opacity: 0.72;
+@media (min-width: 640px) {
+  .thor-stage-shell {
+    border-width: 44px 36px;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -437,25 +349,26 @@
     min-height: 0;
     align-self: stretch;
     box-sizing: border-box;
+    border-width: 38px 36px;
   }
 }
 
-/* Right Column Content */
+/* Right Column: Full-flow on mobile (prevents scroll trapping), independent scroll pane on desktop */
 .thor-stage {
-  --ev-primary: #ffd580;
-  --ev-secondary: #39ffd1;
-  --ev-border: rgba(57, 255, 209, 0.16);
-  --ev-text: #f4f6f8;
-  --ev-text-secondary: #cbd5e1;
-  --ev-text-muted: #94a3b8;
+  --ev-primary: #573f32;
+  --ev-secondary: #0b4f40;
+  --ev-border: rgba(58, 42, 34, 0.3);
+  --ev-text: #16100c;
+  --ev-text-secondary: #2a1f19;
+  --ev-text-muted: #4a3930;
 
   position: relative;
   overflow: visible;
   overscroll-behavior: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 229, 255, 0.35) transparent;
-  padding: 1.5rem 1.35rem calc(var(--nav-height, 76px) + var(--nav-gap, 28px) + env(safe-area-inset-bottom, 0px));
-  color: #f4f6f8;
+  scrollbar-color: rgba(78, 59, 49, 0.55) transparent;
+  padding: 0.75rem 0.65rem 1.5rem;
+  color: #16100c;
   background: transparent;
   border: none;
   box-shadow: none;
@@ -463,13 +376,12 @@
 
 @media (max-width: 1023px) {
   .thor-stage--modal {
-    max-height: calc(88dvh - 36px);
+    max-height: calc(88dvh - 68px);
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
-    padding-bottom: 3.5rem;
   }
 }
 
@@ -481,7 +393,12 @@
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 1.85rem 2.15rem calc(var(--nav-height, 76px) + var(--nav-gap, 36px) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 640px) {
+  .thor-stage {
+    padding: 0.85rem 1.25rem 1.75rem;
   }
 }
 
@@ -489,52 +406,43 @@
   content: none;
 }
 
-/* Giant subtle index watermark */
+/* Giant watermarked issue number etched in sepia ink */
 .thor-stage__watermark {
   position: absolute;
-  top: 0.4rem;
-  right: 3.5rem;
+  top: 0;
+  right: 0.75rem;
   font-family: "Cinzel", Georgia, serif;
-  font-size: clamp(4.5rem, 9vw, 8rem);
+  font-size: clamp(4.5rem, 10vw, 8.5rem);
   font-weight: 800;
   line-height: 0.9;
-  color: #00e5ff;
-  opacity: 0.08;
+  color: #3c2b22;
+  opacity: 0.1;
   pointer-events: none;
   user-select: none;
-}
-
-@media (min-width: 1024px) {
-  .thor-stage__watermark {
-    right: 1.4rem;
-  }
 }
 
 .thor-stage__tag {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.3rem 0.85rem;
-  border: 1px solid rgba(57, 255, 209, 0.42);
-  background: rgba(7, 59, 56, 0.45);
-  color: #39ffd1;
+  padding: 0.28rem 0.78rem;
+  border: 1.5px solid #0b4f40;
+  background: rgba(11, 79, 64, 0.12);
+  color: #083d32;
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  border-radius: 9999px;
+  border-radius: 2px;
 }
 
 .thor-stage__stat {
-  border: 1px solid rgba(161, 180, 197, 0.16);
-  background: linear-gradient(155deg, rgba(7, 24, 39, 0.65), rgba(5, 13, 24, 0.8));
-  border-radius: 12px;
-  padding: 0.8rem 0.95rem;
-  box-shadow: inset 0 1px 0 rgba(234, 251, 255, 0.08);
-  color: #f4f6f8;
-  min-width: 0;
-  word-break: break-word;
+  border: 1px solid rgba(58, 42, 34, 0.32);
+  background: rgba(235, 223, 212, 0.42);
+  border-radius: 3px;
+  padding: 0.75rem 0.85rem;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 242, 0.35);
 }
 
 .thor-stage__stat-label {
@@ -543,7 +451,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: #4f3d33;
 }
 
 .thor-stage__btn-primary {
@@ -551,30 +459,24 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 44px;
-  padding: 0.65rem 1.45rem;
-  background: linear-gradient(135deg, rgba(7, 59, 56, 0.94) 0%, rgba(7, 24, 39, 0.96) 55%, rgba(0, 92, 114, 0.86) 100%);
-  color: #eafbff;
-  border: 1px solid rgba(57, 255, 209, 0.6);
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-  font-size: 0.8rem;
+  min-height: 42px;
+  padding: 0.6rem 1.35rem;
+  background: linear-gradient(135deg, #0b4f40 0%, #116f59 100%);
+  color: #f7efe0;
+  border: 1px solid #083b2f;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  border-radius: 10px;
-  box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.5),
-    0 0 20px rgba(0, 229, 255, 0.18),
-    inset 0 1px 0 rgba(234, 251, 255, 0.24);
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  border-radius: 3px;
+  box-shadow: 0 4px 12px rgba(11, 79, 64, 0.35);
+  transition: transform 140ms ease, filter 140ms ease;
 }
 
 .thor-stage__btn-primary:hover {
   transform: translateY(-2px);
-  border-color: #39ffd1;
-  box-shadow:
-    0 14px 32px rgba(0, 0, 0, 0.6),
-    0 0 26px rgba(57, 255, 209, 0.34);
+  filter: brightness(1.08);
 }
 
 .thor-stage__btn-secondary {
@@ -582,51 +484,48 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 44px;
-  padding: 0.65rem 1.25rem;
-  border: 1px solid rgba(255, 213, 128, 0.4);
-  background: rgba(5, 13, 24, 0.78);
-  color: #ffd580;
+  min-height: 42px;
+  padding: 0.6rem 1.15rem;
+  border: 1.5px solid #7c5b37;
+  background: rgba(255, 248, 234, 0.65);
+  color: #2b2016;
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  border-radius: 10px;
-  transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease;
+  border-radius: 3px;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .thor-stage__btn-secondary:hover {
-  transform: translateY(-1px);
-  background: rgba(7, 24, 39, 0.92);
-  border-color: #ffd580;
+  background: rgba(255, 250, 240, 0.92);
+  border-color: #0e5c4a;
 }
 
 .thor-stage__nav-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 38px;
-  width: 38px;
-  border: 1px solid rgba(161, 180, 197, 0.28);
-  background: rgba(5, 13, 24, 0.8);
-  color: #f4f6f8;
-  border-radius: 10px;
-  transition: border-color 160ms ease, background-color 160ms ease;
+  height: 36px;
+  width: 36px;
+  border: 1.5px solid rgba(92, 62, 30, 0.35);
+  background: rgba(255, 248, 234, 0.65);
+  color: #2b2016;
+  border-radius: 3px;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .thor-stage__nav-btn:hover {
-  background: rgba(7, 24, 39, 0.96);
-  border-color: #00e5ff;
+  background: #f8f1e3;
+  border-color: #0e5c4a;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .thor-archive__item,
   .thor-stage__btn-primary,
-  .thor-stage-shell::before,
   .thor-events__tab {
     transition: none !important;
     transform: none !important;
-    animation: none !important;
   }
 }

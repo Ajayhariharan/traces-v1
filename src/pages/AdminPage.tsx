@@ -3257,7 +3257,7 @@ export function AdminPage({
           }}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl"
+            className="profile-celtic-card w-full max-w-md p-5 text-slate-100"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
