@@ -264,13 +264,6 @@ export default function App() {
 
   const handleToggleMission = useCallback(
     (ev: EventItem): { ok: boolean; error?: string } => {
-      if (participant && getLockedParticipantRecord(participant.participantId)) {
-        return {
-          ok: false,
-          error: "Your missions are already confirmed & locked. No further changes or additions are allowed.",
-        };
-      }
-
       if (ev.mode !== "solo") {
         if (!team) {
           return {
@@ -312,6 +305,12 @@ export default function App() {
       }
 
       // Solo event: current logged-in user only
+      if (participant && getLockedParticipantRecord(participant.participantId)) {
+        return {
+          ok: false,
+          error: "Your solo missions are already confirmed & locked. No further solo changes or additions are allowed.",
+        };
+      }
       const currentSoloSlugs = personalMissionSlugs.filter(isSoloEventSlug);
       if (currentSoloSlugs.includes(ev.slug)) {
         setPersonalMissionSlugs((prev) => prev.filter((s) => s !== ev.slug));
@@ -332,13 +331,13 @@ export default function App() {
 
   const handleRemoveMission = useCallback(
     (slug: string) => {
-      if (participant && getLockedParticipantRecord(participant.participantId)) return;
       if (isTeamEventSlug(slug)) {
         if (!team || !isTeamLeader || team.isLocked) return;
         const nextSlugs = team.selectedEvents.filter((s) => s !== slug);
         void updateTeamSelectedEvents(team, nextSlugs).then(setTeam);
         return;
       }
+      if (participant && getLockedParticipantRecord(participant.participantId)) return;
       setPersonalMissionSlugs((prev) => prev.filter((s) => s !== slug));
     },
     [participant, team, isTeamLeader]
@@ -517,6 +516,7 @@ export default function App() {
             participant={participant}
             team={team}
             isTeamLeader={isTeamLeader}
+            onTeamChanged={setTeam}
             selectedSlugs={selectedMissionSlugs}
             onRemoveMission={handleRemoveMission}
             onResetMissions={handleResetMissions}

@@ -174,7 +174,7 @@ export async function syncParticipantsFromSupabase(): Promise<SupabaseParticipan
         ...r,
         team_name: teamInfo.teamName,
         selected_events: mergedEvents,
-        is_locked: Boolean(r.is_locked || teamInfo.isLocked),
+        is_locked: Boolean(r.is_locked),
       };
     });
 
@@ -261,36 +261,28 @@ export function adminSaveParticipantRecord(
   return saved;
 }
 
-export function adminUnlockParticipantRecord(participantId: string): void {
+export async function adminUnlockParticipantRecord(participantId: string): Promise<void> {
   const db = loadLockedDb();
   const normalizedId = participantId.trim().toUpperCase();
   if (db[normalizedId]) {
     delete db[normalizedId];
     saveLockedDb(db);
   }
-  try {
-    window.localStorage.removeItem(`traces_selected_missions_v2:${normalizedId}`);
-  } catch {
-    // Ignore storage errors
-  }
 
   const supabase = getSupabaseClient();
   if (supabase) {
-    void (async () => {
-      try {
-        await supabase
-          .from("participants")
-          .update({
-            is_locked: false,
-            locked_at: null,
-            selected_events: [],
-            updated_at: new Date().toISOString(),
-          })
-          .eq("participant_id", normalizedId);
-      } catch {
-        // Non-blocking
-      }
-    })();
+    try {
+      await supabase
+        .from("participants")
+        .update({
+          is_locked: false,
+          locked_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("participant_id", normalizedId);
+    } catch {
+      // Non-blocking
+    }
   }
 }
 
