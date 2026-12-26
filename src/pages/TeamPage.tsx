@@ -165,8 +165,7 @@ export function TeamPage() {
   const mainRef = useRef<HTMLElement | null>(null);
   const bgParallaxRef = useRef<HTMLDivElement | null>(null);
   const spreadSectionRef = useRef<HTMLElement | null>(null);
-  const valkyriesSpreadRef = useRef(false);
-  const [valkyriesSpread, setValkyriesSpread] = useState(false);
+  const valkyriesContainerRef = useRef<HTMLDivElement | null>(null);
   const rosterStageRef = useRef<HTMLElement | null>(null);
   const studentLayerRef = useRef<HTMLDivElement | null>(null);
   const facultyLayerRef = useRef<HTMLDivElement | null>(null);
@@ -187,8 +186,7 @@ export function TeamPage() {
     if (!convergenceReady) return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (reduced) {
-      valkyriesSpreadRef.current = true;
-      setValkyriesSpread(true);
+      valkyriesContainerRef.current?.style.setProperty("--spread", "1");
       return;
     }
     if (!mainRef.current) return;
@@ -212,22 +210,21 @@ export function TeamPage() {
         }
       );
 
-      // 2. Pinned The Valkyries Card Spread (stops collapsed -> expands on scroll -> moves to Student Coordinators)
+      // 2. Pinned The Valkyries Card Spread (stops collapsed -> slowly expands on scroll -> holds expanded -> scrolls to Student Coordinators)
       if (spreadSectionRef.current) {
+        valkyriesContainerRef.current?.style.setProperty("--spread", "0");
         ScrollTrigger.create({
           trigger: spreadSectionRef.current,
           start: "top top",
-          end: "+=520",
+          end: "+=1100",
           pin: true,
           pinSpacing: true,
           scrub: true,
           refreshPriority: 0,
           onUpdate: (self) => {
-            const next = self.progress >= 0.22;
-            if (next !== valkyriesSpreadRef.current) {
-              valkyriesSpreadRef.current = next;
-              setValkyriesSpread(next);
-            }
+            const raw = Math.min(1, Math.max(0, (self.progress - 0.12) / 0.53));
+            const eased = raw * raw * (3 - 2 * raw);
+            valkyriesContainerRef.current?.style.setProperty("--spread", eased.toFixed(4));
           },
         });
       }
@@ -415,7 +412,7 @@ export function TeamPage() {
         >
           <SectionHeading title="The Valkyries" subtitle="QA & Testing · Masters of Validation" />
           <CardSpread
-            spread={valkyriesSpread}
+            containerRef={valkyriesContainerRef}
             cards={
               [
                 {

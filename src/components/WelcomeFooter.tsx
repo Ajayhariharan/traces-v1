@@ -14,26 +14,28 @@ export function WelcomeFooter({
   return (
     <footer
       id="welcome-footer"
-      className={`relative z-20 overflow-hidden text-center ${
+      className={`relative z-20 overflow-x-clip text-center ${
         watermarkOnly
           ? "-mt-14 min-h-[150px] pt-2 pb-14 sm:-mt-16 sm:min-h-[180px] sm:pt-4 sm:pb-16"
-          : "pt-16 pb-24 sm:pt-20 sm:pb-24"
+          : transparentTop
+            ? "pt-6 pb-2 sm:pt-8 sm:pb-2.5"
+            : "pt-12 pb-12 sm:pt-14 sm:pb-14"
       }`}
       style={{
         backgroundImage: transparentTop
-          ? "linear-gradient(to bottom, rgba(4, 8, 10, 0) 0%, rgba(5, 9, 10, 0.68) 28%, rgba(6, 8, 7, 0.94) 62%, #060807 100%)"
-          : "linear-gradient(to bottom, #000000 0%, #060807 40%, #060807 100%)",
+          ? "linear-gradient(to bottom, rgba(2, 4, 8, 0) 0%, rgba(4, 7, 9, 0.72) 34%, rgba(5, 8, 8, 0.92) 70%, #040606 100%)"
+          : "linear-gradient(to bottom, #000000 0%, #060807 40%, #040606 100%)",
       }}
     >
-      {/* Giant subtle medieval serif watermark stretching behind the footer content */}
-      <span
+      {/* Giant subtle medieval serif watermark flush at bottom with smooth dark fade and no top cutoff */}
+      <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 -translate-y-1/2 select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,13rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap text-white/[0.06] uppercase ${
-          watermarkOnly ? "top-1/2" : "top-[56%]"
-        }`}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-0 flex items-end justify-center overflow-x-clip pt-12"
       >
-        TRACES’27
-      </span>
+        <span className="translate-y-[10%] select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,10.5rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap uppercase bg-gradient-to-b from-white/[0.11] via-white/[0.05] to-white/[0.01] bg-clip-text text-transparent">
+          TRACES’27
+        </span>
+      </div>
 
       {watermarkOnly ? null : (
         <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center px-4 sm:px-8">
@@ -75,22 +77,22 @@ export function WelcomeFooter({
         </div>
 
         {/* Credits Line: The Mortals Behind the Myth — AJAY × GOKUL */}
-        <div className="mt-6 flex flex-col items-center">
-          <div className="flex items-center gap-3">
+        <div className="mt-3 flex flex-col items-center">
+          <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="h-px w-8 bg-gradient-to-r from-transparent to-[#D4B074]/70 sm:w-12"
+              className="h-px w-5 bg-gradient-to-r from-transparent to-[#D4B074]/70 sm:w-8"
             />
-            <p className="font-mono-hud text-[10px] font-semibold tracking-[0.34em] text-[#A9B8B1] uppercase sm:text-[11px]">
+            <p className="font-mono-hud text-[8.5px] font-semibold tracking-[0.28em] text-[#A9B8B1] uppercase sm:text-[9px]">
               The Mortals Behind the Myth
             </p>
             <span
               aria-hidden="true"
-              className="h-px w-8 bg-gradient-to-l from-transparent to-[#D4B074]/70 sm:w-12"
+              className="h-px w-5 bg-gradient-to-l from-transparent to-[#D4B074]/70 sm:w-8"
             />
           </div>
 
-          <p className="mt-2.5 flex items-center justify-center gap-3 font-display text-2xl font-black tracking-[0.2em] uppercase sm:gap-4 sm:text-3xl md:text-[2.15rem]">
+          <p className="mt-1.5 flex items-center justify-center gap-2 font-display text-base font-black tracking-[0.18em] uppercase sm:gap-2.5 sm:text-lg md:text-xl">
             <span
               style={{
                 backgroundImage:
@@ -105,7 +107,7 @@ export function WelcomeFooter({
             </span>
             <span
               aria-hidden="true"
-              className="font-sans text-xl font-light text-[#6EE7B7] sm:text-2xl"
+              className="font-sans text-sm font-light text-[#6EE7B7] sm:text-base"
               style={{
                 textShadow:
                   "0 0 14px rgba(110, 231, 183, 0.85), 0 0 28px rgba(15, 107, 86, 0.55)",

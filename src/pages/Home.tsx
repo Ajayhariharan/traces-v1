@@ -164,7 +164,7 @@ export function Home({
   const sec2CardRef = useRef<HTMLDivElement | null>(null);
   const sec2ActionsRef = useRef<HTMLDivElement | null>(null);
   const sec2CountdownRef = useRef<HTMLDivElement | null>(null);
-  const sec2CueRef = useRef<HTMLButtonElement | null>(null);
+  const sec2FooterRef = useRef<HTMLDivElement | null>(null);
   const buildingBgRef = useRef<HTMLDivElement | null>(null);
   const asgardCamRef = useRef<HTMLDivElement | null>(null);
   const asgardDimRef = useRef<HTMLDivElement | null>(null);
@@ -197,13 +197,6 @@ export function Home({
     shock: null,
   });
   const asgardTitleRef = useRef<AsgardTitleRefs>({
-    itsGroup: null,
-    itsLetters: [],
-    festGroup: null,
-    festLetters: [],
-    tceGroup: null,
-    tceOutline: null,
-    tceFill: null,
     assembledWrap: null,
     shineOverlay: null,
   });
@@ -321,7 +314,7 @@ export function Home({
       gsap.set(sec2CardRef.current, { opacity: 0, y: 80, scale: 0.9 });
       gsap.set(sec2ActionsRef.current, { opacity: 0, y: 115, scale: 0.92 });
       gsap.set(sec2CountdownRef.current, { opacity: 0, y: 145, scale: 0.9 });
-      gsap.set(sec2CueRef.current, { opacity: 0, y: 24 });
+      gsap.set(sec2FooterRef.current, { opacity: 0, y: 24 });
       // Init THE FORGING OF TCE (blueprint concealed, real building clipped hidden until Phase 06)
       // Full building reveal starts at natural brightness (all darkening overlays strictly at opacity 0)
       gsap.set(buildingBgRef.current, { opacity: 0, scale: 1 });
@@ -368,25 +361,12 @@ export function Home({
       gsap.set(asgardEnergyRef.current.beam, { opacity: 0, scaleY: 0.1 });
       gsap.set(asgardEnergyRef.current.shock, { opacity: 0, scale: 0.4 });
 
-      // Init Asgard Title three independent word groups
-      gsap.set(asgardTitleRef.current.itsGroup, {
-        yPercent: 145,
-        xPercent: 0,
-        scale: 0.88,
-        rotationX: 16,
+      // Init unified Asgard Title tucked behind the TCE building dome
+      gsap.set(asgardTitleRef.current.assembledWrap, {
         opacity: 0,
+        yPercent: 195,
+        scale: 0.92,
       });
-      gsap.set(asgardTitleRef.current.festGroup, {
-        yPercent: 145,
-        xPercent: 0,
-        scale: 0.88,
-        rotationX: 16,
-        opacity: 0,
-      });
-      gsap.set(asgardTitleRef.current.tceGroup, { scale: 0.82, opacity: 0 });
-      gsap.set(asgardTitleRef.current.tceOutline, { opacity: 0 });
-      gsap.set(asgardTitleRef.current.tceFill, { clipPath: "inset(100% 0% 0% 0%)" });
-      gsap.set(asgardTitleRef.current.assembledWrap, { opacity: 0, scale: 0.96 });
       gsap.set(asgardTitleRef.current.shineOverlay, {
         backgroundPosition: "160% 0%",
         opacity: 0,
@@ -516,6 +496,11 @@ export function Home({
           6.84
         )
         .to(
+          sec1DateRef.current,
+          { opacity: 1, x: 0, duration: 0.9, ease: "power2.out" },
+          11.7
+        )
+        .to(
           fadeBottomRef.current,
           { opacity: 1, duration: 2.4, ease: "none" },
           11.2
@@ -534,11 +519,6 @@ export function Home({
           sec1CueRef.current,
           { opacity: 1, duration: 1.2, ease: "none" },
           16.56
-        )
-        .to(
-          sec1DateRef.current,
-          { opacity: 1, x: 0, duration: 1.2, ease: "power2.out" },
-          16.56
         );
 
       // Phase 1: Every layer in Section 1 moves in 3D parallax & disperses (shifted by +INTRO_OFFSET)
@@ -549,8 +529,8 @@ export function Home({
       )
         .to(
           sec1DateRef.current,
-          { x: 24, opacity: 0, duration: 1.4, ease: "power1.out" },
-          INTRO_OFFSET + 0
+          { x: 24, opacity: 0, duration: 1.8, ease: "power1.out" },
+          INTRO_OFFSET + 0.8
         )
         .to(
           fadeBottomRef.current,
@@ -757,38 +737,16 @@ export function Home({
           "titleRiseStart"
         )
 
-        // IT'S & FEST emerge from behind the terrace once darkening is visibly underway (~55%)
+        // Unified "IT'S TCE FEST" rises smoothly from behind the building silhouette as user scrolls down
         .to(
-          asgardTitleRef.current.itsGroup,
-          { opacity: 1, duration: 0.04 },
+          asgardTitleRef.current.assembledWrap,
+          { opacity: 1, duration: 0.05 },
           "titleRiseStart"
         )
         .to(
-          asgardTitleRef.current.itsGroup,
-          { yPercent: 0, scale: 1, rotationX: 0, duration: 0.22, ease: "power2.inOut" },
+          asgardTitleRef.current.assembledWrap,
+          { yPercent: 0, scale: 1, duration: 0.38, ease: "power2.out" },
           "titleRiseStart"
-        )
-        .fromTo(
-          asgardTitleRef.current.itsLetters,
-          { y: 18 },
-          { y: 0, duration: 0.13, stagger: 0.012, ease: "power2.out" },
-          0.44
-        )
-        .to(
-          asgardTitleRef.current.festGroup,
-          { opacity: 1, duration: 0.04 },
-          0.43
-        )
-        .to(
-          asgardTitleRef.current.festGroup,
-          { yPercent: 0, scale: 1, rotationX: 0, duration: 0.22, ease: "power2.inOut" },
-          0.43
-        )
-        .fromTo(
-          asgardTitleRef.current.festLetters,
-          { y: 18 },
-          { y: 0, duration: 0.13, stagger: 0.012, ease: "power2.out" },
-          0.45
         )
 
         // Golden energy climbs tower to dome tip
@@ -813,83 +771,21 @@ export function Home({
           0.64
         )
 
-        // TCE outline -> fill above dome tip
-        .to(
-          asgardEnergyRef.current.beam,
-          { opacity: 0.75, scaleY: 1, duration: 0.07, ease: "power2.out" },
-          0.66
-        )
-        .to(
-          asgardEnergyRef.current.shock,
-          { opacity: 0.75, scale: 4.2, duration: 0.09, ease: "power2.out" },
-          0.66
-        )
-        .to(
-          asgardEnergyRef.current.shock,
-          { opacity: 0, duration: 0.05 },
-          0.73
-        )
-        .to(
-          asgardTitleRef.current.tceGroup,
-          { opacity: 1, scale: 1, duration: 0.08, ease: "power2.out" },
-          0.66
-        )
-        .to(
-          asgardTitleRef.current.tceOutline,
-          { opacity: 1, duration: 0.04, ease: "none" },
-          0.66
-        )
-        .to(
-          asgardTitleRef.current.tceFill,
-          { clipPath: "inset(0% 0% 0% 0%)", duration: 0.07, ease: "power2.inOut" },
-          0.68
-        )
-        .to(
-          asgardTitleRef.current.tceOutline,
-          { opacity: 0.14, duration: 0.04 },
-          0.72
-        )
-        .to(
-          asgardEnergyRef.current.beam,
-          { opacity: 0, duration: 0.06, ease: "power1.inOut" },
-          0.72
-        )
-
-        // Clean handoff: fade out separate IT'S / FEST / TCE before assembled "IT'S TCE FEST" appears
-        .to(
-          asgardTitleRef.current.itsGroup,
-          { yPercent: -120, xPercent: 18, opacity: 0, duration: 0.07, ease: "power2.inOut" },
-          0.72
-        )
-        .to(
-          asgardTitleRef.current.festGroup,
-          { yPercent: -120, xPercent: -18, opacity: 0, duration: 0.07, ease: "power2.inOut" },
-          0.72
-        )
-        .to(
-          asgardTitleRef.current.tceGroup,
-          { opacity: 0, duration: 0.05, ease: "none" },
-          0.74
-        )
-        .to(
-          asgardTitleRef.current.assembledWrap,
-          { opacity: 1, scale: 1, duration: 0.07, ease: "power2.out" },
-          0.81
-        )
+        // Metallic shine sweep once "IT'S TCE FEST" has risen above the dome
         .to(
           asgardTitleRef.current.shineOverlay,
           { opacity: 0.95, duration: 0.015 },
-          0.85
+          0.82
         )
         .to(
           asgardTitleRef.current.shineOverlay,
           { backgroundPosition: "-60% 0%", duration: 0.07, ease: "power1.inOut" },
-          0.85
+          0.82
         )
         .to(
           asgardTitleRef.current.shineOverlay,
           { opacity: 0, duration: 0.02 },
-          0.91
+          0.89
         )
 
         // Settle divine energy into subtle architectural rim glow
@@ -947,9 +843,9 @@ export function Home({
           INTRO_OFFSET + 18.4
         )
         .to(
-          sec2CueRef.current,
-          { y: 0, opacity: 1, duration: 3.0, ease: "power2.out" },
-          INTRO_OFFSET + 19.9
+          sec2FooterRef.current,
+          { y: 0, opacity: 1, duration: 3.6, ease: "power2.out" },
+          INTRO_OFFSET + 18.8
         );
     }, pinStageRef);
 
@@ -984,16 +880,6 @@ export function Home({
       return;
     }
     document.getElementById("welcome-details-section")?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const handleScrollToHighlights = () => {
-    const el = document.getElementById("welcome-footer");
-    if (!el) return;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { duration: 1.2 });
-    } else {
-      el.scrollIntoView({ behavior: "smooth" });
-    }
   };
 
   const useBifrost = visualConfig.livingBifrost;
@@ -1340,7 +1226,7 @@ export function Home({
         <div
           ref={sec1DateRef}
           aria-label="Festival dates: Jan 23 - 24"
-          className="pointer-events-none absolute right-2 bottom-[25%] z-30 flex items-center select-none sm:right-8 sm:bottom-[23%]"
+          className="pointer-events-none absolute right-2 bottom-[25%] z-[35] flex items-center select-none sm:right-8 sm:bottom-[23%]"
         >
           <div className="relative flex items-center pr-4">
             <div
@@ -1396,7 +1282,7 @@ export function Home({
         {!reducedMotion ? (
           <div
             ref={sec2LayerRef}
-            className="pointer-events-none absolute inset-0 z-[60] flex flex-col items-center justify-center px-4 pt-16 pb-16 sm:px-8 sm:pt-20 sm:pb-6"
+            className="pointer-events-none absolute inset-0 z-[60] flex flex-col items-center justify-between px-4 pt-14 pb-0 sm:px-8 sm:pt-16"
           >
             <div
               ref={sec2BgRef}
@@ -1404,16 +1290,7 @@ export function Home({
               className="pointer-events-none absolute inset-0 -z-10 overflow-hidden will-change-transform"
             >
               {useBifrost ? (
-                <>
-                  <BifrostEnvironment />
-                  <div
-                    style={{
-                      backgroundImage:
-                        "linear-gradient(to bottom, transparent 0%, rgba(2, 4, 8, 0.72) 78%, #020408 100%)",
-                    }}
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-32"
-                  />
-                </>
+                <BifrostEnvironment />
               ) : (
                 <>
                   <img
@@ -1431,18 +1308,15 @@ export function Home({
                 </>
               )}
             </div>
-            {secondSectionInner}
-
-            <button
-              ref={sec2CueRef}
-              type="button"
-              onClick={handleScrollToHighlights}
-              aria-label="Scroll down to highlights"
-              className="mt-4 inline-flex shrink-0 cursor-pointer flex-col items-center gap-0.5 text-[11px] font-medium tracking-wider text-[#A1D0B5] uppercase transition-colors hover:text-[#6EE7B7] sm:mt-5"
+            <div className="flex w-full flex-1 flex-col items-center justify-center">
+              {secondSectionInner}
+            </div>
+            <div
+              ref={sec2FooterRef}
+              className="-mx-4 w-[calc(100%+2rem)] shrink-0 sm:-mx-8 sm:w-[calc(100%+4rem)]"
             >
-              <span>Highlights</span>
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            </button>
+              <WelcomeFooter onNavigatePage={onNavigatePage} transparentTop />
+            </div>
           </div>
         ) : null}
 
@@ -1512,6 +1386,9 @@ export function Home({
                     className="pointer-events-none absolute inset-0 bg-[#050A14]"
                     style={{ opacity: 0 }}
                   />
+
+                  {/* Unified "IT'S TCE FEST" title placed behind the building silhouette so it rises from behind the dome */}
+                  <AsgardTitleOverlay refsObj={asgardTitleRef} />
 
                   {/* Foreground building silhouette cutout matched to TCE-Blueprint.svg (1672×941) */}
                   <svg
@@ -1611,9 +1488,6 @@ export function Home({
                 Scroll To Enter
               </p>
             </div>
-
-            {/* Three-group terrace-masked title + TCE outline->fill + final sky assembly */}
-            <AsgardTitleOverlay refsObj={asgardTitleRef} />
           </div>
         ) : null}
       </section>
@@ -1645,20 +1519,13 @@ export function Home({
             )}
           </div>
           {secondSectionInner}
-          <button
-            type="button"
-            onClick={handleScrollToHighlights}
-            aria-label="Scroll down to highlights"
-            className="mt-4 inline-flex shrink-0 flex-col items-center gap-0.5 text-[11px] font-medium tracking-wider text-[#A1D0B5] uppercase transition-colors hover:text-[#6EE7B7] sm:mt-5"
-          >
-            <span>Highlights</span>
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          </button>
         </section>
       ) : null}
 
-      {/* Gothic Welcome Page Footer blended cleanly below the countdown */}
-      <WelcomeFooter onNavigatePage={onNavigatePage} />
+      {/* Reduced-motion fallback footer */}
+      {reducedMotion ? (
+        <WelcomeFooter onNavigatePage={onNavigatePage} transparentTop />
+      ) : null}
     </main>
   );
 }

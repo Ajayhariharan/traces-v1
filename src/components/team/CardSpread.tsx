@@ -1,3 +1,5 @@
+import type { CSSProperties, RefObject } from "react";
+
 export interface SpreadCardItem {
   id: string;
   src?: string;
@@ -8,22 +10,28 @@ export interface SpreadCardItem {
 
 interface CardSpreadProps {
   cards: SpreadCardItem[];
-  spread?: boolean;
+  spread?: boolean | number;
+  containerRef?: RefObject<HTMLDivElement | null>;
 }
 
 /**
  * Controlled Card Spread deck:
- * - Renders collapsed as a stacked 3-card deck when `spread` is false
- * - Smoothly fans open to both sides when `spread` is true
+ * - Renders collapsed as a stacked 3-card deck when `--spread` is 0
+ * - Smoothly fans open to both sides as `--spread` progresses from 0 -> 1
  */
-export function CardSpread({ cards, spread = false }: CardSpreadProps) {
+export function CardSpread({ cards, spread = 0, containerRef }: CardSpreadProps) {
   const count = cards.length;
   if (count === 0) return null;
 
   const mid = (count - 1) / 2;
+  const initialSpread = typeof spread === "boolean" ? (spread ? 1 : 0) : spread;
 
   return (
-    <div className="flex w-full flex-col items-center">
+    <div
+      ref={containerRef}
+      style={{ "--spread": initialSpread } as CSSProperties}
+      className="flex w-full flex-col items-center"
+    >
       <div
         role="region"
         aria-label="The Valkyries — QA & Testing"
@@ -32,24 +40,24 @@ export function CardSpread({ cards, spread = false }: CardSpreadProps) {
         {cards.map((card, idx) => {
           const rel = idx - mid;
           const absRel = Math.abs(rel);
-
-          const angle = spread ? rel * 11 : rel * 3;
-          const tx = spread ? rel * 305 : rel * 24;
-          const arcDrop = spread ? absRel * absRel * 24 : absRel * 4;
-          const scale = spread ? 1 : 0.96 - absRel * 0.015;
           const zIndex = count - Math.round(absRel) + (rel >= 0 ? 1 : 0);
 
           return (
             <div
               key={card.id}
-              style={{
-                transform: `translate3d(${tx}px, ${arcDrop}px, 0) rotate(${angle}deg) scale(${scale})`,
-                zIndex,
-                transition:
-                  "transform 540ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease, border-color 260ms ease",
-                willChange: "transform",
-              }}
-              className="absolute h-[310px] w-[225px] overflow-hidden rounded-2xl border border-[#D4B074]/45 bg-[#091216] shadow-[0_16px_38px_rgba(0,0,0,0.8)] hover:border-[#FFD580]/90 hover:shadow-[0_24px_54px_rgba(0,0,0,0.9),0_0_24px_rgba(212,176,116,0.3)] sm:h-[395px] sm:w-[285px]"
+              style={
+                {
+                  "--rel": rel,
+                  "--abs-rel": absRel,
+                  "--abs-rel-sq": absRel * absRel,
+                  transform:
+                    "translate3d(calc((24 + 281 * var(--spread, 0)) * var(--rel) * 1px), calc((4 * var(--abs-rel) + (24 * var(--abs-rel-sq) - 4 * var(--abs-rel)) * var(--spread, 0)) * 1px), 0) rotate(calc((3 + 8 * var(--spread, 0)) * var(--rel) * 1deg)) scale(calc((0.96 - 0.015 * var(--abs-rel)) + (0.04 + 0.015 * var(--abs-rel)) * var(--spread, 0)))",
+                  zIndex,
+                  transition: "box-shadow 260ms ease",
+                  willChange: "transform",
+                } as CSSProperties
+              }
+              className="group absolute h-[310px] w-[225px] overflow-hidden rounded-2xl bg-[#091216] shadow-[0_16px_38px_rgba(0,0,0,0.8)] hover:shadow-[0_24px_54px_rgba(0,0,0,0.9),0_0_24px_rgba(212,176,116,0.28)] sm:h-[395px] sm:w-[285px]"
             >
               {card.src ? (
                 <img
@@ -66,6 +74,15 @@ export function CardSpread({ cards, spread = false }: CardSpreadProps) {
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"
+              />
+              {/* Golden corner frame borders at top-left and bottom-right alone */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-0 h-11 w-11 rounded-tl-2xl border-t-[2.5px] border-l-[2.5px] border-[#D4B074] drop-shadow-[0_0_8px_rgba(212,176,116,0.45)] transition-colors duration-300 group-hover:border-[#FFD580]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-0 bottom-0 h-11 w-11 rounded-br-2xl border-r-[2.5px] border-b-[2.5px] border-[#D4B074] drop-shadow-[0_0_8px_rgba(212,176,116,0.45)] transition-colors duration-300 group-hover:border-[#FFD580]"
               />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 text-left">
                 <p className="font-mono-hud text-[9.5px] font-bold tracking-[0.16em] text-[#6EE7B7] uppercase">
