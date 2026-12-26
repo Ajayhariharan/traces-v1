@@ -36,7 +36,7 @@ export function ResultsPage() {
     <main className="min-h-screen w-full px-4 pt-24 pb-28 sm:px-8 lg:px-12">
       <div className="mx-auto w-full max-w-6xl space-y-6">
         {/* Hero Standings Banner */}
-        <section className="hud-panel hud-panel-gold rounded-2xl p-6 text-center sm:p-10">
+        <section className="profile-celtic-card p-6 text-center sm:p-10">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#D4B074]/55 bg-[#0f6b56]/20 text-[#FFD166]">
             <Trophy className="h-7 w-7" />
           </div>
@@ -70,7 +70,7 @@ export function ResultsPage() {
         {hasPublished ? (
           <>
             {/* Live College Championship Table (Overall Results across all Competitions) */}
-            <section className="hud-panel overflow-hidden rounded-2xl p-5 sm:p-6">
+            <section className="profile-celtic-card overflow-hidden p-5 sm:p-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <Building2 className="h-5 w-5 text-[#6EE7B7]" />
@@ -130,7 +130,7 @@ export function ResultsPage() {
               {publishedEvents.map(({ event, sortedEntries, sheet }) => (
                 <article
                   key={event.slug}
-                  className="hud-panel flex flex-col gap-3 rounded-2xl border-[#A1D0B5]/28 p-5"
+                  className="profile-celtic-card flex flex-col gap-3 p-5"
                 >
                   <div className="flex items-start justify-between gap-2 border-b border-[#A1D0B5]/18 pb-3">
                     <div>
@@ -216,7 +216,7 @@ export function ResultsPage() {
         ) : (
           /* Podium / Summary Grid before any results are published */
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="hud-panel flex items-start gap-4 rounded-2xl p-6">
+            <div className="profile-celtic-card flex items-start gap-4 p-6">
               <Award className="mt-0.5 h-6 w-6 shrink-0 text-[#D4B074]" />
               <div>
                 <p className="font-mono-hud text-[10px] font-bold tracking-[0.16em] text-[#D4B074] uppercase">
@@ -232,7 +232,7 @@ export function ResultsPage() {
               </div>
             </div>
 
-            <div className="hud-panel flex items-start gap-4 rounded-2xl p-6">
+            <div className="profile-celtic-card flex items-start gap-4 p-6">
               <Building2 className="mt-0.5 h-6 w-6 shrink-0 text-[#6EE7B7]" />
               <div>
                 <p className="font-mono-hud text-[10px] font-bold tracking-[0.16em] text-[#6EE7B7] uppercase">

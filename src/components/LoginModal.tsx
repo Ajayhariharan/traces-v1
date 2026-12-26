@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, BadgeCheck, KeyRound, LogIn, ShieldCheck, User, X } from "lucide-react";
 import { BRAND } from "@/config/brand";
-import { visualConfig } from "@/config/visual";
 import { siteConfig } from "@/config/site";
 import {
   type AdminRole,
@@ -35,12 +34,14 @@ export interface LoggedInParticipant {
 
 export function LoginModal({
   open,
+  asPage = false,
   initialMode = "participant",
   onClose,
   onAuthenticated,
   onAdminAuthenticated,
 }: {
   open: boolean;
+  asPage?: boolean;
   initialMode?: "participant" | "admin";
   onClose: () => void;
   onAuthenticated: (p: LoggedInParticipant) => void;
@@ -70,15 +71,15 @@ export function LoginModal({
   }, [adminRole, coordinatorOptions]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || asPage) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, asPage, onClose]);
 
-  if (!open) return null;
+  if (!open && !asPage) return null;
 
   const handleSubmitParticipant = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,52 +133,24 @@ export function LoginModal({
     onAdminAuthenticated?.(result.session);
   };
 
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="participant-access-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4 backdrop-blur-[3px]"
-      onClick={onClose}
-    >
+  const card = (
       <div
-        className={
-          visualConfig.livingBifrost
-            ? "bifrost-modal-surface relative w-full max-w-[490px] overflow-hidden"
-            : "relative w-full max-w-[520px] drop-shadow-[0_28px_60px_rgba(0,0,0,0.88)]"
-        }
+        className="relative w-full max-w-[520px] drop-shadow-[0_28px_60px_rgba(0,0,0,0.88)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {visualConfig.livingBifrost ? (
-          <>
-            <span aria-hidden="true" className="bifrost-corner bifrost-corner--tl" />
-            <span aria-hidden="true" className="bifrost-corner bifrost-corner--tr" />
-            <span aria-hidden="true" className="bifrost-corner bifrost-corner--bl" />
-            <span aria-hidden="true" className="bifrost-corner bifrost-corner--br" />
-          </>
-        ) : (
-          <>
-            <img
-              src="/brand/login-runestone.png"
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-[14%_18%] rounded-sm bg-[#060c0e]/45"
-            />
-          </>
-        )}
-
+        <img
+          src="/brand/login-runestone.png"
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
+        />
         <div
-          className={
-            visualConfig.livingBifrost
-              ? "relative z-10 px-6 py-7 sm:px-8 sm:py-8"
-              : "relative z-10 px-[21%] py-[18%] sm:px-[22%] sm:py-[17%]"
-          }
-        >
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[14%_18%] rounded-sm bg-[#060c0e]/45"
+        />
+
+        <div className="relative z-10 px-[21%] py-[18%] sm:px-[22%] sm:py-[17%]">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/80">
@@ -200,14 +173,16 @@ export function LoginModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close login modal"
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#A1D0B5]/30 bg-[#071011]/80 text-[#CFD9D2] hover:border-[#6EE7B7] hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            {asPage ? null : (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close login modal"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#A1D0B5]/30 bg-[#071011]/80 text-[#CFD9D2] hover:border-[#6EE7B7] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           {mode === "participant" ? (
@@ -396,6 +371,28 @@ export function LoginModal({
           </div>
         </div>
       </div>
+  );
+
+  if (asPage) {
+    return (
+      <main
+        aria-labelledby="participant-access-title"
+        className="flex min-h-screen w-full items-center justify-center px-4 pt-24 pb-28 sm:px-8"
+      >
+        {card}
+      </main>
+    );
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="participant-access-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4 backdrop-blur-[3px]"
+      onClick={onClose}
+    >
+      {card}
     </div>
   );
 }

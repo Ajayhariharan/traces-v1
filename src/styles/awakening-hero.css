@@ -25,21 +25,7 @@
 
 /* Perspective elliptical shockwave originating from pedestal top slab */
 .awakening-shockwave {
-  position: absolute;
-  left: 49.6%;
-  top: 61.2%;
-  width: 14%;
-  height: 4.5%;
-  transform: translate(-50%, -50%) scale(0.15);
-  border-radius: 9999px;
-  border: 2.5px solid #7debff;
-  box-shadow:
-    0 0 24px rgba(0, 191, 255, 0.9),
-    inset 0 0 18px rgba(240, 252, 255, 0.7);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 28;
-  will-change: transform, opacity;
+  display: none;
 }
 
 /* Subtle physical contact shadow sitting directly on top of the stone slab */

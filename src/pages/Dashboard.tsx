@@ -888,7 +888,7 @@ export function Dashboard({
           onClick={() => setMemberToRemove(null)}
         >
           <div
-            className="relative w-full max-w-md rounded-2xl border border-rose-500/40 bg-[#0d1416] p-6 text-[#F2ECE1] shadow-2xl"
+            className="profile-celtic-card relative w-full max-w-md p-5 text-[#F2ECE1]"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -959,7 +959,7 @@ export function Dashboard({
           onClick={() => setDisbandOpen(false)}
         >
           <div
-            className="relative w-full max-w-md rounded-2xl border border-rose-500/45 bg-[#0d1416] p-6 text-[#F2ECE1] shadow-2xl"
+            className="profile-celtic-card relative w-full max-w-md p-5 text-[#F2ECE1]"
             onClick={(e) => e.stopPropagation()}
           >
             <button

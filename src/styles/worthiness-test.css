@@ -193,7 +193,8 @@
 /* Bottom content stack: Loading % OR ARE YOU WORTHY? + Hold Button */
 .worthiness-ui {
   position: absolute;
-  inset-x: 0;
+  left: 0;
+  right: 0;
   bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 3.5vh));
   z-index: 25;
   display: flex;

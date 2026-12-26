@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   Award,
@@ -59,6 +60,7 @@ import {
   removeMemberFromTeam,
   renameTeam,
   type TeamRecord,
+  unlockTeamRecord,
   updateTeamSelectedEvents,
 } from "@/lib/teamDb";
 import {
@@ -550,6 +552,14 @@ export function AdminPage({
     return map;
   }, [unifiedParticipants]);
 
+  const soloEventSlugSet = useMemo(
+    () => new Set(eventsData.filter((ev) => ev.mode === "solo").map((ev) => ev.slug)),
+    []
+  );
+
+  const hasSoloEventSelected = (row: UnifiedParticipantRow): boolean =>
+    row.lockedSlugs.some((slug) => soloEventSlugSet.has(slug));
+
   const isRowInTeam = (row: UnifiedParticipantRow): boolean => {
     const pid = row.participantId.trim().toUpperCase();
     if (teamByParticipantId.has(pid)) return true;
@@ -565,9 +575,8 @@ export function AdminPage({
     return unifiedParticipants.filter((row) => {
       if (participantFilter === "locked" && !row.isLocked) return false;
       if (participantFilter === "unlocked" && row.isLocked) return false;
-      const inTeam = isRowInTeam(row);
-      if (participantModeFilter === "solo" && inTeam) return false;
-      if (participantModeFilter === "team" && !inTeam) return false;
+      if (participantModeFilter === "solo" && !hasSoloEventSelected(row)) return false;
+      if (participantModeFilter === "team" && !isRowInTeam(row)) return false;
       if (!q) return true;
       const teamInfo = teamByParticipantId.get(row.participantId.trim().toUpperCase());
       const resolvedTeamName = teamInfo?.team.teamName ?? row.teamName;
@@ -653,25 +662,33 @@ export function AdminPage({
 
   const handleUnlockParticipant = () => {
     if (!editingParticipant) return;
+    const pid = editingParticipant.participantId.trim().toUpperCase();
     requestConfirmation({
-      title: "Unlock Participant Cart",
-      message: `Unlock confirmed mission cart for ${editingParticipant.fullName} (${editingParticipant.participantId}) so they can modify events again?`,
-      confirmLabel: "Unlock Cart",
+      title: "Unlock Solo Cart",
+      message: `Unlock confirmed solo mission cart for ${editingParticipant.fullName} (${editingParticipant.participantId}) so they can modify solo events again?`,
+      confirmLabel: "Unlock Solo Cart",
       tone: "rose",
-      onConfirm: () => {
-        adminUnlockParticipantRecord(editingParticipant.participantId);
+      onConfirm: async () => {
+        await adminUnlockParticipantRecord(editingParticipant.participantId);
         setLockedDb(loadLockedDb());
+        setSupabaseParticipants((prev) =>
+          prev.map((p) =>
+            p.participant_id.trim().toUpperCase() === pid
+              ? { ...p, is_locked: false, locked_at: null }
+              : p
+          )
+        );
         void recordAuditLog({
           actorName: admin.name,
           actorRole: admin.role,
           action: "CART_UNLOCKED",
           category: "participant",
           targetLabel: `${editingParticipant.fullName} (${editingParticipant.participantId})`,
-          details: `Master Admin unlocked mission cart for ${editingParticipant.fullName} (${editingParticipant.participantId}).`,
+          details: `Master Admin unlocked solo mission cart for ${editingParticipant.fullName} (${editingParticipant.participantId}).`,
           metadata: { participantId: editingParticipant.participantId },
         });
         setStatusNotice(
-          `Unlocked mission cart for ${editingParticipant.fullName} (${editingParticipant.participantId}).`
+          `Unlocked solo mission cart for ${editingParticipant.fullName} (${editingParticipant.participantId}).`
         );
         setEditingParticipant(null);
         setEditForm(null);
@@ -1199,6 +1216,31 @@ export function AdminPage({
     });
   };
 
+  const handleMasterUnlockTeam = (team: TeamRecord) => {
+    if (!isMasterAdmin || !team.isLocked) return;
+    requestConfirmation({
+      title: "Unlock Team Cart",
+      message: `Unlock confirmed mission cart for team "${team.teamName}" (${team.members.length} member(s)) so they can edit their events and roster again?`,
+      confirmLabel: "Unlock Cart",
+      tone: "rose",
+      onConfirm: async () => {
+        const updated = await unlockTeamRecord(team);
+        setAllTeams((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+        setEditingTeam((prev) => (prev?.id === updated.id ? updated : prev));
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "CART_UNLOCKED",
+          category: "team",
+          targetLabel: `${team.teamName} (${team.id})`,
+          details: `Master Admin unlocked mission cart for team "${team.teamName}" (${team.members.length} member(s)).`,
+          metadata: { teamId: team.id, teamName: team.teamName },
+        });
+        setStatusNotice(`Unlocked mission cart for team "${team.teamName}".`);
+      },
+    });
+  };
+
   return (
     <>
     <main className="relative z-20 min-h-screen w-full bg-[#090d16] px-3 pt-20 pb-20 text-slate-100 antialiased sm:px-5 lg:px-6">
@@ -1419,7 +1461,7 @@ export function AdminPage({
                           { id: "all", label: `All (${unifiedParticipants.length})` },
                           {
                             id: "solo",
-                            label: `Solo (${unifiedParticipants.filter((p) => !isRowInTeam(p)).length})`,
+                            label: `Solo (${unifiedParticipants.filter(hasSoloEventSelected).length})`,
                           },
                           { id: "team", label: `Teams (${visibleTeams.length})` },
                         ] as const
@@ -1699,9 +1741,15 @@ export function AdminPage({
                                 {row.maskedMobile}
                               </td>
                               <td className="px-3 py-2.5">
+                                {(() => {
+                                  const displayedSlugs =
+                                    participantModeFilter === "solo"
+                                      ? row.lockedSlugs.filter((s) => soloEventSlugSet.has(s))
+                                      : row.lockedSlugs;
+                                  return (
                                 <div className="flex max-w-[280px] flex-wrap gap-1">
-                                  {row.lockedSlugs.length > 0 ? (
-                                    row.lockedSlugs.map((slug) => {
+                                  {displayedSlugs.length > 0 ? (
+                                    displayedSlugs.map((slug) => {
                                       const ev = eventsData.find((e) => e.slug === slug);
                                       const isSoloEv = ev?.mode === "solo";
                                       return (
@@ -1733,6 +1781,8 @@ export function AdminPage({
                                     <span className="text-[11px] text-slate-500">None</span>
                                   )}
                                 </div>
+                                  );
+                                })()}
                               </td>
                             </>
                           ) : null}
@@ -2671,14 +2721,15 @@ export function AdminPage({
     </main>
 
       {/* Master Admin: Manage Team Modal */}
-      {editingTeam && isMasterAdmin ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="admin-edit-team-title"
-          className="fixed inset-0 z-[125] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setEditingTeam(null)}
-        >
+      {editingTeam && isMasterAdmin && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="admin-edit-team-title"
+              className="fixed inset-0 z-[125] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+              onClick={() => setEditingTeam(null)}
+            >
           <div
             className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -2842,14 +2893,26 @@ export function AdminPage({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-5 py-3.5">
-              <button
-                type="button"
-                onClick={() => handleMasterDisbandTeam(editingTeam)}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Disband Team</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleMasterDisbandTeam(editingTeam)}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Disband Team</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!editingTeam.isLocked}
+                  onClick={() => handleMasterUnlockTeam(editingTeam)}
+                  title={editingTeam.isLocked ? "Unlock team mission cart" : "Team cart is already unlocked"}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Unlock className="h-3.5 w-3.5" />
+                  <span>{editingTeam.isLocked ? "Unlock Cart" : "Cart Unlocked"}</span>
+                </button>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -2870,22 +2933,25 @@ export function AdminPage({
               </div>
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body
+          )
+        : null}
 
       {/* Participant Details & Events Editor Modal (Dark Theme + Time Clash Detection) */}
-      {editingParticipant && editForm ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="admin-edit-participant-title"
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => {
-            setEditingParticipant(null);
-            setEditForm(null);
-            setEditClashError(null);
-          }}
-        >
+      {editingParticipant && editForm && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="admin-edit-participant-title"
+              className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+              onClick={() => {
+                setEditingParticipant(null);
+                setEditForm(null);
+                setEditClashError(null);
+              }}
+            >
           <div
             className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -2910,9 +2976,9 @@ export function AdminPage({
                   setEditClashError(null);
                 }}
                 aria-label="Close modal"
-                className="relative z-10 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white"
+                className="relative z-10 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
               >
-                <X className="h-4 w-4" />
+                <X className="pointer-events-none h-4 w-4" />
               </button>
             </div>
 
@@ -3213,7 +3279,7 @@ export function AdminPage({
                     className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
                   >
                     <Unlock className="h-3.5 w-3.5" />
-                    <span>Unlock Cart</span>
+                    <span>Unlock Solo Cart</span>
                   </button>
                 ) : null}
               </div>
@@ -3242,22 +3308,25 @@ export function AdminPage({
               </div>
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body
+          )
+        : null}
 
       {/* Global Confirmation Modal for Master Edits & Score Publishing */}
-      {confirmModal ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="admin-confirm-title"
-          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          onClick={() => {
-            if (!confirmBusy) setConfirmModal(null);
-          }}
-        >
+      {confirmModal && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="admin-confirm-title"
+              className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+              onClick={() => {
+                if (!confirmBusy) setConfirmModal(null);
+              }}
+            >
           <div
-            className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl"
+            className="profile-celtic-card w-full max-w-md p-5 text-slate-100"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -3326,8 +3395,10 @@ export function AdminPage({
               </button>
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body
+          )
+        : null}
     </>
   );
 }

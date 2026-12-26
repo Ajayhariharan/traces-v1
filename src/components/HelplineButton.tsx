@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Instagram, Mail, MessageCircle, PhoneCall, X } from "lucide-react";
-import { DEFAULT_ACCOMMODATION_CONFIG } from "@/config/accommodation";
+import { Check, Copy, Instagram, Mail, MapPin, Phone, PhoneCall, X } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
 import { visualConfig } from "@/config/visual";
+import { visitData } from "@/data/visit";
 
 export function HelplineButton({
   onJumpToContact,
@@ -135,35 +135,41 @@ export function HelplineButton({
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <a
-                  href={siteConfig.contact.enquiryPhone.tel}
-                  className="glow-btn-assemble inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold"
-                >
-                  <PhoneCall className="h-3.5 w-3.5" />
-                  <span>Call Now</span>
-                </a>
-                <a
-                  href={DEFAULT_ACCOMMODATION_CONFIG.whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#A1D0B5]/35 bg-[#6EE7B7]/12 px-2.5 text-[11px] font-semibold text-[#BFF0D5] hover:bg-[#6EE7B7]/20"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  <span>WhatsApp</span>
-                </a>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-[#D4B074]/25 pt-2 text-[10.5px]">
-                <a
-                  href={siteConfig.contact.instagram.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-medium text-[#CFD9D2] hover:text-white"
-                >
-                  <Instagram className="h-3.5 w-3.5 text-[#D4B074]" />
-                  <span>{siteConfig.contact.instagram.handle}</span>
-                </a>
+              <div className="flex items-center justify-between border-t border-[#D4B074]/25 pt-2.5 text-[10.5px]">
+                <div className="flex items-center gap-3.5 text-[#D8DEE0]">
+                  <a
+                    href={siteConfig.contact.instagram.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Instagram"
+                    className="transition hover:scale-110 hover:text-[#6EE7B7]"
+                  >
+                    <Instagram className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={`mailto:${siteConfig.contact.email}`}
+                    aria-label="Email"
+                    className="transition hover:scale-110 hover:text-[#D4B074]"
+                  >
+                    <Mail className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={siteConfig.contact.enquiryPhone.tel}
+                    aria-label="Phone"
+                    className="transition hover:scale-110 hover:text-[#6EE7B7]"
+                  >
+                    <Phone className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={visitData.googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open Thiagarajar College of Engineering on Google Maps"
+                    className="transition hover:scale-110 hover:text-[#D4B074]"
+                  >
+                    <MapPin className="h-4 w-4" />
+                  </a>
+                </div>
                 <button
                   type="button"
                   onClick={() => {

@@ -27,11 +27,9 @@ export function ScrollProgressBar() {
       setScrollable(true);
 
       const pct = Math.max(0, Math.min(1, window.scrollY / maxScroll));
-      const track = trackRef.current;
       const thumb = thumbRef.current;
-      if (track && thumb) {
-        const travel = Math.max(0, track.clientHeight - thumb.clientHeight);
-        thumb.style.transform = `translate3d(0, ${(pct * travel).toFixed(1)}px, 0)`;
+      if (thumb) {
+        thumb.style.height = `${(pct * 100).toFixed(1)}%`;
       }
       setPctLabel(Math.round(pct * 100));
     };
@@ -114,29 +112,48 @@ export function ScrollProgressBar() {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pctLabel}
-      className="fixed top-1/2 right-2 z-40 hidden h-[38vh] w-5 -translate-y-1/2 cursor-pointer items-center justify-center sm:flex md:right-3"
+      className="fixed top-1/2 right-2 z-40 hidden h-[38vh] w-5 -translate-y-1/2 cursor-pointer flex-col items-center justify-center gap-1.5 sm:flex md:right-3"
     >
+      {/* Start marker (top of scrollbar) */}
+      <span
+        aria-hidden="true"
+        className={`h-2 w-2 shrink-0 rotate-45 rounded-[2px] border transition-all duration-200 ${
+          pctLabel <= 2
+            ? "scale-110 border-[#FFF3C4] bg-[#FFD580] shadow-[0_0_10px_rgba(255,213,128,0.95)]"
+            : "border-[#D4B074]/80 bg-[#D4B074]/70 shadow-[0_0_6px_rgba(212,176,116,0.5)]"
+        }`}
+      />
+
       {/* Sleek obsidian glass capsule rail */}
       <div
         ref={trackRef}
-        className={`relative h-full overflow-hidden rounded-full bg-black/50 ring-1 ring-white/15 backdrop-blur-md transition-all duration-150 ${
+        className={`relative w-1.5 flex-1 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/15 backdrop-blur-md transition-all duration-150 ${
           active ? "w-2 ring-[#D4B074]/45" : "w-1.5 opacity-80"
         }`}
       >
-        {/* Instant 1:1 GPU-accelerated thumb pill (zero CSS transition lag) */}
+        {/* Progress fill bar from top to current scroll position */}
         <div
           ref={thumbRef}
           style={{
-            height: "20%",
-            background:
-              "linear-gradient(180deg, #FFF3CC 0%, #D4B074 52%, #6EE7B7 100%)",
+            height: "0%",
+            background: "#D4B074",
             boxShadow: active
               ? "0 0 10px rgba(212, 176, 116, 0.85)"
               : "0 0 4px rgba(212, 176, 116, 0.45)",
           }}
-          className="absolute inset-x-0 top-0 rounded-full will-change-transform"
+          className="absolute inset-x-0 top-0 rounded-full will-change-[height]"
         />
       </div>
+
+      {/* End marker (bottom of scrollbar) */}
+      <span
+        aria-hidden="true"
+        className={`h-2 w-2 shrink-0 rotate-45 rounded-[2px] border transition-all duration-200 ${
+          pctLabel >= 98
+            ? "scale-110 border-[#FFF3C4] bg-[#FFD580] shadow-[0_0_10px_rgba(255,213,128,0.95)]"
+            : "border-[#D4B074]/75 bg-[#D4B074]/30 shadow-[0_0_6px_rgba(212,176,116,0.35)]"
+        }`}
+      />
     </div>
   );
 }

@@ -671,12 +671,12 @@ export function EventsPage({
                 onClick={(e) => e.stopPropagation()}
                 className="thor-stage-shell relative max-h-[88dvh] w-full max-w-2xl lg:h-full lg:max-h-full lg:max-w-none lg:min-h-0"
               >
-                {/* Mobile-only close button placed cleanly inside top-right corner */}
+                {/* Mobile-only close button for open scroll dialog */}
                 <button
                   type="button"
                   onClick={() => setMobileDialogOpen(false)}
                   aria-label="Close mission details"
-                  className="absolute top-3.5 right-3.5 z-30 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#39FFD1]/65 bg-[#050d18]/95 text-[#EAFBFF] shadow-[0_6px_18px_rgba(0,0,0,0.8),0_0_16px_rgba(0,229,255,0.28)] backdrop-blur-md transition-transform hover:border-[#FFD580] hover:text-[#FFD580] active:scale-95 lg:hidden"
+                  className="absolute -top-5 -right-2 z-30 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/70 bg-[#120d0a]/95 text-[#F2ECE1] shadow-[0_6px_18px_rgba(0,0,0,0.75)] transition-transform active:scale-95 lg:hidden"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -721,7 +721,7 @@ export function EventsPage({
 
               {/* Primary Action Bar at Top of Card: Add to Cart + Rulebook PDF */}
               <div className="relative z-10 mt-5 space-y-2.5">
-                <p className="rounded-lg border border-[#39FFD1]/25 bg-[#073B38]/35 px-3.5 py-2 text-[11px] font-semibold text-[#CBD5E1]">
+                <p className="rounded border border-[#5e4226]/30 bg-[#1b140d]/10 px-3 py-1.5 text-[11px] font-semibold text-[#3a2818]">
                   {activeEvent.mode === "solo"
                     ? "Solo Event: Only the currently signed-in participant can select and participate."
                     : team
@@ -734,7 +734,7 @@ export function EventsPage({
                 {missionNotice ? (
                   <p
                     role="alert"
-                    className="rounded-lg border border-[#FFD580]/40 bg-[#FFD580]/12 px-3.5 py-2 text-xs font-semibold text-[#FFD580]"
+                    className="rounded border border-amber-800/40 bg-amber-900/15 px-3 py-2 text-xs font-semibold text-[#5c2c0e]"
                   >
                     {missionNotice}
                   </p>
@@ -788,7 +788,7 @@ export function EventsPage({
                     <button
                       type="button"
                       onClick={onOpenLogin}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#00E5FF]/40 bg-[#071827]/80 px-5 py-2.5 font-display text-xs font-bold tracking-[0.08em] text-[#EAFBFF] uppercase transition-colors hover:border-[#39FFD1] hover:bg-[#073B38]/60"
+                      className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[3px] border border-[#6e6559]/60 bg-[#7a7368]/35 px-5 py-2.5 font-display text-xs font-bold tracking-[0.08em] text-[#4a4339] uppercase transition-colors hover:border-[#0f6b56] hover:bg-[#7a7368]/50"
                     >
                       <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Add to Cart · Login First</span>
@@ -830,7 +830,7 @@ export function EventsPage({
                       style={{ color: "var(--ev-primary)" }}
                       className="h-3.5 w-3.5 shrink-0"
                     />
-                    <span className="min-w-0 break-words">{activeEvent.venue ?? "TCE Campus"}</span>
+                    <span className="truncate">{activeEvent.venue ?? "TCE Campus"}</span>
                   </p>
                 </div>
                 <div className="thor-stage__stat">
@@ -861,7 +861,7 @@ export function EventsPage({
                       style={{ color: "var(--ev-primary)" }}
                       className="h-3.5 w-3.5 shrink-0"
                     />
-                    <span className="min-w-0 break-words">{activeEvent.duration ?? "See PDF"}</span>
+                    <span className="truncate">{activeEvent.duration ?? "See PDF"}</span>
                   </p>
                 </div>
               </div>

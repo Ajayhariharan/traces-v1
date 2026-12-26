@@ -51,12 +51,14 @@ export const teamData: OrganiserMember[] = [
     name: "Dr. P. M. Devie",
     role: "Faculty Coordinator",
     group: "Faculty Coordinators",
+    photoUrl: "/coordinators/pm-devie.jpg",
   },
   {
     id: "faculty-c-vignesh",
     name: "Dr. C. Vignesh",
     role: "Faculty Coordinator",
     group: "Faculty Coordinators",
+    photoUrl: "/coordinators/c-vignesh.jpg",
   },
   {
     id: "student-nagasivanathan",
