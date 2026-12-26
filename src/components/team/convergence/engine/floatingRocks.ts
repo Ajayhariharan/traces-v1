@@ -20,7 +20,7 @@ export function createFloatingRocks(count: number, seed = 20270815): FloatingRoc
   for (let i = 0; i < count; i++) {
     const isForeground = i < Math.ceil(count * 0.32);
     const depth = isForeground ? 1.55 + rng() * 0.75 : 0.65 + rng() * 0.65;
-    const radius = isForeground ? 18 + rng() * 28 : 5 + rng() * 11;
+    const radius = isForeground ? 9 + rng() * 20 : 3 + rng() * 9;
     const sides = 6 + Math.floor(rng() * 3);
     const verts = Array.from({ length: sides }, (_, s) => ({
       ang: (s / sides) * Math.PI * 2 + (rng() - 0.5) * 0.25,
@@ -81,7 +81,9 @@ export function renderFloatingRocks(
     ctx.save();
     ctx.globalAlpha = alpha * (rk.depth > 1.4 ? 0.88 : 0.72);
     ctx.translate(px, py);
-    ctx.rotate(rk.rot + ambientTime * rk.rotSpeed);
+    ctx.rotate(rk.rot + ambientTime * rk.rotSpeed + scrollProgress * rk.depth * 2);
+    const size = Math.min(1, w / 820);
+    ctx.scale(size, size * 0.76);
 
     ctx.beginPath();
     for (let s = 0; s < rk.verts.length; s++) {
@@ -109,16 +111,17 @@ export function renderFloatingRocks(
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Subtle colored elemental rim highlight matching left blue / right gold worlds
-    ctx.strokeStyle =
-      rk.side === "blue"
-        ? "rgba(80, 210, 255, 0.36)"
-        : rk.side === "gold"
-          ? "rgba(255, 182, 56, 0.38)"
-          : "rgba(20, 24, 30, 0.8)";
-    ctx.lineWidth = rk.depth > 1.4 ? 1.8 : 1.1;
-    ctx.stroke();
-
+    // Faceted planes catch the warm sky and the cooler valley bounce.
+    rk.verts.forEach((a, j) => {
+      const b = rk.verts[(j + 1) % rk.sides];
+      ctx.fillStyle = ["#f9ae755c", "#d9945645", "#331e2391", "#90b3ce44"][j % 4];
+      ctx.beginPath();
+      ctx.moveTo(-rk.radius * 0.25, rk.radius * 0.19);
+      ctx.lineTo(Math.cos(a.ang) * a.r * rk.radius, Math.sin(a.ang) * a.r * rk.radius);
+      ctx.lineTo(Math.cos(b.ang) * b.r * rk.radius, Math.sin(b.ang) * b.r * rk.radius);
+      ctx.closePath();
+      ctx.fill();
+    });
     ctx.restore();
   }
   ctx.restore();
