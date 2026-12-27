@@ -40,7 +40,7 @@ import {
 import { AdminPage } from "@/pages/AdminPage";
 import { CartPage } from "@/pages/CartPage";
 import { Dashboard } from "@/pages/Dashboard";
-import { ResultsPage } from "@/pages/ResultsPage";
+import { ResultsPage, type ResultsGajaData } from "@/pages/ResultsPage";
 import { GajaPet } from "@/components/team/GajaPet";
 import { GajaTour, useGajaTour } from "@/components/team/GajaTour";
 import { SpecialAppearancePage } from "@/pages/SpecialAppearancePage";
@@ -106,6 +106,11 @@ export default function App() {
   const [introExiting, setIntroExiting] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginMode, setLoginMode] = useState<"participant" | "admin">("participant");
+  const [resultsGajaData, setResultsGajaData] = useState<ResultsGajaData>({
+    leaderboard: [],
+    results: [],
+    demo: false,
+  });
   const [adminSession, setAdminSession] = useState<AdminSession | null>(() => readAdminSession());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventPreset, setEventPreset] = useState<EventFilterPreset>({});
@@ -440,7 +445,7 @@ export default function App() {
   }, [navigateTo]);
 
   const tour = useGajaTour(page, showIntro, navigateTo);
-  const canGuide = !showIntro && !sidebarOpen && !selectedEvent;
+  const canGuide = !showIntro && !selectedEvent;
   const guidedNavigate = tour.active ? tour.follow : navigateTo;
   const locked = participant ? getLockedParticipantRecord(participant.participantId) : null;
   const confirmed = [...new Set([...(locked?.lockedSlugs ?? []), ...(team?.isLocked ? team.selectedEvents : [])])];
@@ -548,7 +553,7 @@ export default function App() {
           />
         );
       case "results":
-        return <ResultsPage companion={companion} showPet={canGuide && !tour.active} />;
+        return <ResultsPage companion={companion} onGajaData={setResultsGajaData} />;
       case "sponsors":
         return <SponsorsPage onNavigatePage={navigateTo} />;
       case "special":
@@ -742,8 +747,12 @@ export default function App() {
             }}
           />
         )}
-        {canGuide && !tour.active && !tour.hidden && page !== "results" && (
-          <GajaPet key={companion.user + page} companion={companion} leaderboard={[]} />
+        {canGuide && !tour.active && !tour.hidden && (
+          <GajaPet
+            key={companion.user}
+            companion={companion}
+            {...(page === "results" ? resultsGajaData : { leaderboard: [] })}
+          />
         )}
       </div>
 

@@ -74,11 +74,11 @@ export function GajaPet(props: PetProps) {
     catch { /* Private browsing may only allow in-memory progress. */ }
   }, [memory, user, enabled, props.demo]);
   if (!enabled) return null;
-  if (memory.mode === "Hidden") return page === "results" ?
-    <button className="fixed bottom-28 right-3 z-30 rounded-full border border-amber-300/40 bg-slate-950 px-3 py-2 text-xs text-amber-100"
-      onClick={() => save({mode:"Playful"})}>Show Gaja</button> : null;
   return <ActivePet {...props} memory={memory} save={save} />;
 }
+
+// Preserve Gaja's roaming position across page/tab switches and modal toggles
+let savedRoam: { x: number; direction: number; altitude: number; hover: { x: number; baseAltitude: number } | null } | null = null;
 
 function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory, save }:
   PetProps & {memory: Memory; save: (patch: Partial<Memory>) => void}) {
@@ -294,9 +294,10 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     let time = 0, distance = 0, rest = 0, greeting = -10;
     let previous = performance.now();
     let path = measurePath(el.offsetWidth);
-    let x = 0, direction = 1;
+    let x = savedRoam ? savedRoam.x : 0;
+    let direction = savedRoam ? savedRoam.direction : 1;
     let nextMeasure = 0;
-    let altitude = path.low;
+    let altitude = savedRoam ? savedRoam.altitude : path.low;
     let pendingGreeting: {text: string; reaction: Reaction} | null = null;
     let active: Reaction = "Home";
     let turn = 1;
@@ -306,6 +307,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     let lastInput = performance.now(), nextPlay = 10, sleeping = false;
     let drag: {id: number; x: number; y: number; left: number; bottom: number} | null = null;
     let perch: {x:number; y:number; start:number; fromX:number; fromY:number; peek:boolean} | null = null;
+    let hover: {x: number; baseAltitude: number} | null = savedRoam?.hover ?? null;
     let cursorX = -1000, cursorY = -1000, curiosity = 0;
     let act = 0;
     const button = el.querySelector("button")!;
@@ -328,14 +330,20 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
       if (!dragged.current && Math.hypot(dx,dy) < 6) return;
       dragged.current = true;
       perch = null;
+      hover = null;
       x = Math.max(0, Math.min(path.end, drag.left + dx));
       altitude = Math.max(footing(path,x).height, Math.min(innerHeight - path.size, drag.bottom - dy));
       position();
     }
     function release() {
       if (drag && dragged.current) {
-        perch = {x, y:altitude, fromX:x, fromY:altitude, start:time, peek:false};
-        rest = time + 3;
+        if (altitude > footing(path, x).height + 12) {
+          hover = { x, baseAltitude: altitude };
+          rest = time + 1.2;
+        } else {
+          hover = null;
+        }
+        perch = null;
       }
       drag = null;
     }
@@ -398,7 +406,14 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
       perch = null;
       path = measurePath(el.offsetWidth);
       x = Math.min(x, path.end);
-      altitude = footing(path, x).height;
+      if (hover) {
+        hover.x = Math.min(hover.x, path.end);
+        hover.baseAltitude = Math.min(innerHeight - path.size, hover.baseAltitude);
+        x = hover.x;
+        altitude = hover.baseAltitude;
+      } else {
+        altitude = footing(path, x).height;
+      }
       position();
     }
     function enter(event: PointerEvent) { hovered = event.pointerType === "mouse"; }
@@ -457,6 +472,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         }
         if (preview.current) {
           position();
+        if (showing) savedRoam = { x, direction, altitude, hover };
           staticPose = -1;
           draw(ctx!, paint(previewPose(preview.current.name, reduced.matches ? 0.65 : (now - preview.current.start) / 1000)));
           greeting = -10;
@@ -467,20 +483,22 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
           pendingGreeting = null;
         }
         if (pause.current || reduced.matches) {
-          if (!perch) altitude = footing(path, x).height;
+          if (!perch && !hover) altitude = footing(path, x).height;
           position();
+        if (showing) savedRoam = { x, direction, altitude, hover };
           const stand = Number(showing && !pause.current);
           if (staticPose !== stand || showing || panel.current) draw(ctx!, paint(manualRest.current ? reactionPose("Sleeping",0) : stand ? reactionPose(active, 0.5) : {}));
           staticPose = stand;
           return;
         }
         staticPose = -1;
-        const playful = !calm && !panel.current && !showing && !perch && !drag;
+        const playful = !calm && !panel.current && !showing && !perch && !drag && !hover;
         const onFloor = footing(path, x).flight < 0.02;
         const sleepy = manualRest.current || (playful && now - lastInput > 45000 && onFloor);
         if (sleepy) {
           sleeping = true;
           position();
+        if (showing) savedRoam = { x, direction, altitude, hover };
           draw(ctx!, paint({...reactionPose("Sleeping",time), sit:1}));
           return;
         }
@@ -507,8 +525,8 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         const duration = active === "Ceremony" ? 6 : active === "Hammer" ? 4.4 : 3.15;
         const up = ease(age / 0.48) * ease((duration - age) / 0.54);
         if (perch && !panel.current && time - perch.start > Math.max(3.4,duration)) perch = null;
-        const airborne = !onFloor;
-        const idle = (calm && !airborne) || panel.current || perch || drag || age < duration + 0.1 ||
+        const airborne = !onFloor || !!hover || (!!drag && altitude > footing(path, x).height + 6);
+        const idle = (calm && !airborne) || panel.current || perch || drag || hover || age < duration + 0.1 ||
           (!airborne && (hovered || el.querySelector(":focus-visible") || time < rest));
         let speed = 0;
         if (!idle) {
@@ -534,7 +552,13 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         }
         const surface = footing(path, x);
         let flight = 0;
-        if (perch) {
+        if (hover) {
+          x = hover.x;
+          altitude = hover.baseAltitude + Math.sin(time * 2.6) * 7;
+          flight = 1;
+        } else if (drag) {
+          flight = altitude > surface.height + 6 ? 1 : 0;
+        } else if (perch) {
           const t = ease((time - perch.start - (active === "Ceremony" ? 0.35 : 0)) / 0.75);
           x = perch.fromX + t * (perch.x - perch.fromX);
           altitude = perch.fromY + t * (perch.y - perch.fromY) + Math.sin(t * Math.PI) * 35;
@@ -545,10 +569,11 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
           flight = Math.max(surface.flight, ease(Math.abs(surface.height - altitude) / 26));
         }
         ctx!.canvas.style.clipPath = !panel.current && perch?.peek && time - perch.start > 0.75 ? "inset(0 0 60% 0)" : "";
-        if (panel.current) flight = 0;
+        if (panel.current && !hover) flight = 0;
         speed *= 1 - flight;
         turn += (direction - turn) * Math.min(1, dt * 7);
         position();
+        if (showing) savedRoam = { x, direction, altitude, hover };
         ctx!.canvas.style.transform = "scaleX(" + (turn > 0 ? -1 : 1) * (0.8 + 0.2 * Math.abs(turn)) + ")";
         const step = distance * 12;
         const lift = Math.sin(step) * speed;
@@ -628,7 +653,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
   }
 
   return createPortal(
-    <div ref={host} className="fixed left-0 z-30 w-20 sm:w-28 lg:w-32"
+    <div ref={host} className="fixed left-0 z-[70] w-20 sm:w-28 lg:w-32"
       style={{ bottom: 0, visibility: ready ? "visible" : "hidden" }}>
       <button type="button" aria-label={selected ? "Close animation preview" : paused ? "Resume roaming" : "Greet Gaja"} className="relative block touch-none aspect-square w-full rounded-full"
         onClick={interact}>

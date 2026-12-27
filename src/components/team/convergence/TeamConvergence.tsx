@@ -9,7 +9,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ChevronDown } from "lucide-react";
-import { createFloatingRocks, renderFloatingRocks } from "./engine/floatingRocks";
 import { drawTitle, titleTimeline, titleScroll } from "./engine/braceletTitle";
 import { drawClasp, gripCamera, prepareGrip } from "./engine/clasp";
 import { createStride } from "./engine/stride";
@@ -93,7 +92,6 @@ export function TeamConvergence({
     const dprCap = q === "LITE" ? 1 : isMobile ? 1.25 : 1.5;
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     const pool = createParticlePool(q === "LITE" ? 18 : isMobile ? 26 : 110);
-    const rocks = createFloatingRocks(q === "LITE" ? 8 : isMobile ? 10 : 18);
 
     let width = 1;
     let height = 1;
@@ -489,9 +487,6 @@ export function TeamConvergence({
           + (Math.sin(t * 1.15) * 7 - py * 8) * drift;
         const gokulY = lerp(centerY + separation, height * 0.45 + closeH * 0.35 + width * 0.01, approach)
           + (Math.sin(t * 0.92 + 1.8) * 8 - py * 8) * drift;
-
-        const rockAlpha = smoothstep(0.174, 0.29, p) * (1 - smoothstep(0.59, 0.68, p));
-        renderFloatingRocks(ctx, rocks, width, height, t, p, px, py, rockAlpha);
         const drawActor = (side: "ajay" | "gokul", x: number, y: number) => {
           const blue = side === "ajay";
           const aura = (blue ? stormOpacity : fireOpacity) * (1 - smoothstep(0.78, 0.808, story));

@@ -6,12 +6,15 @@ export interface SpreadCardItem {
   alt: string;
   title: string;
   tag: string;
+  fit?: "cover" | "contain";
+  imgClassName?: string;
 }
 
 interface CardSpreadProps {
   cards: SpreadCardItem[];
   spread?: boolean | number;
   containerRef?: RefObject<HTMLDivElement | null>;
+  ariaLabel?: string;
 }
 
 /**
@@ -19,7 +22,12 @@ interface CardSpreadProps {
  * - Renders collapsed as a stacked 3-card deck when `--spread` is 0
  * - Smoothly fans open to both sides as `--spread` progresses from 0 -> 1
  */
-export function CardSpread({ cards, spread = 0, containerRef }: CardSpreadProps) {
+export function CardSpread({
+  cards,
+  spread = 0,
+  containerRef,
+  ariaLabel = "The Valkyries — QA & Testing",
+}: CardSpreadProps) {
   const count = cards.length;
   if (count === 0) return null;
 
@@ -34,7 +42,7 @@ export function CardSpread({ cards, spread = 0, containerRef }: CardSpreadProps)
     >
       <div
         role="region"
-        aria-label="The Valkyries — QA & Testing"
+        aria-label={ariaLabel}
         className="relative flex h-[390px] w-full max-w-5xl items-center justify-center select-none sm:h-[480px]"
       >
         {cards.map((card, idx) => {
@@ -60,14 +68,42 @@ export function CardSpread({ cards, spread = 0, containerRef }: CardSpreadProps)
               className="group absolute h-[310px] w-[225px] overflow-hidden rounded-2xl bg-[#091216] shadow-[0_16px_38px_rgba(0,0,0,0.8)] hover:shadow-[0_24px_54px_rgba(0,0,0,0.9),0_0_24px_rgba(212,176,116,0.28)] sm:h-[395px] sm:w-[285px]"
             >
               {card.src ? (
-                <img
-                  src={card.src}
-                  alt={card.alt}
-                  loading="eager"
-                  decoding="async"
-                  draggable={false}
-                  className="h-full w-full object-cover object-top"
-                />
+                card.fit === "contain" ? (
+                  <>
+                    <img
+                      src={card.src}
+                      alt=""
+                      aria-hidden="true"
+                      loading="eager"
+                      decoding="async"
+                      draggable={false}
+                      className="h-full w-full scale-110 object-cover object-center opacity-55 blur-xl"
+                    />
+                    <img
+                      src={card.src}
+                      alt={card.alt}
+                      loading="eager"
+                      decoding="async"
+                      draggable={false}
+                      style={{
+                        WebkitMaskImage:
+                          "linear-gradient(to bottom, transparent 14%, black 28%, black 72%, transparent 86%)",
+                        maskImage:
+                          "linear-gradient(to bottom, transparent 14%, black 28%, black 72%, transparent 86%)",
+                      }}
+                      className="absolute inset-0 h-full w-full object-contain object-center"
+                    />
+                  </>
+                ) : (
+                  <img
+                    src={card.src}
+                    alt={card.alt}
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    className={card.imgClassName ?? "h-full w-full object-cover object-top"}
+                  />
+                )
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,#142228_0%,#081014_100%)]" />
               )}

@@ -1,21 +1,36 @@
 import { useEffect, useMemo, useState } from "react";
 import { Award, Building2, Clock, Medal, Trophy } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import { GajaPet } from "@/components/team/GajaPet";
 import type { Companion } from "@/components/team/GajaPanel";
 import { eventsData } from "@/data/events";
 import { loadSampleRounds, sampleStandings } from "./sampleStandings";
 import {
+  type CollegeStanding,
   getCollegeLeaderboard,
   getPublishedEventResults,
   loadScoreStore,
+  type PublishedEventResult,
   RANK_POINTS,
   SCORES_UPDATED_EVENT,
   type ScoreStoreMap,
   syncScoresFromSupabase,
 } from "@/lib/scoresStore";
 
-export function ResultsPage({ companion, showPet }: { companion: Companion; showPet: boolean }) {
+export interface ResultsGajaData {
+  leaderboard: CollegeStanding[];
+  results: PublishedEventResult[];
+  demo: boolean;
+  tracked?: string;
+}
+
+export function ResultsPage({
+  companion,
+  onGajaData,
+}: {
+  companion: Companion;
+  showPet?: boolean;
+  onGajaData?: (data: ResultsGajaData) => void;
+}) {
   const { collegeName } = companion;
   const [store, setStore] = useState<ScoreStoreMap>(() => loadScoreStore());
   const [demo, setDemo] = useState<Awaited<ReturnType<typeof loadSampleRounds>>>(null);
@@ -66,18 +81,17 @@ export function ResultsPage({ companion, showPet }: { companion: Companion; show
   const sampleRounds = demo?.rounds.length ?? 0;
   const hasPublished = publishedEvents.length > 0;
 
+  useEffect(() => {
+    onGajaData?.({
+      leaderboard,
+      results: publishedEvents,
+      demo: !!demo,
+      tracked,
+    });
+  }, [onGajaData, leaderboard, publishedEvents, demo, tracked]);
+
   return (
     <main className="min-h-screen w-full px-4 pt-24 pb-28 sm:px-8 lg:px-12">
-      {showPet && (
-        <GajaPet
-          key={demo ? "sample" : companion.user}
-          leaderboard={leaderboard}
-          companion={companion}
-          demo={!!demo}
-          tracked={tracked}
-          results={publishedEvents}
-        />
-      )}
       <div className="mx-auto w-full max-w-6xl space-y-6">
         {/* Hero Standings Banner */}
         <section className="profile-celtic-card p-6 text-center sm:p-10">

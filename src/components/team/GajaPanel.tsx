@@ -23,7 +23,10 @@ const initial = {
 export type Memory = typeof initial;
 export function readMemory(user: string): Memory {
   try {
-    return { ...initial, ...JSON.parse(localStorage.getItem("gaja:v1:" + user) || "{}") };
+    const parsed = JSON.parse(localStorage.getItem("gaja:v1:" + user) || "{}");
+    const merged = { ...initial, ...parsed };
+    if (merged.mode === "Hidden") merged.mode = "Playful";
+    return merged;
   } catch { return initial; }
 }
 export function levelFor(memory: Memory) {
@@ -128,7 +131,7 @@ export function GajaPanel({ companion, memory, save, perform, close, pause, prev
         {memory.followSite && !demo && <button className={button+" w-full"} onClick={() => {close();companion.navigate("clubs");}}>Visit Nine Realms</button>}
         <div className="flex gap-1">{["None","🌸","🌙","🦋"].map(charm => <button key={charm} className={button + " flex-1"} aria-pressed={memory.charm === charm} onClick={() => save({charm})}>{charm}</button>)}</div>
         <label className="flex gap-2"><input type="checkbox" checked={memory.followSite} onChange={e => save({followSite:e.target.checked})}/> Follow me across festival pages</label>
-        <div className="flex gap-1">{["Playful","Calm","Hidden"].map(mode => <button key={mode} className={button + " flex-1"} aria-pressed={memory.mode === mode} onClick={() => { if(mode === "Hidden") close(); save({mode}); }}>{mode}</button>)}</div>
+        <div className="flex gap-1">{["Playful","Calm"].map(mode => <button key={mode} className={button + " flex-1"} aria-pressed={memory.mode === mode} onClick={() => save({mode})}>{mode}</button>)}</div>
       </>}
     </div>
     <button className="w-full border-t border-white/10 pt-2 font-bold text-cyan-200" onClick={pause}>Pause roaming</button>

@@ -5,7 +5,6 @@ import { BRAND } from "@/config/brand";
 import { eventsData } from "@/data/events";
 import { teamData } from "@/data/team";
 import { TeamConvergence } from "@/components/team/convergence/TeamConvergence";
-import { PrismCarousel } from "@/components/team/PrismCarousel";
 import { CardSpread, type SpreadCardItem } from "@/components/team/CardSpread";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -36,108 +35,6 @@ function SectionHeading({ title, subtitle }: { title: string; subtitle?: string 
         <div className="h-px flex-1 bg-gradient-to-l from-transparent to-[#D4B074]/75" />
       </div>
     </div>
-  );
-}
-
-function TeamArchCard({ member, compact = false }: { member: TeamEntry; compact?: boolean }) {
-  const initials = member.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
-
-  return (
-    <article
-      data-team-card
-      className={`group relative mx-auto w-full transition-transform duration-300 hover:-translate-y-1.5 ${
-        compact ? "max-w-[270px]" : "max-w-[330px]"
-      }`}
-    >
-      <div className="relative aspect-[725/896] w-full drop-shadow-[0_18px_36px_rgba(0,0,0,0.78)]">
-        {/* Portrait clipped cleanly inside the carved stone arch opening */}
-        <div
-          className="absolute overflow-hidden bg-[#12191c]"
-          style={{
-            left: "20.5%",
-            top: "14.5%",
-            width: "59%",
-            height: "66%",
-            borderRadius: "50% 50% 0 0 / 56% 56% 0 0",
-          }}
-        >
-          {member.photoUrl ? (
-            <img
-              src={member.photoUrl}
-              alt={member.name}
-              loading="lazy"
-              className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,#1d2b2e_0%,#0e1416_100%)] text-[#D4B074]">
-              <span
-                className={`font-display font-bold tracking-widest opacity-85 ${
-                  compact ? "text-3xl" : "text-5xl"
-                }`}
-              >
-                {initials}
-              </span>
-              <span className="mt-1.5 px-2 text-center font-mono-hud text-[9px] font-semibold tracking-[0.16em] text-[#6EE7B7]/80 uppercase">
-                {member.subtitle}
-              </span>
-            </div>
-          )}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              boxShadow: "inset 0 0 22px rgba(0,0,0,0.55)",
-            }}
-          />
-        </div>
-
-        {/* Ornate runic stone arch & bronze nameplate PNG overlay */}
-        <img
-          src="/brand/team-arch-frame.png"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
-        />
-
-        {/* Name & role centered strictly inside the flat stone plaque (y=85.5%..94.5%) */}
-        <div
-          className="absolute flex flex-col items-center justify-center px-1.5 text-center"
-          style={{
-            left: "12%",
-            right: "12%",
-            top: "85.5%",
-            bottom: "5.5%",
-          }}
-        >
-          <p
-            className={`w-full overflow-hidden text-ellipsis whitespace-nowrap py-[1px] font-display font-bold tracking-wide text-[#F2ECE1] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] ${
-              compact ? "text-[11px] leading-[1.2] sm:text-[12px]" : "text-[13.5px] leading-[1.2] sm:text-[15.5px]"
-            }`}
-            title={member.name}
-          >
-            {member.name}
-          </p>
-          <p
-            className={`mt-0.5 w-full overflow-hidden text-ellipsis whitespace-nowrap font-mono-hud font-semibold tracking-[0.08em] text-[#D4B074] uppercase ${
-              compact ? "text-[7.5px] leading-[1.2] sm:text-[8px]" : "text-[8.5px] leading-[1.2] sm:text-[9px]"
-            }`}
-            title={
-              member.subtitle && member.subtitle !== member.role
-                ? `${member.role} · ${member.subtitle}`
-                : member.role
-            }
-          >
-            {member.role}
-            {member.subtitle && member.subtitle !== member.role ? ` · ${member.subtitle}` : ""}
-          </p>
-        </div>
-      </div>
-    </article>
   );
 }
 
@@ -207,73 +104,17 @@ function CleanTeamCard({ member, compact = false }: { member: TeamEntry; compact
   );
 }
 
-function CrewPrismCard({ member, isActive }: { member: TeamEntry; isActive: boolean }) {
-  const initials = member.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
-
-  return (
-    <div
-      className={`relative h-full w-full overflow-hidden rounded-2xl border bg-[#091216] transition-colors duration-300 ${
-        isActive
-          ? "border-[#D4B074]/80 shadow-[0_20px_50px_rgba(0,0,0,0.85),0_0_24px_rgba(212,176,116,0.22)]"
-          : "border-[#A1D0B5]/25"
-      }`}
-    >
-      {member.photoUrl ? (
-        <img
-          src={member.photoUrl}
-          alt={member.name}
-          loading="lazy"
-          draggable={false}
-          className="h-full w-full object-cover object-top"
-        />
-      ) : (
-        <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,#192a30_0%,#081014_100%)] text-[#D4B074]">
-          <span className="font-display text-4xl font-bold tracking-widest opacity-85">
-            {initials}
-          </span>
-        </div>
-      )}
-
-      {/* Subtle inner metallic ring + bottom vignette */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-[6px] rounded-[11px] border border-[#D4B074]/25"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15"
-      />
-
-      {/* Corner filigree accents on active card */}
-      {isActive ? (
-        <>
-          <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 h-3 w-3 border-t-2 border-l-2 border-[#FFD580]/85" />
-          <span aria-hidden="true" className="pointer-events-none absolute top-2.5 right-2.5 h-3 w-3 border-t-2 border-r-2 border-[#FFD580]/85" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 h-3 w-3 border-b-2 border-l-2 border-[#6EE7B7]/85" />
-          <span aria-hidden="true" className="pointer-events-none absolute right-2.5 bottom-2.5 h-3 w-3 border-r-2 border-b-2 border-[#6EE7B7]/85" />
-        </>
-      ) : null}
-    </div>
-  );
-}
-
 export function TeamPage() {
   const mainRef = useRef<HTMLElement | null>(null);
   const bgParallaxRef = useRef<HTMLDivElement | null>(null);
   const spreadSectionRef = useRef<HTMLElement | null>(null);
+  const devsContainerRef = useRef<HTMLDivElement | null>(null);
   const valkyriesContainerRef = useRef<HTMLDivElement | null>(null);
   const rosterStageRef = useRef<HTMLElement | null>(null);
   const studentLayerRef = useRef<HTMLDivElement | null>(null);
   const facultyLayerRef = useRef<HTMLDivElement | null>(null);
-  const crewLayerRef = useRef<HTMLDivElement | null>(null);
+  const eventLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [convergenceReady, setConvergenceReady] = useState(false);
-  const crewActiveRef = useRef(false);
-  const [crewActive, setCrewActive] = useState(false);
 
   const handleConvergenceReady = useCallback(() => {
     setConvergenceReady(true);
@@ -295,7 +136,9 @@ export function TeamPage() {
     if (!convergenceReady) return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (reduced) {
-      setCrewActive(true);
+      spreadSectionRef.current?.style.setProperty("--flip", "1");
+      spreadSectionRef.current?.style.setProperty("--flipped", "1");
+      devsContainerRef.current?.style.setProperty("--spread", "1");
       valkyriesContainerRef.current?.style.setProperty("--spread", "1");
       return;
     }
@@ -320,65 +163,81 @@ export function TeamPage() {
         }
       );
 
-      // 2. Pinned The Valkyries Card Spread (stops collapsed -> slowly expands on scroll -> holds expanded -> scrolls to Student Coordinators)
+      // 2. Pinned Unified Web Devs -> Flip -> The Valkyries Card Spread
+      //    0.00-0.06: hold collapsed | 0.06-0.20: Web Devs expand | 0.20-0.26: hold | 0.26-0.38: combine
+      //    0.38-0.56: 3D flip center card to Valkyries
+      //    0.56-0.72: Valkyries expand | 0.72-0.80: hold | 0.80-0.92: combine | 0.92-1.00: hold
       if (spreadSectionRef.current) {
+        const stageEl = spreadSectionRef.current;
+        const smooth = (a: number, b: number, p: number) => {
+          const t = Math.min(1, Math.max(0, (p - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        };
+        stageEl.style.setProperty("--flip", "0");
+        stageEl.style.setProperty("--flipped", "0");
+        devsContainerRef.current?.style.setProperty("--spread", "0");
         valkyriesContainerRef.current?.style.setProperty("--spread", "0");
+
         ScrollTrigger.create({
           id: "gaja-qa",
-          trigger: spreadSectionRef.current,
+          trigger: stageEl,
           start: "top top",
-          end: "+=1100",
+          end: "+=2400",
           pin: true,
           pinSpacing: true,
           scrub: true,
           refreshPriority: 0,
           onUpdate: (self) => {
-            const raw = Math.min(1, Math.max(0, (self.progress - 0.12) / 0.53));
-            const eased = raw * raw * (3 - 2 * raw);
-            valkyriesContainerRef.current?.style.setProperty("--spread", eased.toFixed(4));
+            const p = self.progress;
+            const devsSpread =
+              p < 0.26 ? smooth(0.06, 0.20, p) : 1 - smooth(0.26, 0.38, p);
+            const flip = smooth(0.38, 0.56, p);
+            const valkSpread =
+              p < 0.80 ? smooth(0.56, 0.72, p) : 1 - smooth(0.80, 0.92, p);
+
+            devsContainerRef.current?.style.setProperty("--spread", devsSpread.toFixed(4));
+            valkyriesContainerRef.current?.style.setProperty("--spread", valkSpread.toFixed(4));
+            stageEl.style.setProperty("--flip", flip.toFixed(4));
+            stageEl.style.setProperty("--flipped", flip >= 0.5 ? "1" : "0");
           },
         });
       }
 
-      // 3. Pinned 3D Z-flythrough stage: Student Coordinators -> Faculty Coordinators -> TRACES'27 Crew Coordinators
+      // 3. Pinned 3D Z-flythrough stage: Student Coordinators -> Faculty Coordinators -> Event-wise Coordinators
+      const eventEls = eventLayerRefs.current.slice(0, eventGroups.length).filter(Boolean) as HTMLDivElement[];
       if (
         rosterStageRef.current &&
         studentLayerRef.current &&
         facultyLayerRef.current &&
-        crewLayerRef.current
+        eventEls.length > 0
       ) {
         gsap.set(studentLayerRef.current, {
           scale: 1,
           opacity: 1,
           force3D: true,
         });
-        gsap.set([facultyLayerRef.current, crewLayerRef.current], {
+        gsap.set(facultyLayerRef.current, {
           scale: 0.15,
           opacity: 0,
           force3D: true,
         });
-        gsap.set(crewLayerRef.current, { pointerEvents: "none" });
+        gsap.set(eventEls, {
+          scale: 0.15,
+          opacity: 0,
+          autoAlpha: 0,
+          force3D: true,
+        });
 
         const flyTl = gsap.timeline({
           scrollTrigger: {
             id: "gaja-crew",
             trigger: rosterStageRef.current,
             start: "top top",
-            end: () => "+=" + Math.round(window.innerHeight * 2.2),
+            end: () => "+=" + Math.round(window.innerHeight * (2.2 + eventEls.length * 0.9)),
             pin: true,
             pinSpacing: true,
             scrub: true,
             refreshPriority: 0,
-            onUpdate: (self) => {
-              const isCrew = self.progress >= 0.68;
-              if (crewLayerRef.current) {
-                crewLayerRef.current.style.pointerEvents = isCrew ? "auto" : "none";
-              }
-              if (isCrew !== crewActiveRef.current) {
-                crewActiveRef.current = isCrew;
-                setCrewActive(isCrew);
-              }
-            },
           },
         });
 
@@ -409,19 +268,64 @@ export function TeamPage() {
             { scale: 12, duration: 1.25, ease: "power3.in", force3D: true },
             2.45
           )
-          .set(facultyLayerRef.current, { autoAlpha: 0 }, 3.72)
+          .set(facultyLayerRef.current, { autoAlpha: 0 }, 3.72);
 
-          // TRACES'27 Crew Coordinators (PrismCarousel): emerge smoothly from distance -> rest at bottom
-          .to(
-            crewLayerRef.current,
-            { opacity: 1, duration: 0.75, ease: "power1.inOut" },
-            2.5
-          )
-          .to(
-            crewLayerRef.current,
-            { scale: 1, duration: 1.4, ease: "power2.out", force3D: true },
-            2.5
-          );
+        // Event-wise Coordinators: emerge from distance -> hold -> split out to both sides (last rests cleanly)
+        eventEls.forEach((el, idx) => {
+          const start = 2.5 + idx * 2.0;
+          const isLast = idx === eventEls.length - 1;
+          const cards = Array.from(el.querySelectorAll<HTMLElement>("[data-coord-card]"));
+          const heading = el.querySelector<HTMLElement>("[data-team-heading]");
+
+          flyTl
+            .set(el, { autoAlpha: 1 }, start)
+            .to(el, { opacity: 1, duration: 0.75, ease: "power1.inOut" }, start)
+            .to(el, { scale: 1, duration: 1.4, ease: "power2.out", force3D: true }, start);
+
+          if (!isLast) {
+            const exitAt = start + 1.95;
+            const splitDist = typeof window !== "undefined" ? Math.max(420, window.innerWidth * 0.62) : 680;
+            flyTl.to({}, { duration: 0.55 }, start + 1.4);
+
+            if (heading) {
+              flyTl.to(
+                heading,
+                { y: -40, opacity: 0, duration: 0.85, ease: "power2.in", force3D: true },
+                exitAt
+              );
+            }
+
+            const mid = (cards.length - 1) / 2;
+            cards.forEach((card, cIdx) => {
+              const rel = cIdx - mid;
+              if (Math.abs(rel) < 0.01) {
+                flyTl.to(
+                  card,
+                  { y: -85, scale: 0.84, opacity: 0, duration: 1.0, ease: "power2.in", force3D: true },
+                  exitAt
+                );
+              } else {
+                const dir = rel < 0 ? -1 : 1;
+                flyTl.to(
+                  card,
+                  {
+                    x: dir * splitDist,
+                    rotate: dir * 10,
+                    opacity: 0,
+                    duration: 1.15,
+                    ease: "power2.in",
+                    force3D: true,
+                  },
+                  exitAt
+                );
+              }
+            });
+
+            flyTl.set(el, { autoAlpha: 0 }, exitAt + 1.18);
+          } else {
+            flyTl.to({}, { duration: 0.4 }, start + 1.4);
+          }
+        });
       }
     }, mainRef);
 
@@ -437,7 +341,7 @@ export function TeamPage() {
     };
   }, [convergenceReady]);
 
-  const { studentCoords, facultyCoords, missionCoords } = useMemo(() => {
+  const { studentCoords, facultyCoords, eventGroups } = useMemo(() => {
     const students: TeamEntry[] = teamData
       .filter((m) => m.group === "Students in Charge")
       .map((m) => ({
@@ -458,31 +362,26 @@ export function TeamPage() {
         photoUrl: m.photoUrl,
       }));
 
-    // Collect all unique event coordinators (with photos & names), keeping phone if present
-    const coordMap = new Map<string, TeamEntry>();
-    for (const ev of eventsData) {
-      for (const coord of ev.coordinators) {
-        const key = (coord.photoUrl ?? coord.name).toLowerCase();
-        const existing = coordMap.get(key);
-        if (!existing) {
-          coordMap.set(key, {
-            id: `coord-${key}`,
-            name: coord.name,
-            role: ev.title,
-            subtitle: ev.club ? `${ev.club} Club` : "Coordinator",
-            photoUrl: coord.photoUrl,
-            phone: coord.phone,
-          });
-        } else if (!existing.phone && coord.phone) {
-          existing.phone = coord.phone;
-        }
-      }
-    }
+    const groups = eventsData
+      .filter((ev) => ev.coordinators.length > 0)
+      .map((ev) => ({
+        slug: ev.slug,
+        title: ev.title,
+        club: ev.club ? `${ev.club} Club` : "TRACES’27 Crew",
+        members: ev.coordinators.map((coord, idx) => ({
+          id: `${ev.slug}-${idx}-${coord.name}`,
+          name: coord.name,
+          role: ev.title,
+          subtitle: ev.club ? `${ev.club} Club` : "Coordinator",
+          photoUrl: coord.photoUrl,
+          phone: coord.phone,
+        })),
+      }));
 
     return {
       studentCoords: students,
       facultyCoords: faculty,
-      missionCoords: Array.from(coordMap.values()),
+      eventGroups: groups,
     };
   }, []);
 
@@ -517,41 +416,113 @@ export function TeamPage() {
         id="team-roster"
         className="relative z-10 mx-auto flex w-full max-w-6xl scroll-mt-20 flex-col px-4 sm:px-8"
       >
-        {/* 0. Card Spread — full-screen pinned section right after The Mortals Behind the Myth */}
+        {/* 0. Unified Card Spread: Web Devs (expand -> combine) -> Flip -> The Valkyries (expand -> combine) */}
         <section
           ref={spreadSectionRef}
-          aria-label="The Valkyries — QA & Testing"
-          className="flex min-h-[100dvh] flex-col items-center justify-center py-12"
+          aria-label="Web Devs & The Valkyries"
+          style={{ perspective: "1200px" }}
+          className="relative flex min-h-[100dvh] flex-col items-center justify-center py-12"
         >
-          <SectionHeading title="The Valkyries" subtitle="QA & Testing · Masters of Validation" />
-          <CardSpread
-            containerRef={valkyriesContainerRef}
-            cards={
-              [
-                {
-                  id: "spread-left",
-                  src: "/assets/team-convergence/valkyrie-deviga.jpg",
-                  alt: "Deviga — QA & Testing",
-                  tag: "QA & Testing",
-                  title: "Deviga",
-                },
-                {
-                  id: "spread-valkyries",
-                  src: "/assets/team-convergence/valkyries-center.jpg",
-                  alt: "The Valkyries — Vigilance",
-                  tag: "VIGILANCE",
-                  title: "THE VALKYRIES",
-                },
-                {
-                  id: "spread-right",
-                  src: "/assets/team-convergence/valkyrie-dhanushya.jpg",
-                  alt: "Dhanushya — QA & Testing",
-                  tag: "QA & Testing",
-                  title: "Dhanushya",
-                },
-              ] satisfies SpreadCardItem[]
-            }
-          />
+          {/* Cross-fading Section Heading */}
+          <div className="relative w-full">
+            <div style={{ opacity: "calc(1 - var(--flipped, 0))" }} className="transition-opacity duration-150">
+              <SectionHeading title="Web Devs" subtitle="The Mortals Behind the Myth" />
+            </div>
+            <div
+              style={{ opacity: "var(--flipped, 0)" }}
+              className="pointer-events-none absolute inset-0 transition-opacity duration-150"
+            >
+              <SectionHeading title="The Valkyries" subtitle="QA & Testing · Masters of Validation" />
+            </div>
+          </div>
+
+          {/* 3D Flip Stage holding both decks */}
+          <div className="relative w-full">
+            {/* Front face: Web Devs */}
+            <div
+              style={{
+                transform: "rotateY(calc(var(--flip, 0) * 180deg))",
+                backfaceVisibility: "hidden",
+                WebkitBackfaceVisibility: "hidden",
+                opacity: "calc(1 - var(--flipped, 0))",
+                pointerEvents: "none",
+              }}
+              className="w-full will-change-transform"
+            >
+              <CardSpread
+                containerRef={devsContainerRef}
+                ariaLabel="Web Devs — Ajay & Gokul"
+                cards={
+                  [
+                    {
+                      id: "devs-ajay",
+                      src: "/assets/team-convergence-v3/portraits/ajay-portrait.webp",
+                      alt: "Ajay — Web Developer",
+                      tag: "Web Developer",
+                      title: "Ajay",
+                    },
+                    {
+                      id: "devs-center",
+                      src: "/assets/team-convergence/scene-brotherhood.jpg",
+                      alt: "Web Devs — Ajay & Gokul",
+                      tag: "The Architects",
+                      title: "WEB DEVS",
+                      imgClassName: "h-full w-full scale-[1.48] object-cover object-[50%_47%]",
+                    },
+                    {
+                      id: "devs-gokul",
+                      src: "/assets/team-convergence-v3/portraits/gokul-portrait.webp",
+                      alt: "Gokul — Web Developer",
+                      tag: "Web Developer",
+                      title: "Gokul",
+                    },
+                  ] satisfies SpreadCardItem[]
+                }
+              />
+            </div>
+
+            {/* Back face: The Valkyries */}
+            <div
+              style={{
+                transform: "rotateY(calc(-180deg + var(--flip, 0) * 180deg))",
+                backfaceVisibility: "hidden",
+                WebkitBackfaceVisibility: "hidden",
+                opacity: "var(--flipped, 0)",
+                pointerEvents: "none",
+              }}
+              className="absolute inset-0 w-full will-change-transform"
+            >
+              <CardSpread
+                containerRef={valkyriesContainerRef}
+                ariaLabel="The Valkyries — QA & Testing"
+                cards={
+                  [
+                    {
+                      id: "spread-left",
+                      src: "/assets/team-convergence/valkyrie-deviga.jpg",
+                      alt: "Deviga — QA & Testing",
+                      tag: "QA & Testing",
+                      title: "Deviga",
+                    },
+                    {
+                      id: "spread-valkyries",
+                      src: "/assets/team-convergence/valkyries-center.jpg",
+                      alt: "The Valkyries — Vigilance",
+                      tag: "VIGILANCE",
+                      title: "THE VALKYRIES",
+                    },
+                    {
+                      id: "spread-right",
+                      src: "/assets/team-convergence/valkyrie-dhanushya.jpg",
+                      alt: "Dhanushya — QA & Testing",
+                      tag: "QA & Testing",
+                      title: "Dhanushya",
+                    },
+                  ] satisfies SpreadCardItem[]
+                }
+              />
+            </div>
+          </div>
         </section>
         {/* Pinned 3D Z-Flythrough Stage: Student -> Faculty -> Crew Coordinators */}
         <section
@@ -587,51 +558,59 @@ export function TeamPage() {
             </div>
           </div>
 
-          {/* Layer 3: TRACES'27 Crew Coordinators (Prism Carousel) */}
-          <div
-            ref={crewLayerRef}
-            data-tour-chapter="4"
-            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center pt-6 pb-20 motion-reduce:relative motion-reduce:min-h-dvh motion-reduce:pointer-events-auto"
-          >
-            <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
-              <SectionHeading title="Coordinators" subtitle="TRACES’27 Crew" />
-            </div>
-            <div className="relative z-10 w-full">
-              <PrismCarousel
-                items={missionCoords}
-                active={crewActive}
-                renderItem={(member, isActive) => (
-                  <CrewPrismCard member={member} isActive={isActive} />
-                )}
-                renderCaption={(member) => (
-                  <>
-                    <p className="font-display text-lg font-bold tracking-wide text-[#F2ECE1] sm:text-xl">
-                      {member.name}
-                    </p>
-                    <p className="mt-0.5 font-mono-hud text-[11px] font-semibold tracking-[0.12em] text-[#D4B074] uppercase">
-                      {member.role}
-                      {member.subtitle && member.subtitle !== member.role
-                        ? ` · ${member.subtitle}`
-                        : ""}
-                    </p>
-                  </>
-                )}
-              />
-            </div>
+          {/* Layer 3+: Event-wise Crew Coordinators (single-row layout, split to both sides on exit) */}
+          {eventGroups.map((group, idx) => {
+            const count = group.members.length;
+            const cardSizeClass =
+              count >= 5
+                ? "w-[calc((100%-2.5rem)/5)] min-w-0 max-w-[165px]"
+                : count === 4
+                  ? "w-[calc((100%-2.25rem)/4)] min-w-0 max-w-[205px]"
+                  : count === 3
+                    ? "w-[calc((100%-1.5rem)/3)] min-w-0 max-w-[240px]"
+                    : "w-[220px] sm:w-[275px]";
 
-            {/* Bottom TRACES'27 Watermark flush at the bottom with smooth dark fade and no top cutoff */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-0 flex items-end justify-center overflow-x-clip pt-12"
-              style={{
-                background:
-                  "linear-gradient(to bottom, rgba(4, 8, 10, 0) 0%, rgba(5, 9, 10, 0.55) 40%, rgba(5, 8, 8, 0.88) 76%, #040606 100%)",
-              }}
-            >
-              <span className="translate-y-[10%] select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,10.5rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap uppercase bg-gradient-to-b from-white/[0.11] via-white/[0.05] to-white/[0.01] bg-clip-text text-transparent">
-                TRACES’27
-              </span>
-            </div>
+            return (
+              <div
+                key={group.slug}
+                ref={(el) => {
+                  eventLayerRefs.current[idx] = el;
+                }}
+                data-tour-chapter={idx === eventGroups.length - 1 ? "4" : undefined}
+                style={{ zIndex: Math.max(1, 18 - idx) }}
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 pb-16 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+              >
+                <SectionHeading
+                  title={group.title}
+                  subtitle={`${group.club} · Event Coordinators`}
+                />
+                <div className="mx-auto flex w-full max-w-6xl flex-nowrap items-start justify-center gap-2.5 sm:gap-5">
+                  {group.members.map((member) => (
+                    <div
+                      key={member.id}
+                      data-coord-card
+                      className={`${cardSizeClass} shrink-0 will-change-transform`}
+                    >
+                      <CleanTeamCard member={member} compact={count >= 3} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Bottom TRACES'27 Watermark flush at the bottom with smooth dark fade and no top cutoff */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-0 flex items-end justify-center overflow-x-clip pt-12"
+            style={{
+              background:
+                "linear-gradient(to bottom, rgba(4, 8, 10, 0) 0%, rgba(5, 9, 10, 0.55) 40%, rgba(5, 8, 8, 0.88) 76%, #040606 100%)",
+            }}
+          >
+            <span className="translate-y-[10%] select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,10.5rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap uppercase bg-gradient-to-b from-white/[0.11] via-white/[0.05] to-white/[0.01] bg-clip-text text-transparent">
+              TRACES’27
+            </span>
           </div>
         </section>
       </div>

@@ -65,14 +65,14 @@ function drawTitleBackdrop(ctx: Pen, w: number, h: number, reveal: number) {
   // Subtle storm-blue aura behind AJAY (left) and ember-gold aura behind GOKUL (right)
   // with zero full-screen dark fill so the pillar background matches The Valkyries seamlessly.
   const glowMix = 0.45 + 0.55 * reveal;
-  const leftGlow = ctx.createRadialGradient(w * 0.27, h * 0.76, 0, w * 0.27, h * 0.76, Math.max(w, h) * 0.42);
+  const leftGlow = ctx.createRadialGradient(w * 0.27, h * 0.5, 0, w * 0.27, h * 0.5, Math.max(w, h) * 0.42);
   leftGlow.addColorStop(0, `rgba(23, 122, 255, ${(0.18 * glowMix).toFixed(3)})`);
   leftGlow.addColorStop(0.55, `rgba(14, 58, 122, ${(0.07 * glowMix).toFixed(3)})`);
   leftGlow.addColorStop(1, "rgba(5, 9, 18, 0)");
   ctx.fillStyle = leftGlow;
   ctx.fillRect(0, 0, w, h);
 
-  const rightGlow = ctx.createRadialGradient(w * 0.73, h * 0.76, 0, w * 0.73, h * 0.76, Math.max(w, h) * 0.42);
+  const rightGlow = ctx.createRadialGradient(w * 0.73, h * 0.5, 0, w * 0.73, h * 0.5, Math.max(w, h) * 0.42);
   rightGlow.addColorStop(0, `rgba(255, 96, 24, ${(0.17 * glowMix).toFixed(3)})`);
   rightGlow.addColorStop(0.55, `rgba(130, 42, 10, ${(0.07 * glowMix).toFixed(3)})`);
   rightGlow.addColorStop(1, "rgba(5, 9, 18, 0)");
@@ -94,7 +94,7 @@ export function drawTitle(ctx: Pen, w: number, h: number, phase: number, time: n
   const em = Math.min(w * 0.88 / (spans[0] + spans[1] + 1.02), h * 0.25);
   const center = (w + (spans[0] - spans[1]) * em) / 2;
   const startY = h / 2;
-  const y = lerp(startY, h * 0.76, expand);
+  const y = h / 2;
   for (let side = 0; side < 2; side++) {
     const blue = side === 0;
     const word = words[side];

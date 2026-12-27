@@ -40,7 +40,7 @@ function remember() {
 }
 
 export function useGajaTour(page: PageRoute, intro: boolean, navigate: (page: PageRoute) => void) {
-  const [step, setStep] = useState(() => page === "home" && firstVisit() ? 0 : -1);
+  const [step, setStep] = useState(-1);
   const [scene, setScene] = useState<"top"|"playing"|"end">("top");
   const [chapter, setChapter] = useState(0);
   const active = step >= 0 && stops[step]?.[0] === page;
@@ -106,7 +106,7 @@ export function useGajaTour(page: PageRoute, intro: boolean, navigate: (page: Pa
     follow: (route: PageRoute) => {
       if (stops[step+1]?.[0] === route) go(step+1);
     },
-    hidden: (page === "home" || page === "team") && scene === "playing",
+    hidden: false,
     replay: () => go(0),
     finish: () => { remember(); setStep(-1); },
   };
