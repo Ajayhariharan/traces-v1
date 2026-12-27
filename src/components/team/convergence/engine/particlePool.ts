@@ -43,12 +43,11 @@ export function renderParticlePool(
   ambientTime: number,
   storyProgress: number,
   energyBoost: number,
-  shockwaveRadiusNorm: number
+  particleTime: number,
+  stormOpacity: number, fireOpacity: number
 ): void {
   if (pool.length === 0) return;
 
-  const cx = width * 0.5;
-  const cy = height * 0.48;
   const exitFade = storyProgress > 0.94 ? Math.max(0, 1 - (storyProgress - 0.94) / 0.06) : 1;
   if (exitFade <= 0.01) return;
 
@@ -57,29 +56,18 @@ export function renderParticlePool(
     const pt = pool[i]!;
     let nx = (pt.u + ambientTime * pt.speedX + Math.sin(pt.phase + ambientTime * 0.9) * 0.018) % 1;
     if (nx < 0) nx += 1;
-    let ny = (pt.v + ambientTime * pt.speedY * (0.7 + energyBoost * 0.9)) % 1;
+    let ny = (pt.v + particleTime * pt.speedY) % 1;
     if (ny < 0) ny += 1;
 
     // Split elemental ownership: blue lightning left, gold embers right
     if (pt.side === "blue") nx = nx * 0.48;
     else if (pt.side === "gold") nx = 0.52 + nx * 0.48;
 
-    let x = nx * width;
-    let y = ny * height;
-
-    // Accelerate particles gently away from hand-clasp shockwave
-    if (shockwaveRadiusNorm > 0.01) {
-      const dx = x - cx;
-      const dy = y - cy;
-      const dist = Math.hypot(dx, dy) || 1;
-      const push = shockwaveRadiusNorm * 65 * Math.max(0, 1 - dist / (width * 0.55));
-      x += (dx / dist) * push;
-      y += (dy / dist) * push;
-    }
-
+    const x = nx * width;
+    const y = ny * height;
     const twinkle = 0.55 + 0.45 * Math.sin(ambientTime * 3.8 + pt.phase);
     const a = Math.min(0.95, pt.alpha * twinkle * (0.65 + energyBoost * 0.55) * exitFade);
-    ctx.globalAlpha = a;
+    ctx.globalAlpha = a * (pt.side === "blue" ? stormOpacity : pt.side === "gold" ? fireOpacity : 1);
 
     if (pt.side === "blue") {
       ctx.fillStyle = "#4EE8FF";
