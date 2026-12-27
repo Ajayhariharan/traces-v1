@@ -69,6 +69,7 @@ export function EventModal({
           <button
             type="button"
             onClick={onClose}
+            data-guide="close-event"
             aria-label="Close event details"
             className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#5e493e]/40 bg-[#f2e8dc]/75 text-[#1c1612] transition hover:bg-[#f2e8dc]"
           >

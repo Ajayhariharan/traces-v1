@@ -364,6 +364,7 @@ export function AboutPage({
    COMPETITIONS & CATEGORIES PAGE
    ===================================================================== */
 export function EventsPage({
+  guided = false,
   preset,
   onClearPreset,
   participant,
@@ -374,6 +375,7 @@ export function EventsPage({
   onOpenLogin,
 }: {
   preset: EventFilterPreset;
+  guided?: boolean;
   onClearPreset: () => void;
   participant: LoggedInParticipant | null;
   team?: TeamRecord | null;
@@ -394,7 +396,7 @@ export function EventsPage({
   const [activeSlug, setActiveSlug] = useState<string>("");
   const [mobileDialogOpen, setMobileDialogOpen] = useState(false);
   const [missionNotice, setMissionNotice] = useState<string | null>(null);
-  const [showMissionsGuideModal, setShowMissionsGuideModal] = useState(true);
+  const [showMissionsGuideModal, setShowMissionsGuideModal] = useState(!guided);
 
   useEffect(() => {
     if (!mobileDialogOpen) return;
@@ -509,6 +511,7 @@ export function EventsPage({
               return (
                 <button
                   key={cat.id}
+                  data-guide="category"
                   type="button"
                   role="tab"
                   aria-selected={active}
@@ -620,6 +623,7 @@ export function EventsPage({
                 return (
                   <button
                     key={ev.slug}
+                    data-guide="mission"
                     type="button"
                     onClick={() => {
                       setActiveSlug(ev.slug);
@@ -1255,6 +1259,7 @@ export function SchedulePage({
                 key={d}
                 type="button"
                 onClick={() => setTimelineDay(d)}
+                data-guide={d === 2 ? "schedule-day" : undefined}
                 className={`rounded-lg px-4 py-2 text-xs font-semibold ${
                   timelineDay === d
                     ? "bg-[#0F6B56] text-white"
@@ -1297,6 +1302,7 @@ export function SchedulePage({
                     <button
                       type="button"
                       onClick={() => onSelectEvent(linkedEvent)}
+                      data-guide="schedule-event"
                       className="text-xs font-semibold text-[#6EE7B7] hover:underline"
                     >
                       Details →
@@ -1575,6 +1581,7 @@ export function ContactPage(_props: {
                   <button
                     type="button"
                     onClick={() => setOpenFaqId(isOpen ? null : item.id)}
+                    data-guide={isOpen ? "answer" : "question"}
                     className="flex w-full items-center justify-between gap-4 text-left"
                   >
                     <span className="text-sm font-semibold text-white">{item.question}</span>

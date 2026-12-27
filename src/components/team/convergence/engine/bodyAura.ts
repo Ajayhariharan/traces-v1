@@ -100,39 +100,9 @@ export function drawBodyAura(
   ctx.lineCap = "round";
   ctx.globalAlpha *= strength;
   if (storm) {
-    // Two independent, broken paths make electrical arcs crawl along the rim.
-    for (let layer = 0; layer < 2; layer++) {
-      ctx.beginPath();
-      let connected = false;
-      rim.forEach(({ x, y, nx, ny }, i) => {
-        const phase = i * 0.17 + layer * 19;
-        const pulse = valueNoise1D(phase - time * 2.4);
-        if (pulse < (layer ? 0.55 : 0.29)) {
-          connected = false;
-          return;
-        }
-        const gap = (0.008 + layer * 0.037 + 0.046 * valueNoise1D(i * 17 + time * 13)) * strength;
-        const ax = x + nx * gap;
-        const ay = y + ny * gap;
-        if (connected) ctx.lineTo(ax, ay);
-        else ctx.moveTo(ax, ay);
-        if (pulse > 0.62 && i % 5 === 0) {
-          ctx.lineTo(ax + nx * 0.025 - ny * 0.03, ay + ny * 0.025 + nx * 0.03);
-          const tip = 0.04 + 0.055 * valueNoise1D(time * 9 + i);
-          ctx.lineTo(ax + nx * tip - ny * 0.02, ay + ny * tip + nx * 0.02);
-          ctx.moveTo(ax, ay);
-        }
-        connected = true;
-      });
-      const weight = layer ? 0.68 : 1;
-      for (const [color, width] of [["#075aff55", 0.032], ["#159affaa", 0.015], ["#78eeff", 0.007], ["#ffffff", 0.003]] as const) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width * weight;
-        ctx.stroke();
-      }
-    }
+    drawFlames(ctx, rim, time, "water");
   } else {
-    drawFlames(ctx, rim, time);
+    drawFlames(ctx, rim, time, "fire");
   }
   // Small offshoots break away from the outline and fade in open air.
   ctx.globalCompositeOperation = "lighter";
@@ -181,17 +151,31 @@ function createFireTexture() {
   const canvas = document.createElement("canvas");
   const pen = canvas.getContext("2d")!;
   canvas.width = 256;
-  const gradient = pen.createLinearGradient(0, 0, 256, 0);
-  gradient.addColorStop(0, "#ec310000");
-  gradient.addColorStop(0.23, "#ed27004a");
-  gradient.addColorStop(0.42, "#fc3900cf");
-  gradient.addColorStop(0.61, "#ff8206");
-  gradient.addColorStop(0.79, "#ffcf29");
-  gradient.addColorStop(1, "#fffbd2");
-  pen.fillStyle = gradient;
-  pen.fillRect(0, 0, 256, 1);
-  const colors = new Uint32Array(pen.getImageData(0, 0, 256, 1).data.buffer);
-  return { noise, colors, canvas, pen };
+  const buildPalette = (stops: Array<[number, string]>) => {
+    const gradient = pen.createLinearGradient(0, 0, 256, 0);
+    for (const [offset, color] of stops) gradient.addColorStop(offset, color);
+    pen.clearRect(0, 0, 256, 1);
+    pen.fillStyle = gradient;
+    pen.fillRect(0, 0, 256, 1);
+    return new Uint32Array(pen.getImageData(0, 0, 256, 1).data.buffer);
+  };
+  const fireColors = buildPalette([
+    [0, "#ec310000"],
+    [0.23, "#ed27004a"],
+    [0.42, "#fc3900cf"],
+    [0.61, "#ff8206"],
+    [0.79, "#ffcf29"],
+    [1, "#fffbd2"],
+  ]);
+  const waterColors = buildPalette([
+    [0, "#0044ff00"],
+    [0.23, "#0055ff4a"],
+    [0.42, "#0088ffcf"],
+    [0.61, "#22b8ff"],
+    [0.79, "#7ce8ff"],
+    [1, "#ebfbff"],
+  ]);
+  return { noise, fireColors, waterColors, canvas, pen };
 }
 
 let texture: ReturnType<typeof createFireTexture> | undefined;
@@ -225,9 +209,15 @@ function heatField(rim: Edge[]) {
 
 const fields = new WeakMap<Edge[], ReturnType<typeof heatField>>();
 
-export function drawFlames(ctx: CanvasRenderingContext2D, rim: Edge[], time: number) {
+export function drawFlames(
+  ctx: CanvasRenderingContext2D,
+  rim: Edge[],
+  time: number,
+  palette: "fire" | "water" = "fire"
+) {
   if (!rim.length) return;
-  const { canvas, pen, noise, colors } = texture ??= createFireTexture();
+  const { canvas, pen, noise, fireColors, waterColors } = texture ??= createFireTexture();
+  const colors = palette === "water" ? waterColors : fireColors;
   let field = fields.get(rim);
   if (!field) {
     field = heatField(rim);

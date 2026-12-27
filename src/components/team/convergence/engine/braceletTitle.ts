@@ -5,7 +5,7 @@ import { drawStormLightning } from "./lightningV4";
 import { clamp, lerp, smoothstep, valueNoise1D } from "./seededNoise";
 
 // End the pin on the completed title so the roster scrolls in directly.
-const titleLength = 3;
+const titleLength = 4.2;
 const storyLength = (width: number) => width < 768 ? 8.6 : 10.8;
 const gripEnd = 0.895;
 export const titleScroll = (width: number) => storyLength(width) * gripEnd + titleLength;
@@ -61,6 +61,25 @@ function elements(ctx: Pen, blue: boolean, x: number, y: number, width: number, 
   ctx.restore();
 }
 
+function drawTitleBackdrop(ctx: Pen, w: number, h: number, reveal: number) {
+  // Subtle storm-blue aura behind AJAY (left) and ember-gold aura behind GOKUL (right)
+  // with zero full-screen dark fill so the pillar background matches The Valkyries seamlessly.
+  const glowMix = 0.45 + 0.55 * reveal;
+  const leftGlow = ctx.createRadialGradient(w * 0.27, h * 0.76, 0, w * 0.27, h * 0.76, Math.max(w, h) * 0.42);
+  leftGlow.addColorStop(0, `rgba(23, 122, 255, ${(0.18 * glowMix).toFixed(3)})`);
+  leftGlow.addColorStop(0.55, `rgba(14, 58, 122, ${(0.07 * glowMix).toFixed(3)})`);
+  leftGlow.addColorStop(1, "rgba(5, 9, 18, 0)");
+  ctx.fillStyle = leftGlow;
+  ctx.fillRect(0, 0, w, h);
+
+  const rightGlow = ctx.createRadialGradient(w * 0.73, h * 0.76, 0, w * 0.73, h * 0.76, Math.max(w, h) * 0.42);
+  rightGlow.addColorStop(0, `rgba(255, 96, 24, ${(0.17 * glowMix).toFixed(3)})`);
+  rightGlow.addColorStop(0.55, `rgba(130, 42, 10, ${(0.07 * glowMix).toFixed(3)})`);
+  rightGlow.addColorStop(1, "rgba(5, 9, 18, 0)");
+  ctx.fillStyle = rightGlow;
+  ctx.fillRect(0, 0, w, h);
+}
+
 export function drawTitle(ctx: Pen, w: number, h: number, phase: number, time: number, writing: number) {
   const dark = smoothstep(0, 0.18, phase);
   const split = smoothstep(0.22, 0.42, phase);
@@ -68,14 +87,14 @@ export function drawTitle(ctx: Pen, w: number, h: number, phase: number, time: n
   const reveal = smoothstep(0, 0.14, writing);
   ctx.save();
   ctx.globalAlpha = dark;
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, w, h);
+  drawTitleBackdrop(ctx, w, h, reveal);
   const words = ["AJAY", "GOKUL"];
   const widths = words.map(word => Array.from(word, c => (letterWidth(c) + tracking) * 0.0075));
   const spans = widths.map(row => row.reduce((a, b) => a + b, 0));
   const em = Math.min(w * 0.88 / (spans[0] + spans[1] + 1.02), h * 0.25);
   const center = (w + (spans[0] - spans[1]) * em) / 2;
-  const y = h / 2;
+  const startY = h / 2;
+  const y = lerp(startY, h * 0.76, expand);
   for (let side = 0; side < 2; side++) {
     const blue = side === 0;
     const word = words[side];
@@ -93,9 +112,9 @@ export function drawTitle(ctx: Pen, w: number, h: number, phase: number, time: n
     for (let i = 0; i < word.length; i++) {
       const advance = widths[side][i] * em;
       const ink = i === 0 ? 1 : clamp(writing * (word.length - 1) - (i - 1));
-      // Measured centres of the engraved A and G in the 2172px grip cel.
+      // Measured centres of the engraved A (top) and G (bottom) in the 2172px grip cel.
       const fromX = w * (blue ? 0.503 : 0.501);
-      const fromY = y + w * (blue ? -0.059 : 0.071);
+      const fromY = startY + w * (blue ? -0.059 : 0.071);
       const x = lerp(fromX, cursor + advance / 2, i ? 1 : split);
       cursor += advance;
       if (!ink) break;

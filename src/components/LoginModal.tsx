@@ -25,6 +25,7 @@ export interface LoggedInParticipant {
   department: string;
   yearOfStudy: string;
   maskedMobile: string;
+  email?: string;
   eventTitles: string[];
   teamName?: string;
   teamMembers?: TeamMemberSummary[];

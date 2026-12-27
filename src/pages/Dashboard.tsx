@@ -14,6 +14,7 @@ import {
   GraduationCap,
   Lock,
   LogOut,
+  Mail,
   MapPin,
   Phone,
   QrCode,
@@ -311,6 +312,12 @@ export function Dashboard({
                     <Phone className="h-3.5 w-3.5 text-[#94A3B8]" />
                     {participant.maskedMobile}
                   </span>
+                  {participant.email ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5 text-[#D4B074]" />
+                      {participant.email}
+                    </span>
+                  ) : null}
                 </div>
               </div>
 

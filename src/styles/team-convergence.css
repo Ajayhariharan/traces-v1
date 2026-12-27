@@ -7,7 +7,7 @@
 .conv-section {
   position: relative;
   width: 100%;
-  background-color: #060b0d;
+  background-color: transparent;
   color: #f8f1dd;
   overflow-x: clip;
 }
@@ -19,7 +19,7 @@
   height: 100dvh;
   overflow: hidden;
   isolation: isolate;
-  background-color: #060b0d;
+  background-color: transparent;
 }
 
 .conv-canvas {
@@ -32,18 +32,9 @@
   pointer-events: none;
 }
 
-/* Soft radial vignette for cinematic focus without any hard borders */
+/* Vignette disabled so TeamConvergence merges seamlessly into the shared pillar backdrop */
 .conv-vignette {
-  position: absolute;
-  inset: 0;
-  z-index: 12;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 92% 84% at 50% 48%,
-    transparent 52%,
-    rgba(6, 11, 13, 0.42) 86%,
-    rgba(6, 11, 13, 0.8) 100%
-  );
+  display: none;
 }
 
 /* Subtle paper grain overlay (zero layout cost) */

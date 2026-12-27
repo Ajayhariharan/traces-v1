@@ -356,6 +356,7 @@ export function CartPage({
                 key={tabOpt.id}
                 type="button"
                 onClick={() => setModeFilter(tabOpt.id)}
+                data-guide={tabOpt.id === "team" ? "team-cart" : undefined}
                 className={`cursor-pointer rounded-lg border px-4 py-1.5 font-mono-hud text-xs font-bold uppercase transition ${
                   modeFilter === tabOpt.id
                     ? "border-[#6EE7B7] bg-[#0b4f40] text-[#BFF0D5]"

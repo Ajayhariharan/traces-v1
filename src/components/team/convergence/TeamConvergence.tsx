@@ -8,7 +8,7 @@ import { drawBodyAura, refreshOutline, type PoseImage } from "./engine/bodyAura"
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ChevronDown, FastForward } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { createFloatingRocks, renderFloatingRocks } from "./engine/floatingRocks";
 import { drawTitle, titleTimeline, titleScroll } from "./engine/braceletTitle";
 import { drawClasp, gripCamera, prepareGrip } from "./engine/clasp";
@@ -42,7 +42,6 @@ function actionProgress(story: number) {
 }
 
 export function TeamConvergence({
-  onSkipToTeam,
   onReady,
 }: {
   onSkipToTeam?: () => void;
@@ -281,7 +280,6 @@ export function TeamConvergence({
     let pullStart: number | null = null;
     let progress = targetProgress;
     let t = 0;
-    let writingStart: number | undefined;
     let particleTime = 0;
     let rafId = 0;
     let prevMs = performance.now();
@@ -316,11 +314,8 @@ export function TeamConvergence({
       if (Math.abs(progress - target) < 0.0001) progress = target;
       t += dt;
       const { story, title } = titleTimeline(progress, window.innerWidth);
-      // Once the initials land, let the pen finish even if scrolling pauses.
-      if (title < 0.46) writingStart = undefined;
-      if (title >= 0.6) writingStart ??= t;
-      const writing = writingStart === undefined ? 0
-        : clamp((t - writingStart) / 2.35) * smoothstep(0.46, 0.6, title);
+      // Scroll-driven writing: advances letter-by-letter only as the user scrolls down.
+      const writing = smoothstep(0.6, 0.96, title);
       const p = actionProgress(story);
       const overlay = Math.min(story, 0.08);
       if (overlay !== lastPromptSent) {
@@ -345,10 +340,15 @@ export function TeamConvergence({
 
       particleTime += dt * (0.7 + energyAwaken * 0.9);
 
-      // Once the initials are isolated, there is no need to render the valley.
-      if (title >= 0.18) {
+      // Smoothly cross-fade the valley & clasped hands out into the pillar background (title 0.02 -> 0.24)
+      const sceneAlpha = 1 - smoothstep(0.02, 0.24, title);
+      if (sceneAlpha <= 0.002) {
+        ctx.clearRect(0, 0, width, height);
         drawTitle(ctx, width, height, title, t, writing);
         return;
+      }
+      if (title > 0) {
+        ctx.clearRect(0, 0, width, height);
       }
 
       // A warm sky remains visible while the valley texture decodes.
@@ -595,6 +595,35 @@ export function TeamConvergence({
       if (story > 0.025) {
         renderParticlePool(ctx, pool, width, height, t, p, energyAwaken, particleTime, stormOpacity, fireOpacity);
       }
+
+      // Soft circular/oval iris blink transition right across the Launch -> Reach pose switch (story ~0.544 -> 0.588, peak at 0.566)
+      const blinkWave = smoothstep(0.544, 0.566, story) * (1 - smoothstep(0.566, 0.588, story));
+      if (blinkWave > 0.002) {
+        const open = 1 - blinkWave;
+        const maxR = Math.hypot(width, height) * 0.62;
+        const innerR = Math.max(0, maxR * open * 0.62);
+        const outerR = Math.max(24, maxR * (0.14 + 0.96 * open));
+        ctx.save();
+        ctx.translate(width * 0.5, height * 0.5);
+        ctx.scale(1.12, 0.86);
+        const iris = ctx.createRadialGradient(0, 0, innerR, 0, 0, outerR);
+        const centerDark = Math.max(0, (blinkWave - 0.72) / 0.28);
+        iris.addColorStop(0, `rgba(2, 4, 8, ${(centerDark * 0.96).toFixed(3)})`);
+        iris.addColorStop(0.55, `rgba(2, 4, 8, ${(0.72 * blinkWave).toFixed(3)})`);
+        iris.addColorStop(1, `rgba(2, 4, 8, ${(0.98 * Math.min(1, blinkWave * 1.35)).toFixed(3)})`);
+        ctx.fillStyle = iris;
+        ctx.fillRect(-width, -height, width * 2, height * 2);
+        ctx.restore();
+      }
+
+      if (sceneAlpha < 0.999) {
+        ctx.save();
+        ctx.globalCompositeOperation = "destination-in";
+        ctx.fillStyle = `rgba(0, 0, 0, ${sceneAlpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+      }
+
       if (title > 0) drawTitle(ctx, width, height, title, t, writing);
     };
 
@@ -616,16 +645,6 @@ export function TeamConvergence({
       ctxGsap.revert();
     };
   }, [reducedMotion, onReady]);
-
-  const handleSkip = () => {
-    if (onSkipToTeam) {
-      onSkipToTeam();
-    } else if (stRef.current) {
-      window.scrollTo({ top: stRef.current.end + 4, behavior: "smooth" });
-    } else {
-      document.getElementById("team-roster")?.scrollIntoView({ behavior: "smooth" });
-    }
-  };
 
   if (reducedMotion) {
     return (
@@ -664,17 +683,6 @@ export function TeamConvergence({
           </p>
           <ChevronDown className="h-4 w-4 animate-bounce text-[#FFD47A]" />
         </div>
-
-        {/* Skip Intro button */}
-        <button
-          type="button"
-          onClick={handleSkip}
-          className="conv-skip-btn"
-          aria-label="Skip intro and jump to Student Coordinators"
-        >
-          <span>Skip Intro</span>
-          <FastForward className="h-3 w-3" aria-hidden="true" />
-        </button>
       </div>
     </section>
   );

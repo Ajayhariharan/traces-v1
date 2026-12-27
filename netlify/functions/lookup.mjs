@@ -261,9 +261,8 @@ export async function handler(event) {
           collegeName: p.collegeName,
           department: p.department,
           yearOfStudy: p.yearOfStudy,
-          maskedMobile: p.phoneLast10
-            ? `+91 ••••••${p.phoneLast10.slice(-4)}`
-            : "Not provided",
+          maskedMobile: p.phoneLast10 ? `+91 ${p.phoneLast10}` : "Not provided",
+          email: p.email || undefined,
           eventTitles: p.eventTitles,
           teamName: p.teamName || "",
           teamMembers,
@@ -497,8 +496,9 @@ export async function handler(event) {
           department: found.department,
           yearOfStudy: found.yearOfStudy,
           maskedMobile: found.phoneLast10
-            ? `+91 ••••••${found.phoneLast10.slice(-4)}`
+            ? `+91 ${found.phoneLast10}`
             : "Not provided",
+          email: found.email || undefined,
           eventTitles: found.eventTitles,
           teamName: found.teamName || undefined,
           teamMembers,
