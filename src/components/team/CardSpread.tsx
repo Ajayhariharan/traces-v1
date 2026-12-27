@@ -8,6 +8,7 @@ export interface SpreadCardItem {
   tag: string;
   fit?: "cover" | "contain";
   imgClassName?: string;
+  overlayClassName?: string;
 }
 
 interface CardSpreadProps {
@@ -109,7 +110,7 @@ export function CardSpread({
               )}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"
+                className={`pointer-events-none absolute inset-0 ${card.overlayClassName ?? "bg-gradient-to-t from-black/85 via-black/15 to-transparent"}`}
               />
               {/* Golden corner frame borders at top-left and bottom-right alone */}
               <span

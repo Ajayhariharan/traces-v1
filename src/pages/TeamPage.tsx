@@ -104,6 +104,25 @@ function CleanTeamCard({ member, compact = false }: { member: TeamEntry; compact
   );
 }
 
+function TracesWatermark({
+  watermarkRef,
+}: {
+  watermarkRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <div
+      ref={watermarkRef}
+      aria-hidden="true"
+      style={{ opacity: 0 }}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-[5] flex items-end justify-center overflow-x-clip transition-opacity duration-300"
+    >
+      <span className="translate-y-[10%] select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,10.5rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap uppercase bg-gradient-to-b from-white/[0.11] via-white/[0.05] to-white/[0.01] bg-clip-text text-transparent">
+        TRACES’27
+      </span>
+    </div>
+  );
+}
+
 export function TeamPage() {
   const mainRef = useRef<HTMLElement | null>(null);
   const bgParallaxRef = useRef<HTMLDivElement | null>(null);
@@ -114,6 +133,7 @@ export function TeamPage() {
   const studentLayerRef = useRef<HTMLDivElement | null>(null);
   const facultyLayerRef = useRef<HTMLDivElement | null>(null);
   const eventLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const watermarkRef = useRef<HTMLDivElement | null>(null);
   const [convergenceReady, setConvergenceReady] = useState(false);
 
   const handleConvergenceReady = useCallback(() => {
@@ -140,6 +160,7 @@ export function TeamPage() {
       spreadSectionRef.current?.style.setProperty("--flipped", "1");
       devsContainerRef.current?.style.setProperty("--spread", "1");
       valkyriesContainerRef.current?.style.setProperty("--spread", "1");
+      if (watermarkRef.current) watermarkRef.current.style.opacity = "1";
       return;
     }
     if (!mainRef.current) return;
@@ -162,6 +183,19 @@ export function TeamPage() {
           },
         }
       );
+
+      if (spreadSectionRef.current) {
+        ScrollTrigger.create({
+          trigger: spreadSectionRef.current,
+          start: "top 65%",
+          onEnter: () => {
+            if (watermarkRef.current) watermarkRef.current.style.opacity = "1";
+          },
+          onLeaveBack: () => {
+            if (watermarkRef.current) watermarkRef.current.style.opacity = "0";
+          },
+        });
+      }
 
       // 2. Pinned Unified Web Devs -> Flip -> The Valkyries Card Spread
       //    0.00-0.06: hold collapsed | 0.06-0.20: Web Devs expand | 0.20-0.26: hold | 0.26-0.38: combine
@@ -412,6 +446,9 @@ export function TeamPage() {
       {/* The Convergence — Ajay × Gokul motion-comic story (before #team-roster) */}
       <TeamConvergence onReady={handleConvergenceReady} onSkipToTeam={handleSkipToTeam} />
 
+      {/* Fixed TRACES'27 watermark across Web Devs, Valkyries & Coordinators */}
+      <TracesWatermark watermarkRef={watermarkRef} />
+
       <div
         id="team-roster"
         className="relative z-10 mx-auto flex w-full max-w-6xl scroll-mt-20 flex-col px-4 sm:px-8"
@@ -424,7 +461,7 @@ export function TeamPage() {
           className="relative flex min-h-[100dvh] flex-col items-center justify-center py-12"
         >
           {/* Cross-fading Section Heading */}
-          <div className="relative w-full">
+          <div className="relative z-10 w-full">
             <div style={{ opacity: "calc(1 - var(--flipped, 0))" }} className="transition-opacity duration-150">
               <SectionHeading title="Web Devs" subtitle="The Mortals Behind the Myth" />
             </div>
@@ -437,7 +474,7 @@ export function TeamPage() {
           </div>
 
           {/* 3D Flip Stage holding both decks */}
-          <div className="relative w-full">
+          <div className="relative z-10 w-full">
             {/* Front face: Web Devs */}
             <div
               style={{
@@ -456,7 +493,7 @@ export function TeamPage() {
                   [
                     {
                       id: "devs-ajay",
-                      src: "/assets/team-convergence-v3/portraits/ajay-portrait.webp",
+                      src: "/assets/creators/ajay-card.jpg",
                       alt: "Ajay — Web Developer",
                       tag: "Web Developer",
                       title: "Ajay",
@@ -467,7 +504,8 @@ export function TeamPage() {
                       alt: "Web Devs — Ajay & Gokul",
                       tag: "The Architects",
                       title: "WEB DEVS",
-                      imgClassName: "h-full w-full scale-[1.48] object-cover object-[50%_47%]",
+                      imgClassName: "h-full w-full scale-[1.72] object-cover object-center",
+                      overlayClassName: "bg-gradient-to-t from-black/35 via-transparent to-transparent",
                     },
                     {
                       id: "devs-gokul",
@@ -599,19 +637,6 @@ export function TeamPage() {
             );
           })}
 
-          {/* Bottom TRACES'27 Watermark flush at the bottom with smooth dark fade and no top cutoff */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-0 flex items-end justify-center overflow-x-clip pt-12"
-            style={{
-              background:
-                "linear-gradient(to bottom, rgba(4, 8, 10, 0) 0%, rgba(5, 9, 10, 0.55) 40%, rgba(5, 8, 8, 0.88) 76%, #040606 100%)",
-            }}
-          >
-            <span className="translate-y-[10%] select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,10.5rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap uppercase bg-gradient-to-b from-white/[0.11] via-white/[0.05] to-white/[0.01] bg-clip-text text-transparent">
-              TRACES’27
-            </span>
-          </div>
         </section>
       </div>
     </main>
