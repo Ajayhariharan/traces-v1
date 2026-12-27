@@ -1,5 +1,6 @@
 import { Instagram, Mail, MapPin, Phone } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { visitData } from "@/data/visit";
 import type { PageRoute } from "@/types/navigation";
 
 export function WelcomeFooter({
@@ -64,16 +65,15 @@ export function WelcomeFooter({
           >
             <Phone className="h-5 w-5" />
           </a>
-          {onNavigatePage ? (
-            <button
-              type="button"
-              onClick={() => onNavigatePage("contact")}
-              aria-label="Campus & Stay"
-              className="cursor-pointer transition hover:scale-110 hover:text-[#D4B074]"
-            >
-              <MapPin className="h-5 w-5" />
-            </button>
-          ) : null}
+          <a
+            href={visitData.googleMapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open Thiagarajar College of Engineering on Google Maps"
+            className="transition hover:scale-110 hover:text-[#D4B074]"
+          >
+            <MapPin className="h-5 w-5" />
+          </a>
         </div>
 
         {/* Credits Line: The Mortals Behind the Myth — AJAY × GOKUL */}

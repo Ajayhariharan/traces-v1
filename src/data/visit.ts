@@ -28,7 +28,7 @@ export interface VisitConfig {
  * Never state distances or ticket prices unless supplied by the owner.
  */
 export const visitData: VisitConfig = {
-  googleMapsUrl: "https://maps.google.com/?q=Thiagarajar+College+of+Engineering,+Madurai",
+  googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=Thiagarajar+College+of+Engineering,+Madurai",
   enquiryHours: null,
   gateDetails: null,
   travel: [

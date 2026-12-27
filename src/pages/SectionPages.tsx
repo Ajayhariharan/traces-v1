@@ -13,7 +13,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Compass,
   Copy,
   Drama,
   ExternalLink,
@@ -61,7 +60,6 @@ import {
   teamData,
   type ClubName,
 } from "@/data/team";
-import { visitData } from "@/data/visit";
 import type { EventFilterPreset, PageRoute } from "@/types/navigation";
 
 function CategoryIcon({ name }: { name: string }) {
@@ -1739,14 +1737,6 @@ export function ContactPage(_props: {
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#6EE7B7]/45 bg-[#6EE7B7]/10 px-4 text-xs font-semibold text-[#BFF0D5]"
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                </a>
-                <a
-                  href={visitData.googleMapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-sky-300/20 bg-white/5 px-4 text-xs font-semibold text-white"
-                >
-                  <Compass className="h-3.5 w-3.5" /> Map
                 </a>
               </div>
             </div>
