@@ -204,7 +204,7 @@ export function YggdrasilExperience({
   const selectedEvents = selectedRealm ? eventsByRealm[selectedRealm.id] ?? [] : [];
 
   return (
-    <div className="relative flex h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-transparent pt-16 pb-20 select-none">
+    <div data-gaja-realm={selectedRealm?.id ?? activeRealm.id} className="relative flex h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-transparent pt-16 pb-20 select-none">
       {/* Central Interactive 3D Globe Stage */}
       <div
         onPointerDown={handlePointerDown}
@@ -309,6 +309,7 @@ export function YggdrasilExperience({
         <button
           type="button"
           onClick={() => setSelectedRealm(activeRealm)}
+          data-guide="open-realm"
           className="min-w-[230px] cursor-pointer text-center sm:min-w-[280px]"
         >
           <p className="font-display text-sm font-bold tracking-[0.12em] text-[#F2ECE1] uppercase sm:text-base">
@@ -388,6 +389,7 @@ export function YggdrasilExperience({
                           setSelectedRealm(null);
                           onSelectEvent(ev);
                         }}
+                        data-guide="realm-event"
                         className="group flex w-full cursor-pointer items-start justify-between gap-3 rounded border border-[#5e493e]/30 bg-[#f2e8dc]/45 p-3 text-left transition hover:border-[#0b4f40] hover:bg-[#f7efe6]/75"
                       >
                         <div className="min-w-0 flex-1">

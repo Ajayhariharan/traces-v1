@@ -42,6 +42,7 @@ function getActiveIndex(page: PageRoute): number {
 }
 
 export function BottomNav({
+  guided = false,
   activePage,
   participant,
   cartCount = 0,
@@ -49,6 +50,7 @@ export function BottomNav({
   onOpenLogin,
 }: {
   activePage: PageRoute;
+  guided?: boolean;
   participant: LoggedInParticipant | null;
   cartCount?: number;
   onNavigatePage: (page: PageRoute) => void;
@@ -74,7 +76,7 @@ export function BottomNav({
     onNavigatePage(item.id);
   };
 
-  if (hidden) {
+  if (hidden && !guided) {
     return (
       <nav
         aria-label="Primary navigation toggle"
@@ -155,6 +157,7 @@ export function BottomNav({
                   <button
                     type="button"
                     onClick={() => handleSelect(item)}
+                    data-tour-route={item.id === "profile" ? "dashboard" : item.id}
                     aria-label={item.label}
                     title={item.label}
                     aria-current={isActive ? "page" : undefined}

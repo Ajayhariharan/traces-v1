@@ -41,6 +41,8 @@ import { AdminPage } from "@/pages/AdminPage";
 import { CartPage } from "@/pages/CartPage";
 import { Dashboard } from "@/pages/Dashboard";
 import { ResultsPage } from "@/pages/ResultsPage";
+import { GajaPet } from "@/components/team/GajaPet";
+import { GajaTour, useGajaTour } from "@/components/team/GajaTour";
 import { SpecialAppearancePage } from "@/pages/SpecialAppearancePage";
 import { SponsorsPage } from "@/pages/SponsorsPage";
 import { TeamPage } from "@/pages/TeamPage";
@@ -437,6 +439,24 @@ export default function App() {
     navigateTo("home");
   }, [navigateTo]);
 
+  const tour = useGajaTour(page, showIntro, navigateTo);
+  const canGuide = !showIntro && !sidebarOpen && !selectedEvent;
+  const guidedNavigate = tour.active ? tour.follow : navigateTo;
+  const locked = participant ? getLockedParticipantRecord(participant.participantId) : null;
+  const confirmed = [...new Set([...(locked?.lockedSlugs ?? []), ...(team?.isLocked ? team.selectedEvents : [])])];
+  const companion = {
+    replay: tour.replay,
+    showEvent: setSelectedEvent,
+    login: handleOpenLoginOrDashboard,
+    user: participant?.participantId || "guest",
+    name: participant?.fullName.split(" ")[0],
+    team: team?.teamName || participant?.teamName,
+    collegeName: participant?.collegeName,
+    confirmed,
+    slugs: [...new Set([...confirmed, ...selectedMissionSlugs])],
+    navigate: navigateTo,
+    page,
+  };
   const renderPage = () => {
     switch (page) {
       case "about":
@@ -451,6 +471,7 @@ export default function App() {
       case "events":
         return (
           <EventsPage
+            guided={tour.active}
             preset={eventPreset}
             onClearPreset={clearEventPreset}
             participant={participant}
@@ -484,7 +505,8 @@ export default function App() {
         );
       case "venues":
         return (
-          <SchedulePage
+          <VenuesPage
+            onOpenEventsWithFilter={openEventsWithFilter}
             participant={participant}
             onSelectEvent={setSelectedEvent}
             onNavigatePage={navigateTo}
@@ -526,7 +548,7 @@ export default function App() {
           />
         );
       case "results":
-        return <ResultsPage />;
+        return <ResultsPage companion={companion} showPet={canGuide && !tour.active} />;
       case "sponsors":
         return <SponsorsPage onNavigatePage={navigateTo} />;
       case "special":
@@ -641,11 +663,12 @@ export default function App() {
 
       {/* Right Sidebar Navigation Drawer */}
       <Sidebar
+        guided={tour.active}
         activePage={page}
         participant={participant}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        onNavigatePage={navigateTo}
+        onNavigatePage={guidedNavigate}
         onOpenLogin={handleOpenLoginOrDashboard}
         onSignOut={handleSignOut}
       />
@@ -707,16 +730,21 @@ export default function App() {
         className="relative z-10 w-full"
       >
         {renderPage()}
+        {!showIntro && tour.active && <GajaTour key={tour.step} tour={tour} signedIn={!!participant}
+          menuOpen={sidebarOpen} onExit={() => { setSidebarOpen(false); tour.finish(); }} />}
+        {canGuide && !tour.active && !tour.hidden && page !== "results" &&
+          <GajaPet key={companion.user + page} companion={companion} leaderboard={[]} />}
       </div>
 
       {/* Floating Notched Bottom Navigation Bar (shown on all pages) */}
       {showIntro ? null : (
         <BottomNav
+          guided={tour.active}
           activePage={page}
           participant={participant}
           cartCount={selectedMissionSlugs.length}
-          onNavigatePage={navigateTo}
-          onOpenLogin={handleOpenLoginOrDashboard}
+          onNavigatePage={guidedNavigate}
+          onOpenLogin={tour.active ? () => { setLoginMode("participant"); tour.follow("dashboard"); } : handleOpenLoginOrDashboard}
         />
       )}
 

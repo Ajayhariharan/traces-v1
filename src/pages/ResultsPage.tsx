@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Award, Building2, Clock, Medal, Trophy } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { GajaPet } from "@/components/team/GajaPet";
+import type { Companion } from "@/components/team/GajaPanel";
 import { eventsData } from "@/data/events";
+import { loadSampleRounds, sampleStandings } from "./sampleStandings";
 import {
   getCollegeLeaderboard,
   getPublishedEventResults,
@@ -12,28 +15,61 @@ import {
   syncScoresFromSupabase,
 } from "@/lib/scoresStore";
 
-export function ResultsPage() {
+export function ResultsPage({ companion, showPet }: { companion: Companion; showPet: boolean }) {
+  const { collegeName } = companion;
   const [store, setStore] = useState<ScoreStoreMap>(() => loadScoreStore());
+  const [demo, setDemo] = useState<Awaited<ReturnType<typeof loadSampleRounds>>>(null);
+  const [demoError, setDemoError] = useState("");
+  const [loadingDemo, setLoadingDemo] = useState(false);
 
+  async function startDemo() {
+    setLoadingDemo(true);
+    setDemoError("");
+    try {
+      const preview = await loadSampleRounds(collegeName);
+      if (preview) setDemo(preview);
+      else setDemoError("No confirmed team registrations found for these competitions.");
+    } catch {
+      setDemoError("Couldn’t load team registrations. Please try again.");
+    } finally {
+      setLoadingDemo(false);
+    }
+  }
+
+  const sampling = !!demo;
   useEffect(() => {
-    void syncScoresFromSupabase().then((merged) => {
-      if (merged) setStore(merged);
-    });
+    if (sampling) return;
+    let busy = false;
+    const refresh = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try { await syncScoresFromSupabase(); } finally { busy = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
     const sync = () => setStore(loadScoreStore());
     window.addEventListener(SCORES_UPDATED_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener(SCORES_UPDATED_EVENT, sync);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [sampling]);
 
-  const publishedEvents = useMemo(() => getPublishedEventResults(store), [store]);
-  const leaderboard = useMemo(() => getCollegeLeaderboard(store), [store]);
+  const displayed = useMemo(() => demo ? sampleStandings(demo.rounds, demo.round) : store, [demo, store]);
+  const publishedEvents = useMemo(() => getPublishedEventResults(displayed), [displayed]);
+  const leaderboard = useMemo(() => getCollegeLeaderboard(displayed), [displayed]);
+  const tracked = demo?.tracked;
+  const sampleRounds = demo?.rounds.length ?? 0;
   const hasPublished = publishedEvents.length > 0;
 
   return (
     <main className="min-h-screen w-full px-4 pt-24 pb-28 sm:px-8 lg:px-12">
+      {showPet && <GajaPet key={demo ? "sample" : companion.user} leaderboard={leaderboard}
+        companion={companion} demo={!!demo} tracked={tracked} results={publishedEvents} />}
       <div className="mx-auto w-full max-w-6xl space-y-6">
         {/* Hero Standings Banner */}
         <section className="profile-celtic-card p-6 text-center sm:p-10">
@@ -41,13 +77,13 @@ export function ResultsPage() {
             <Trophy className="h-7 w-7" />
           </div>
           <p className="mt-4 font-mono-hud text-[11px] font-bold tracking-[0.22em] text-[#6EE7B7] uppercase">
-            Live Judge Standings · {siteConfig.dates.displayShort}
+            {demo ? "Sample standings · Preview only" : "Live Judge Standings · " + siteConfig.dates.displayShort}
           </p>
           <h2 className="font-display mt-1.5 text-2xl font-bold text-[#F2ECE1] sm:text-3xl">
             Overall Championship Leaderboard
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[#CFD9D2]">
-            {hasPublished
+            {demo ? `Gaja is cheering for ${tracked}. Each round adds one registered competition. Sample scores disappear on refresh.` : hasPublished
               ? `Showing official published scores across ${publishedEvents.length} of ${eventsData.length} missions.`
               : `Official intercollegiate trophy standings and mission-wise winners will be published here live during ${siteConfig.dates.display} once verified by judges.`}
           </p>
@@ -60,22 +96,36 @@ export function ResultsPage() {
           >
             {hasPublished ? <Award className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
             <span>
-              {hasPublished
+              {demo ? `Sample round ${demo.round} of ${sampleRounds}` : hasPublished
                 ? `${publishedEvents.length} Mission${publishedEvents.length === 1 ? "" : "s"} Published Live`
                 : "Awaiting Official Results"}
             </span>
           </div>
+          {import.meta.env.DEV && <div className="mt-4 flex flex-wrap justify-center gap-3 text-sm font-semibold">
+            {demo ? <>
+              {sampleRounds > 1 && <button type="button" className="rounded-full bg-[#6EE7B7] px-5 py-2 text-slate-950"
+                onClick={() => setDemo({ ...demo, round: demo.round === sampleRounds ? 1 : demo.round + 1 })}>
+                {demo.round === sampleRounds ? "Restart demo" : "Next round"}
+              </button>}
+              <button type="button" className="rounded-full border border-amber-200/40 px-5 py-2 text-amber-100"
+                onClick={() => setDemo(null)}>Exit demo</button>
+            </> : <button type="button" disabled={loadingDemo} onClick={startDemo}
+              className="rounded-full border border-[#6EE7B7]/50 px-5 py-2 text-[#6EE7B7] hover:bg-[#6EE7B7]/10">
+              {loadingDemo ? "Loading teams…" : "Try sample scores"}
+            </button>}
+          </div>}
+          {demoError && <p role="alert" className="mt-2 text-sm text-amber-200">{demoError}</p>}
         </section>
 
         {hasPublished ? (
           <>
             {/* Live College Championship Table (Overall Results across all Competitions) */}
-            <section className="profile-celtic-card overflow-hidden p-5 sm:p-6">
+            <section data-gaja-card className="profile-celtic-card overflow-hidden p-5 sm:p-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <Building2 className="h-5 w-5 text-[#6EE7B7]" />
                   <h3 className="font-display text-lg font-bold text-[#F2ECE1] sm:text-xl">
-                    Overall College Leaderboard
+                    {demo ? "Sample College Leaderboard" : "Overall College Leaderboard"}
                   </h3>
                 </div>
                 <span className="font-mono-hud text-[10px] font-semibold text-[#D4B074] uppercase">
@@ -98,7 +148,7 @@ export function ResultsPage() {
                   </thead>
                   <tbody className="divide-y divide-white/10">
                     {leaderboard.map((row, idx) => (
-                      <tr key={row.collegeName} className="text-[#F2ECE1]">
+                      <tr key={row.collegeName} data-gaja-rank={idx + 1} className={row.collegeName === tracked ? "bg-emerald-300/10 text-emerald-100" : "text-[#F2ECE1]"}>
                         <td className="py-3 pr-3 font-mono-hud font-bold text-[#FFD166]">
                           #{idx + 1}
                         </td>
@@ -130,6 +180,8 @@ export function ResultsPage() {
               {publishedEvents.map(({ event, sortedEntries, sheet }) => (
                 <article
                   key={event.slug}
+                  id={"mission-result-" + event.slug}
+                  data-gaja-card
                   className="profile-celtic-card flex flex-col gap-3 p-5"
                 >
                   <div className="flex items-start justify-between gap-2 border-b border-[#A1D0B5]/18 pb-3">
@@ -142,7 +194,7 @@ export function ResultsPage() {
                       </h3>
                     </div>
                     <span className="rounded border border-[#6EE7B7]/45 bg-[#0f6b56]/25 px-2 py-0.5 font-mono-hud text-[9.5px] font-bold text-[#BFF0D5] uppercase">
-                      Official
+                      {demo ? "Sample" : "Official"}
                     </span>
                   </div>
 
@@ -216,7 +268,7 @@ export function ResultsPage() {
         ) : (
           /* Podium / Summary Grid before any results are published */
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="profile-celtic-card flex items-start gap-4 p-6">
+            <div data-gaja-card className="profile-celtic-card flex items-start gap-4 p-6">
               <Award className="mt-0.5 h-6 w-6 shrink-0 text-[#D4B074]" />
               <div>
                 <p className="font-mono-hud text-[10px] font-bold tracking-[0.16em] text-[#D4B074] uppercase">

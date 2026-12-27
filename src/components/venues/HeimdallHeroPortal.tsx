@@ -134,6 +134,7 @@ export function HeimdallHeroPortal() {
           ref={btnRef}
           type="button"
           onClick={launchVision}
+          data-guide="launch-vision"
           aria-label="Summon Heimdall's Vision — Explore TCE campus in 360 degrees"
           className="group relative flex cursor-pointer flex-col items-center gap-4 rounded-3xl px-8 py-7 transition-transform duration-200 hover:scale-[1.03] sm:px-14 sm:py-9"
           style={{
@@ -182,6 +183,7 @@ export function HeimdallHeroPortal() {
                 <button
                   type="button"
                   onClick={returnToPage}
+                  data-guide="return-vision"
                   className="hv-pill hv-pill--active cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />

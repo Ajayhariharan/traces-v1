@@ -186,6 +186,7 @@ export function TeamPage() {
     if (!convergenceReady) return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (reduced) {
+      setCrewActive(true);
       valkyriesContainerRef.current?.style.setProperty("--spread", "1");
       return;
     }
@@ -214,6 +215,7 @@ export function TeamPage() {
       if (spreadSectionRef.current) {
         valkyriesContainerRef.current?.style.setProperty("--spread", "0");
         ScrollTrigger.create({
+          id: "gaja-qa",
           trigger: spreadSectionRef.current,
           start: "top top",
           end: "+=1100",
@@ -249,6 +251,7 @@ export function TeamPage() {
 
         const flyTl = gsap.timeline({
           scrollTrigger: {
+            id: "gaja-crew",
             trigger: rosterStageRef.current,
             start: "top top",
             end: () => "+=" + Math.round(window.innerHeight * 2.2),
@@ -444,12 +447,13 @@ export function TeamPage() {
         <section
           ref={rosterStageRef}
           aria-label="Coordinators Showcase"
-          className="relative ml-[calc(50%-50vw)] h-[100dvh] w-screen overflow-hidden"
+          className="relative ml-[calc(50%-50vw)] h-[100dvh] w-screen overflow-hidden motion-reduce:h-auto"
         >
           {/* Layer 1: Student Coordinators */}
           <div
             ref={studentLayerRef}
-            className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-4 sm:px-8"
+            data-tour-chapter="2"
+            className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
           >
             <SectionHeading title="Student Coordinators" subtitle="Students in Charge" />
             <div className="mx-auto grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 sm:gap-20">
@@ -462,7 +466,8 @@ export function TeamPage() {
           {/* Layer 2: Faculty Coordinators */}
           <div
             ref={facultyLayerRef}
-            className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-4 sm:px-8"
+            data-tour-chapter="3"
+            className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
           >
             <SectionHeading title="Faculty Coordinators" subtitle={BRAND.org} />
             <div className="mx-auto grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 sm:gap-20">
@@ -475,7 +480,8 @@ export function TeamPage() {
           {/* Layer 3: TRACES'27 Crew Coordinators (Prism Carousel) */}
           <div
             ref={crewLayerRef}
-            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center pt-6 pb-20"
+            data-tour-chapter="4"
+            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center pt-6 pb-20 motion-reduce:relative motion-reduce:min-h-dvh motion-reduce:pointer-events-auto"
           >
             <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
               <SectionHeading title="Coordinators" subtitle="TRACES’27 Crew" />

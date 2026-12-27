@@ -18,7 +18,14 @@ const SIDEBAR_ITEMS: SidebarNavItem[] = [
   { page: "contact", label: "Stay, FAQs & Contact" },
 ];
 
+const TOUR_ITEMS: SidebarNavItem[] = [
+  ...SIDEBAR_ITEMS,
+  {page: "venues", label: "Campus Venues"},
+  {page: "register", label: "Registration & QR"},
+];
+
 export function Sidebar({
+  guided = false,
   activePage,
   participant,
   open,
@@ -28,6 +35,7 @@ export function Sidebar({
   onSignOut,
 }: {
   activePage: PageRoute;
+  guided?: boolean;
   participant: LoggedInParticipant | null;
   open: boolean;
   onClose: () => void;
@@ -61,7 +69,7 @@ export function Sidebar({
       <aside
         id="traces-navigation-sidebar"
         aria-label="Navigation sidebar"
-        className="fixed top-18 right-5 z-10 flex flex-col items-end sm:top-22 sm:right-7"
+        className={`fixed top-18 right-5 z-10 flex flex-col items-end sm:top-22 sm:right-7 ${guided ? "max-h-[calc(100dvh-6rem)] overflow-y-auto px-2 py-1" : ""}`}
       >
         <nav className="flex flex-col items-end gap-3.5 text-right">
           {/* Register at the TOP of the list */}
@@ -84,11 +92,12 @@ export function Sidebar({
 
           {useRealmMenu ? <div className="bifrost-divider w-44 opacity-70" /> : null}
 
-          {SIDEBAR_ITEMS.map((item, idx) => {
+          {(guided ? TOUR_ITEMS : SIDEBAR_ITEMS).map((item, idx) => {
             const isActive = activePage === item.page;
             return (
               <button
                 key={item.page}
+                data-tour-route={item.page}
                 type="button"
                 onClick={() => {
                   onNavigatePage(item.page);

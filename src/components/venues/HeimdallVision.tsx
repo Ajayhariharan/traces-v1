@@ -386,6 +386,7 @@ export function HeimdallVision({
                 key={String(day)}
                 type="button"
                 onClick={() => setSelectedDay(day)}
+                data-guide={day === 2 ? "venues-day" : undefined}
                 className={`hv-pill cursor-pointer ${
                   selectedDay === day ? "hv-pill--active" : ""
                 }`}
@@ -421,6 +422,7 @@ export function HeimdallVision({
                 key={v.id}
                 type="button"
                 onClick={() => setModalVenueName(v.name)}
+                data-guide="venue"
                 className="hv-grid-card cursor-pointer"
               >
                 <div>
@@ -516,6 +518,7 @@ export function HeimdallVision({
               <button
                 type="button"
                 onClick={() => setModalVenueName(null)}
+                data-guide="close-venue"
                 aria-label="Close venue details"
                 className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/20 text-white hover:border-[#FFD166]"
               >

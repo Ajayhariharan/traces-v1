@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaja · Motion study</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:radial-gradient(ellipse at 50% 42%,#173950,#090f1b 68%);color:#ffe8ba;text-align:center;min-height:100svh;padding:4vh 1rem;font:16px system-ui}
+  small {letter-spacing:.24em;font-size:11px;color:#8cd7f5}
+  h1 {font:500 36px Georgia;margin:10px auto}
+  canvas {width:min(96%,63vh,620px);display:block;margin:auto}
+  nav {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px auto;max-width:780px}
+  button {background:#111f31;color:#ffe9bf;border:1px solid #786749;border-radius:24px;padding:12px 17px;font:inherit;cursor:pointer}
+  button:hover, button[aria-pressed=true] {background:#ffdd98;color:#16121c}
+  p {color:#b9ccdb;font-size:14px}
+</style>
+<small>TRACES ’27 &nbsp; / &nbsp; MOTION STUDY</small>
+<h1>Gaja</h1>
+<canvas width="1140" height="1140" aria-label="Gaja, a young elephant with a sapphire crown"></canvas>
+<nav aria-label="Test movement"></nav>
+<p role="status">Loading artwork…</p>
+<script type="module">
+  import {loadGaja} from "./src/components/team/GajaRig.ts";
+  const draw = await loadGaja();
+  const ctx = document.querySelector("canvas").getContext("2d");
+  const status = document.querySelector("p");
+  const tests = {
+    Ears: u => ({earL:u,earR:u}),
+    Blink: u => ({blinkL:u,blinkR:u}),
+    Trunk: u => ({trunk:u}),
+    Nod: u => ({head:u,breath:u}),
+    Feet: (u,t) => ({foreL:u*(1-t),hindR:u*(1-t),foreR:u*t,hindL:u*t}),
+    Tail: u => ({tail:u}),
+    Crystal: u => ({crystal:u}),
+    Reset: () => ({})
+  };
+  let frame;
+  function reset() {
+    draw(ctx);
+    document.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));
+    status.textContent="Choose a movement to preview it.";
+  }
+  for(const [label, pose] of Object.entries(tests)) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.onclick = () => {
+      cancelAnimationFrame(frame);
+      reset();
+      if(label==="Reset") return;
+      button.setAttribute("aria-pressed","true");
+      status.textContent=label;
+      const start = performance.now();
+      function play(now) {
+        const t = Math.max(0,(now-start)/(label==="Blink"?480:1400));
+        if(t>=1) return reset();
+        draw(ctx,pose(Math.sin(Math.PI*t)**2,t));
+        frame = requestAnimationFrame(play);
+      }
+      frame = requestAnimationFrame(play);
+    };
+    document.querySelector("nav").append(button);
+  }
+  reset();
+</script>
+</html>
