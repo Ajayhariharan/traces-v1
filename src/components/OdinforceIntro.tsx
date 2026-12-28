@@ -20,7 +20,7 @@ type WorthinessState =
   | "HOMEPAGE_ACTIVE";
 
 const MIN_LOAD_DISPLAY_MS = 1400;
-const MAX_PRELOAD_WAIT_MS = 10000;
+const MAX_PRELOAD_WAIT_MS = 15000;
 
 /**
  * Full website assets preloaded during the 0% -> 100% intro sequence.
@@ -47,6 +47,27 @@ const ALL_PRELOAD_ASSETS: { src: string; weight: number }[] = [
   { src: "/brand/runestone-card.png", weight: 2 },
   { src: "/brand/mission-scroll.png", weight: 1 },
   { src: "/brand/dossier-scroll.png", weight: 1 },
+  // Meet Our Team & Gaja assets
+  { src: "/brand/team-bg.jpg", weight: 6 },
+  { src: "/assets/team-convergence-v3/environment/dawn.png", weight: 6 },
+  { src: "/assets/team-convergence-v3/environment/dawn-portrait.png", weight: 4 },
+  { src: "/assets/team-convergence-v3/characters/walk.png", weight: 3 },
+  { src: "/assets/team-convergence-v3/characters/ajay/idle.webp", weight: 2 },
+  { src: "/assets/team-convergence-v3/characters/ajay/launch.webp", weight: 2 },
+  { src: "/assets/team-convergence-v3/characters/ajay/reach.webp", weight: 2 },
+  { src: "/assets/team-convergence-v3/characters/gokul/idle.webp", weight: 2 },
+  { src: "/assets/team-convergence-v3/characters/gokul/launch.webp", weight: 2 },
+  { src: "/assets/team-convergence-v3/characters/gokul/reach.webp", weight: 2 },
+  { src: "/assets/team-convergence-v3/hands/catch.png", weight: 3 },
+  { src: "/assets/team-convergence-v3/hands/lock.png", weight: 3 },
+  { src: "/assets/team-convergence-v3/portraits/ajay-portrait.webp", weight: 2 },
+  { src: "/assets/team-convergence-v3/portraits/gokul-portrait.webp", weight: 2 },
+  { src: "/assets/creators/ajay-card.jpg", weight: 2 },
+  { src: "/assets/team-convergence/scene-brotherhood.jpg", weight: 2 },
+  { src: "/assets/team-convergence/valkyrie-deviga.jpg", weight: 2 },
+  { src: "/assets/team-convergence/valkyries-center.jpg", weight: 2 },
+  { src: "/assets/team-convergence/valkyrie-dhanushya.jpg", weight: 2 },
+  { src: "/assets/gaja/guardian-celestial.png", weight: 3 },
 ];
 
 /**
