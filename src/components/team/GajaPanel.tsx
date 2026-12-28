@@ -6,7 +6,6 @@ import { YGGDRASIL_REALMS } from "@/config/realmVisuals";
 import { powers } from "./gajaRealms";
 import { journeyCard } from "./gajaCard";
 import type { EventItem } from "@/data/events";
-import { GajaChat } from "./GajaChat";
 
 export type Companion = {
   showEvent: (event: EventItem) => void;
@@ -35,7 +34,7 @@ export function levelFor(memory: Memory) {
 
 const stages = ["Baby", "Apprentice", "Warrior", "Guardian", "Divine"];
 const games = ["Feed", "Pet", "Tickle", "Trunk toss", "Trick", "Hammer"] as const;
-const tabs = ["Ask", "Play", "Progress", "Guide", "Style"] as const;
+const tabs = ["Play", "Progress", "Guide", "Style"] as const;
 export function GajaPanel({ companion, memory, save, perform, close, pause, preview, message, status, mood, demo, stats, realm, ceremony }: {
   stats: {missions:number; medals:number; points:number; team?:string};
   realm: string; ceremony: () => void;
@@ -43,7 +42,7 @@ export function GajaPanel({ companion, memory, save, perform, close, pause, prev
   perform: (name: Reaction) => void; close: () => void; pause: () => void; preview: () => void;
   message: string; status: string; mood: string; demo?: boolean;
 }) {
-  const [tab, setTab] = useState<typeof tabs[number]>("Ask");
+  const [tab, setTab] = useState<typeof tabs[number]>("Play");
   const [card, setCard] = useState("");
   const [cardError, setCardError] = useState(false);
   const [making, setMaking] = useState(false);
@@ -88,7 +87,6 @@ export function GajaPanel({ companion, memory, save, perform, close, pause, prev
       {tabs.map(t => <button key={t} className="py-2 text-slate-300 aria-pressed:text-cyan-200 aria-pressed:underline underline-offset-4" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}
     </div>
     <div className="my-3 space-y-2">
-      {tab === "Ask" && <GajaChat companion={companion} close={close} />}
       {tab === "Play" && <>
         <p className="text-center text-cyan-200">{mood} · Tap my ears or drag me around</p>
         <div className="grid grid-cols-2 gap-1">

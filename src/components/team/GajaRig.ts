@@ -149,11 +149,12 @@ export async function loadGaja() {
     ctx.scale(1, 1 - sit * 0.18);
     ctx.translate(-550, -1060);
     if (level >= 2) {
-      const halo = ctx.createRadialGradient(530, 470, 180, 530, 470, 550);
-      halo.addColorStop(0, level === 5 ? "#ffcd58ba" : "#35cfff77");
+      const halo = ctx.createRadialGradient(540, 530, 130, 540, 530, 470);
+      halo.addColorStop(0, level === 5 ? "#ffcd58b8" : "#35cfff70");
+      halo.addColorStop(0.55, level === 5 ? "#ffcd5838" : "#35cfff24");
       halo.addColorStop(1, "#009dff00");
       ctx.fillStyle = halo;
-      ctx.fillRect(-40, -80, 1140, 1140);
+      ctx.fillRect(0, 0, 1100, 1100);
     }
     if (pose.icon) {
       ctx.translate(550, 1060 - 93 * (pose.jump ?? 0));
