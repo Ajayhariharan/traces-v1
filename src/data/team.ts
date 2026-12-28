@@ -73,4 +73,11 @@ export const teamData: OrganiserMember[] = [
     role: "Student Coordinator", // TODO(owner): confirm exact spelling & designation
     group: "Students in Charge",
   },
+  {
+    id: "student-prajin",
+    name: "Prajin S",
+    role: "Student Coordinator",
+    group: "Students in Charge",
+    photoUrl: "/coordinators/prajin-s.webp",
+  },
 ];

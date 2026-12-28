@@ -17,8 +17,10 @@ export interface TeamScoreEntry {
   id: string;
   teamName: string;
   collegeName: string;
+  rubrics?: number[];
   score: number;
   rank: 1 | 2 | 3 | null;
+  locked?: boolean;
   remarks?: string;
 }
 

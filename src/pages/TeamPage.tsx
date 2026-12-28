@@ -574,9 +574,11 @@ export function TeamPage() {
             className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
           >
             <SectionHeading title="Student Coordinators" subtitle="Students in Charge" />
-            <div className="mx-auto grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 sm:gap-20">
+            <div className="mx-auto flex w-full max-w-5xl flex-nowrap items-start justify-center gap-3 sm:gap-10">
               {studentCoords.map((member) => (
-                <CleanTeamCard key={member.id} member={member} />
+                <div key={member.id} className="w-[calc((100%-1.5rem)/3)] min-w-0 max-w-[240px]">
+                  <CleanTeamCard member={member} compact={studentCoords.length >= 3} />
+                </div>
               ))}
             </div>
           </div>

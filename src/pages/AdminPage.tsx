@@ -9,7 +9,9 @@ import {
   ChevronRight,
   Clock,
   Crown,
+  Download,
   Edit3,
+  Eraser,
   Eye,
   EyeOff,
   GraduationCap,
@@ -43,6 +45,7 @@ import {
   adminSaveParticipantRecord,
   adminUnlockParticipantRecord,
   getLockedPerformersForEvent,
+  type LockedEventPerformer,
   getLockedRegistrationsByCollege,
   loadLockedDb,
   LOCKED_DB_UPDATED_EVENT,
@@ -112,13 +115,37 @@ interface UnifiedParticipantRow {
   paymentStatus?: string;
 }
 
+const RUBRIC_COUNT = 6;
+const RUBRIC_LABELS = [
+  "Rubric 1",
+  "Rubric 2",
+  "Rubric 3",
+  "Rubric 4",
+  "Rubric 5",
+  "Rubric 6",
+] as const;
+
+function normalizeRubrics(rubrics?: number[]): number[] {
+  return Array.from({ length: RUBRIC_COUNT }, (_, idx) => {
+    const val = Number(rubrics?.[idx]);
+    return Number.isFinite(val) && val >= 0 ? val : 0;
+  });
+}
+
+function sumRubrics(rubrics: number[]): number {
+  const total = rubrics.reduce((sum, n) => sum + (Number.isFinite(Number(n)) ? Number(n) : 0), 0);
+  return Math.round(total * 100) / 100;
+}
+
 function createBlankEntry(): TeamScoreEntry {
   return {
     id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     teamName: "",
     collegeName: "",
+    rubrics: Array.from({ length: RUBRIC_COUNT }, () => 0),
     score: 0,
     rank: null,
+    locked: false,
     remarks: "",
   };
 }
@@ -194,6 +221,7 @@ export function AdminPage({
     "score" | "participants" | "teams" | "registered" | "overview" | "logs"
   >(admin.role === "Admin" ? "participants" : "score");
   const [draftEntries, setDraftEntries] = useState<TeamScoreEntry[]>([]);
+  const [tableSearch, setTableSearch] = useState("");
   const [expandedScoreEntryId, setExpandedScoreEntryId] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -324,32 +352,6 @@ export function AdminPage({
   const isCoordinatorPublishedLocked = Boolean(
     admin.role === "Coordinator" && activeSheet?.published
   );
-  const lockedPerformers = useMemo(
-    () => getLockedPerformersForEvent(lockedDb, activeEvent.slug),
-    [lockedDb, activeEvent.slug]
-  );
-
-  useEffect(() => {
-    const existing = store[activeEvent.slug]?.entries ?? [];
-    if (existing.length > 0) {
-      setDraftEntries(existing.map((e) => ({ ...e })));
-    } else if (lockedPerformers.length > 0) {
-      setDraftEntries(
-        lockedPerformers.map((lp, idx) => ({
-          id: `locked-${activeEvent.slug}-${idx}-${lp.key}`,
-          teamName: lp.teamName,
-          collegeName: lp.collegeName,
-          score: 0,
-          rank: null,
-          remarks: "",
-        }))
-      );
-    } else {
-      setDraftEntries([createBlankEntry()]);
-    }
-    setShowPreview(false);
-    setStatusNotice(null);
-  }, [activeEvent.slug, store, lockedPerformers]);
 
   const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -552,6 +554,129 @@ export function AdminPage({
     return map;
   }, [unifiedParticipants]);
 
+  const lockedPerformers = useMemo(() => {
+    const map = new Map<string, LockedEventPerformer>();
+
+    if (activeEvent.mode !== "solo") {
+      for (const team of allTeams) {
+        if (!team.selectedEvents.includes(activeEvent.slug)) continue;
+        const teamLocked =
+          team.isLocked ||
+          team.members.some((m) => participantById.get(m.participantId.trim().toUpperCase())?.isLocked);
+        if (!teamLocked) continue;
+
+        const key = `team::${team.teamName.trim().toLowerCase()}`;
+        map.set(key, {
+          key,
+          teamName: team.teamName.trim(),
+          collegeName: team.collegeName.trim() || "Participating College",
+          participantNames: team.members.map((m) => m.fullName),
+          participantIds: team.members.map((m) => m.participantId.trim().toUpperCase()),
+          members: team.members.map((m) => ({
+            participantId: m.participantId.trim().toUpperCase(),
+            fullName: m.fullName,
+            collegeName:
+              participantById.get(m.participantId.trim().toUpperCase())?.collegeName ??
+              team.collegeName,
+          })),
+        });
+      }
+    }
+
+    for (const row of unifiedParticipants) {
+      if (!row.isLocked || !row.lockedSlugs.includes(activeEvent.slug)) continue;
+      const pid = row.participantId.trim().toUpperCase();
+      const cleanTeam = row.teamName.trim();
+      const defaultSolo = `${row.fullName.trim()} (${pid})`.toLowerCase();
+      const isCustomTeam =
+        activeEvent.mode !== "solo" &&
+        Boolean(cleanTeam && cleanTeam.toLowerCase() !== defaultSolo);
+      const key = isCustomTeam ? `team::${cleanTeam.toLowerCase()}` : `solo::${pid}`;
+
+      let group = map.get(key);
+      if (!group) {
+        group = {
+          key,
+          teamName: isCustomTeam ? cleanTeam : `${row.fullName} (${pid})`,
+          collegeName: row.collegeName.trim() || "Participating College",
+          participantNames: [],
+          participantIds: [],
+          members: [],
+        };
+        map.set(key, group);
+      }
+      if (!group.participantIds.includes(pid)) {
+        group.participantNames.push(row.fullName);
+        group.participantIds.push(pid);
+        group.members.push({
+          participantId: pid,
+          fullName: row.fullName,
+          collegeName: row.collegeName.trim() || "Participating College",
+        });
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => a.teamName.localeCompare(b.teamName));
+  }, [activeEvent.slug, activeEvent.mode, allTeams, unifiedParticipants, participantById]);
+
+  useEffect(() => {
+    const sheet = store[activeEvent.slug];
+    const existing = sheet?.entries ?? [];
+    if (existing.length > 0) {
+      const base = existing.map((e) => ({
+        ...e,
+        rubrics: normalizeRubrics(e.rubrics),
+      }));
+      if (!sheet?.published && lockedPerformers.length > 0) {
+        const existingKeys = new Set(base.map((e) => e.teamName.trim().toLowerCase()));
+        const additions: TeamScoreEntry[] = [];
+        for (const lp of lockedPerformers) {
+          const displayName =
+            activeEvent.mode === "solo"
+              ? lp.participantNames[0]
+                ? `${lp.participantNames[0]} (${lp.participantIds[0]})`
+                : lp.teamName
+              : lp.teamName;
+          if (existingKeys.has(displayName.trim().toLowerCase())) continue;
+          additions.push({
+            id: `locked-${activeEvent.slug}-${lp.key}`,
+            teamName: displayName,
+            collegeName: lp.collegeName,
+            rubrics: Array.from({ length: RUBRIC_COUNT }, () => 0),
+            score: 0,
+            rank: null,
+            remarks: "",
+          });
+        }
+        setDraftEntries([...base, ...additions]);
+      } else {
+        setDraftEntries(base);
+      }
+    } else if (lockedPerformers.length > 0) {
+      setDraftEntries(
+        lockedPerformers.map((lp, idx) => ({
+          id: `locked-${activeEvent.slug}-${idx}-${lp.key}`,
+          teamName:
+            activeEvent.mode === "solo"
+              ? lp.participantNames[0]
+                ? `${lp.participantNames[0]} (${lp.participantIds[0]})`
+                : lp.teamName
+              : lp.teamName,
+          collegeName: lp.collegeName,
+          rubrics: Array.from({ length: RUBRIC_COUNT }, () => 0),
+          score: 0,
+          rank: null,
+          remarks: "",
+        }))
+      );
+    } else {
+      setDraftEntries([createBlankEntry()]);
+    }
+    setShowPreview(false);
+    setStatusNotice(null);
+    setTableSearch("");
+  }, [activeEvent.slug, activeEvent.mode, store, lockedPerformers]);
+
   const soloEventSlugSet = useMemo(
     () => new Set(eventsData.filter((ev) => ev.mode === "solo").map((ev) => ev.slug)),
     []
@@ -747,15 +872,119 @@ export function AdminPage({
     );
   };
 
+  const updateRubric = (id: string, rubricIdx: number, rawValue: string) => {
+    const parsed = rawValue === "" ? 0 : Math.max(0, Number(rawValue) || 0);
+    setDraftEntries((prev) =>
+      prev.map((row) => {
+        if (row.id !== id) return row;
+        const nextRubrics = normalizeRubrics(row.rubrics);
+        nextRubrics[rubricIdx] = parsed;
+        return {
+          ...row,
+          rubrics: nextRubrics,
+          score: sumRubrics(nextRubrics),
+        };
+      })
+    );
+  };
+
+  const handleToggleRowLock = (rowId: string) => {
+    if (isCoordinatorPublishedLocked) return;
+    let toggledToLocked = false;
+    const nextEntries = draftEntries.map((row) => {
+      if (row.id !== rowId) return row;
+      toggledToLocked = !row.locked;
+      const rubrics = normalizeRubrics(row.rubrics);
+      const hasRubricScores = rubrics.some((v) => v > 0);
+      return {
+        ...row,
+        rubrics,
+        score: hasRubricScores ? sumRubrics(rubrics) : row.score,
+        locked: toggledToLocked,
+      };
+    });
+    setDraftEntries(nextEntries);
+
+    const now = new Date().toISOString();
+    const cleaned = autoRankEntries(
+      nextEntries
+        .map((e) => {
+          const rubrics = normalizeRubrics(e.rubrics);
+          const hasRubricScores = rubrics.some((v) => v > 0);
+          return {
+            ...e,
+            teamName: e.teamName.trim(),
+            collegeName: e.collegeName.trim() || "Participating College",
+            rubrics,
+            score: hasRubricScores
+              ? sumRubrics(rubrics)
+              : Number.isFinite(Number(e.score))
+                ? Number(e.score)
+                : 0,
+            locked: Boolean(e.locked),
+            remarks: e.remarks?.trim() || "",
+          };
+        })
+        .filter((e) => e.teamName.length > 0)
+    );
+    const nextStore: ScoreStoreMap = {
+      ...store,
+      [activeEvent.slug]: {
+        eventSlug: activeEvent.slug,
+        published: Boolean(store[activeEvent.slug]?.published),
+        updatedAt: now,
+        publishedAt: store[activeEvent.slug]?.publishedAt,
+        updatedBy: `${admin.name} (${admin.role})`,
+        entries: cleaned,
+      },
+    };
+    saveScoreStore(nextStore);
+    setStore(nextStore);
+    setStatusNotice(
+      toggledToLocked
+        ? `Row locked and saved to database for ${activeEvent.title}.`
+        : `Row unlocked for editing in ${activeEvent.title}.`
+    );
+  };
+
   const handleAddRow = () => {
     setDraftEntries((prev) => [...prev, createBlankEntry()]);
   };
 
-  const handleRemoveRow = (id: string) => {
-    setDraftEntries((prev) => {
-      const next = prev.filter((row) => row.id !== id);
-      return next.length > 0 ? next : [createBlankEntry()];
+  const handleDownloadScoringCsv = () => {
+    const headers = [
+      "Index",
+      activeEvent.mode === "solo" ? "Participant Name" : "Team Name",
+      "College",
+      ...RUBRIC_LABELS,
+      "Total Pts",
+      "Auto Place",
+    ];
+    const escapeCsv = (v: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = draftEntries.map((row, idx) => {
+      const rubrics = normalizeRubrics(row.rubrics);
+      const rank = liveRankMap.get(row.id);
+      const placeLabel =
+        rank === 1 ? "1st (+30)" : rank === 2 ? "2nd (+20)" : rank === 3 ? "3rd (+10)" : "";
+      return [
+        `#${String(idx + 1).padStart(2, "0")}`,
+        row.teamName,
+        row.collegeName,
+        ...rubrics,
+        row.score,
+        placeLabel,
+      ]
+        .map(escapeCsv)
+        .join(",");
     });
+    const csv = [headers.map(escapeCsv).join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${activeEvent.slug}-jury-scores.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleSyncLockedPerformers = () => {
@@ -770,11 +999,18 @@ export function AdminPage({
     );
     const additions: TeamScoreEntry[] = [];
     for (const lp of lockedPerformers) {
-      if (existingKeys.has(lp.teamName.trim().toLowerCase())) continue;
+      const displayName =
+        activeEvent.mode === "solo"
+          ? lp.participantNames[0]
+            ? `${lp.participantNames[0]} (${lp.participantIds[0]})`
+            : lp.teamName
+          : lp.teamName;
+      if (existingKeys.has(displayName.trim().toLowerCase())) continue;
       additions.push({
         id: `locked-${activeEvent.slug}-${Date.now()}-${lp.key}`,
-        teamName: lp.teamName,
+        teamName: displayName,
         collegeName: lp.collegeName,
+        rubrics: Array.from({ length: RUBRIC_COUNT }, () => 0),
         score: 0,
         rank: null,
         remarks: "",
@@ -814,13 +1050,22 @@ export function AdminPage({
     }
     const cleaned = autoRankEntries(
       draftEntries
-        .map((e) => ({
-          ...e,
-          teamName: e.teamName.trim(),
-          collegeName: e.collegeName.trim() || "Participating College",
-          score: Number.isFinite(Number(e.score)) ? Number(e.score) : 0,
-          remarks: e.remarks?.trim() || "",
-        }))
+        .map((e) => {
+          const rubrics = normalizeRubrics(e.rubrics);
+          const hasRubricScores = rubrics.some((v) => v > 0);
+          return {
+            ...e,
+            teamName: e.teamName.trim(),
+            collegeName: e.collegeName.trim() || "Participating College",
+            rubrics,
+            score: hasRubricScores
+              ? sumRubrics(rubrics)
+              : Number.isFinite(Number(e.score))
+                ? Number(e.score)
+                : 0,
+            remarks: e.remarks?.trim() || "",
+          };
+        })
         .filter((e) => e.teamName.length > 0)
     );
 
@@ -1245,8 +1490,8 @@ export function AdminPage({
     <>
     <main className="relative z-20 min-h-screen w-full bg-[#090d16] px-3 pt-20 pb-20 text-slate-100 antialiased sm:px-5 lg:px-6">
       <div className="w-full space-y-3">
-        {/* Dark SaaS Top Bar (hidden in Master Control) */}
-        {!isMasterAdmin ? (
+        {/* Dark SaaS Top Bar (hidden in Master Control & Coordinator — Coordinator header is inside table toolbar) */}
+        {!isMasterAdmin && admin.role !== "Coordinator" ? (
         <section className="rounded-xl border border-slate-800 bg-slate-900/95 px-4 py-3 shadow-xl">
           <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-2.5">
@@ -1254,62 +1499,35 @@ export function AdminPage({
                 <ShieldCheck className="h-4 w-4" />
               </div>
               <div>
-                {admin.role !== "Coordinator" ? (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
-                        isMasterAdmin
-                          ? "bg-amber-500/15 text-amber-300 ring-amber-500/35"
-                          : "bg-indigo-500/15 text-indigo-300 ring-indigo-500/30"
-                      }`}
-                    >
-                      {admin.role}
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      Signed in as <strong className="text-slate-200">{admin.name}</strong>
-                    </span>
-                    <span
-                      className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
-                        isSupabaseConfigured()
-                          ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/30"
-                          : "bg-slate-800 text-slate-400 ring-slate-700"
-                      }`}
-                    >
-                      {isSupabaseConfigured() ? "Supabase Connected" : "Local Storage"}
-                    </span>
-                  </div>
-                ) : null}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
+                      isMasterAdmin
+                        ? "bg-amber-500/15 text-amber-300 ring-amber-500/35"
+                        : "bg-indigo-500/15 text-indigo-300 ring-indigo-500/30"
+                    }`}
+                  >
+                    {admin.role}
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    Signed in as <strong className="text-slate-200">{admin.name}</strong>
+                  </span>
+                  <span
+                    className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
+                      isSupabaseConfigured()
+                        ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/30"
+                        : "bg-slate-800 text-slate-400 ring-slate-700"
+                    }`}
+                  >
+                    {isSupabaseConfigured() ? "Supabase Connected" : "Local Storage"}
+                  </span>
+                </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
                   <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
                     {isMasterAdmin
                       ? "Master Control"
-                      : admin.role === "Coordinator"
-                        ? `Welcome, ${admin.name}`
-                        : `${admin.role} Portal — Scoring & Results`}
+                      : `${admin.role} Portal — Scoring & Results`}
                   </h1>
-                  {admin.role === "Coordinator"
-                    ? visibleEvents.map((ev) => (
-                        <span
-                          key={ev.slug}
-                          className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-indigo-500/35 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-200"
-                        >
-                          <span className="font-bold text-white">{ev.title}</span>
-                          <span className="text-slate-400">·</span>
-                          <span>Day {ev.day}</span>
-                          <span className="text-slate-400">·</span>
-                          <span className="text-sky-300">{formatTimeRange(ev)}</span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-                              ev.mode === "solo"
-                                ? "bg-sky-500/20 text-sky-300"
-                                : "bg-amber-500/20 text-amber-300"
-                            }`}
-                          >
-                            {ev.mode === "solo" ? "Solo Event" : "Team Event"}
-                          </span>
-                        </span>
-                      ))
-                    : null}
                 </div>
               </div>
             </div>
@@ -1336,8 +1554,9 @@ export function AdminPage({
         </section>
         ) : null}
 
-        {/* Segmented Navigation Tabs */}
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Segmented Navigation Tabs (hidden for Coordinators — direct Score Events view) */}
+        {admin.role !== "Coordinator" ? (
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
           <button
             type="button"
             onClick={() => setTab("participants")}
@@ -1412,7 +1631,8 @@ export function AdminPage({
               <span>Activity Logs ({auditLogs.length})</span>
             </button>
           ) : null}
-        </div>
+          </div>
+        ) : null}
 
         {tab === "participants" ? (
           <section className="space-y-3">
@@ -1944,66 +2164,68 @@ export function AdminPage({
 
             {/* Right Scoring Workspace */}
             <section
-              className={`flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:p-6 ${
+              className={`flex flex-col gap-4 ${
                 admin.role === "Coordinator" && visibleEvents.length <= 1
                   ? "lg:col-span-12"
-                  : "lg:col-span-8"
+                  : "rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:p-6 lg:col-span-8"
               }`}
             >
-              <div className="flex flex-col gap-3 border-b border-slate-800 pb-4 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
-                      <Clock className="h-3.5 w-3.5 text-slate-400" />
-                      Day {activeEvent.day} · {formatTimeRange(activeEvent)} ·{" "}
-                      {activeEvent.club ?? "Event"} ·{" "}
-                      {activeEvent.mode === "solo" ? "Solo" : "Team"}
-                    </span>
-                    {activeSheet?.published ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-                        <CheckCircle2 className="h-3 w-3" /> Published Live
+              {admin.role !== "Coordinator" ? (
+                <div className="flex flex-col gap-3 border-b border-slate-800 pb-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
+                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        Day {activeEvent.day} · {formatTimeRange(activeEvent)} ·{" "}
+                        {activeEvent.club ?? "Event"} ·{" "}
+                        {activeEvent.mode === "solo" ? "Solo" : "Team"}
                       </span>
-                    ) : (
-                      <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-500/30">
-                        Draft
-                      </span>
-                    )}
+                      {activeSheet?.published ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                          <CheckCircle2 className="h-3 w-3" /> Published Live
+                        </span>
+                      ) : (
+                        <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-500/30">
+                          Draft
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="mt-1 text-xl font-bold text-white sm:text-2xl">
+                      {activeEvent.title}
+                    </h2>
                   </div>
-                  <h2 className="mt-1 text-xl font-bold text-white sm:text-2xl">
-                    {activeEvent.title}
-                  </h2>
-                </div>
 
-                <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                  <button
-                    type="button"
-                    disabled={isCoordinatorPublishedLocked}
-                    onClick={handleSyncLockedPerformers}
-                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
-                  >
-                    <UserCheck className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">Locked ({lockedPerformers.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isCoordinatorPublishedLocked}
-                    onClick={handleAutoRankAndPreview}
-                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
-                  >
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">Auto-Rank</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isCoordinatorPublishedLocked}
-                    onClick={handleAddRow}
-                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
-                  >
-                    <Plus className="h-3.5 w-3.5 shrink-0" />
-                    <span>Add Row</span>
-                  </button>
+                  <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                    <button
+                      type="button"
+                      disabled={isCoordinatorPublishedLocked}
+                      onClick={handleSyncLockedPerformers}
+                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
+                    >
+                      <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">Locked ({lockedPerformers.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCoordinatorPublishedLocked}
+                      onClick={handleAutoRankAndPreview}
+                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">Auto-Rank</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCoordinatorPublishedLocked}
+                      onClick={handleAddRow}
+                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
+                    >
+                      <Plus className="h-3.5 w-3.5 shrink-0" />
+                      <span>Add Row</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : null}
 
               {isCoordinatorPublishedLocked ? (
                 <div className="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-200">
@@ -2020,192 +2242,432 @@ export function AdminPage({
                 </div>
               ) : null}
 
-              {/* Single-Row Scoring Table with Expandable Team Members */}
-              <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/80">
-                <div className="admin-scrollbar overflow-x-auto">
-                  <table className="w-full min-w-[860px] border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-800 bg-slate-900/90 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                        <th className="w-10 px-3 py-2.5 text-center">#</th>
-                        <th className="px-3 py-2.5">
-                          {activeEvent.mode === "solo" ? "Participant" : "Team Name"}
-                        </th>
-                        <th className="px-3 py-2.5">College</th>
-                        {activeEvent.mode !== "solo" ? (
-                          <th className="px-3 py-2.5">Team Members</th>
+              {/* Excel-like Jury Entry Data Table */}
+              {(() => {
+                const q = tableSearch.trim().toLowerCase();
+                const visibleRows = q
+                  ? draftEntries.filter(
+                      (r) =>
+                        r.teamName.toLowerCase().includes(q) ||
+                        r.collegeName.toLowerCase().includes(q)
+                    )
+                  : draftEntries;
+                return (
+                  <div className="overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/90 text-slate-100 shadow-inner">
+                    {/* Top Data-Table Toolbar */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/95 px-4 py-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {admin.role === "Coordinator" ? (
+                          <>
+                            <span className="text-xs font-extrabold tracking-wide text-white">
+                              Welcome, {admin.name}
+                            </span>
+                            <span className="inline-flex flex-wrap items-center gap-1.5 rounded border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-200">
+                              <span className="font-bold text-white uppercase">
+                                {activeEvent.title}
+                              </span>
+                              <span className="text-slate-400">·</span>
+                              <span>Day {activeEvent.day}</span>
+                              <span className="text-slate-400">·</span>
+                              <span className="text-sky-300">{formatTimeRange(activeEvent)}</span>
+                              <span
+                                className={`rounded px-1.5 py-0 text-[9.5px] font-bold uppercase ${
+                                  activeEvent.mode === "solo"
+                                    ? "bg-sky-500/20 text-sky-300"
+                                    : "bg-amber-500/20 text-amber-300"
+                                }`}
+                              >
+                                {activeEvent.mode === "solo" ? "Solo Event" : "Team Event"}
+                              </span>
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-xs font-extrabold tracking-wide text-white uppercase">
+                              {activeEvent.title}
+                            </span>
+                            <span
+                              className={`rounded border px-2 py-0.5 text-[10.5px] font-bold uppercase ${
+                                activeEvent.mode === "solo"
+                                  ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                                  : "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                              }`}
+                            >
+                              {activeEvent.mode === "solo" ? "Solo Event" : "Team Event"}
+                            </span>
+                          </>
+                        )}
+                        <span className="rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
+                          Total Records: {visibleRows.length}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                          <input
+                            type="text"
+                            value={tableSearch}
+                            onChange={(e) => setTableSearch(e.target.value)}
+                            placeholder="Search..."
+                            aria-label="Search jury table"
+                            className="h-7 w-40 rounded-full border border-slate-700 bg-slate-950 pr-3 pl-8 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none sm:w-52"
+                          />
+                        </div>
+                        {admin.role !== "Coordinator" ? (
+                          <button
+                            type="button"
+                            disabled={isCoordinatorPublishedLocked}
+                            onClick={handleSyncLockedPerformers}
+                            title="Refresh / Sync Locked Performers"
+                            aria-label="Refresh locked performers"
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-slate-700 bg-slate-950 text-slate-300 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          </button>
                         ) : null}
-                        <th className="w-24 px-3 py-2.5">Score</th>
-                        <th className="w-28 px-3 py-2.5 text-center">Auto Place</th>
-                        <th className="px-3 py-2.5">Remarks / Rubrics</th>
-                        <th className="w-12 px-2 py-2.5 text-center">Del</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/80">
-                      {draftEntries.map((row, idx) => {
-                        const cleanName = row.teamName.trim().toLowerCase();
-                        const matchedTeam = allTeams.find(
-                          (t) => t.teamName.trim().toLowerCase() === cleanName
-                        );
-                        const matchedPerformer = lockedPerformers.find(
-                          (lp) => lp.teamName.trim().toLowerCase() === cleanName
-                        );
-                        const rowMembers: Array<{ name: string; collegeName: string }> =
-                          matchedTeam
-                            ? matchedTeam.members.map((m) => ({
-                                name: m.fullName,
-                                collegeName:
-                                  participantById.get(m.participantId.trim().toUpperCase())
-                                    ?.collegeName ?? matchedTeam.collegeName,
-                              }))
-                            : (matchedPerformer?.members ?? []).map((m) => ({
-                                name: m.fullName,
-                                collegeName: m.collegeName,
-                              }));
-                        const isExpanded = expandedScoreEntryId === row.id;
-                        const autoRank = liveRankMap.get(row.id) ?? null;
-                        const pill =
-                          autoRank === 1
-                            ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                            : autoRank === 2
-                              ? "border-slate-400/40 bg-slate-400/15 text-slate-200"
-                              : autoRank === 3
-                                ? "border-orange-400/40 bg-orange-500/15 text-orange-300"
-                                : "border-slate-800 bg-slate-900 text-slate-500";
+                        <button
+                          type="button"
+                          onClick={handleDownloadScoringCsv}
+                          title="Export CSV"
+                          aria-label="Export scoring CSV"
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-slate-700 bg-slate-950 text-sky-300 transition hover:bg-sky-500/15"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </button>
+                        {admin.role === "Coordinator" ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isCoordinatorPublishedLocked}
+                              onClick={() => persistCurrentEvent(true)}
+                              className="inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md bg-emerald-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              <Send className="h-3 w-3" />
+                              <span>
+                                {isCoordinatorPublishedLocked
+                                  ? "Published & Locked"
+                                  : "Publish Results"}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onNavigatePage("results")}
+                              className="inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 text-[11px] font-semibold text-slate-200 transition hover:bg-slate-700"
+                            >
+                              <Trophy className="h-3 w-3 text-amber-400" />
+                              <span>View Leaderboard</span>
+                            </button>
+                          </>
+                        ) : null}
+                        {admin.role !== "Coordinator" ? (
+                          <button
+                            type="button"
+                            disabled={isCoordinatorPublishedLocked}
+                            onClick={() => {
+                              requestConfirmation({
+                                title: "Clear All Draft Rows",
+                                message: `Clear all draft rows for ${activeEvent.title}? This resets all entered rubric scores in the table.`,
+                                confirmLabel: "Clear All",
+                                tone: "rose",
+                                onConfirm: () => {
+                                  setDraftEntries([createBlankEntry()]);
+                                  setTableSearch("");
+                                },
+                              });
+                            }}
+                            title="Clear All Draft Rows"
+                            aria-label="Clear all draft rows"
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-slate-700 bg-slate-950 text-rose-400 transition hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
 
-                        return (
-                          <Fragment key={row.id}>
-                            <tr className="transition hover:bg-slate-900/50">
-                              <td className="px-3 py-2 text-center font-mono text-[11px] text-slate-500">
-                                {idx + 1}
-                              </td>
-                              <td className="px-3 py-2">
-                                <input
-                                  type="text"
-                                  disabled={isCoordinatorPublishedLocked}
-                                  value={row.teamName}
-                                  onChange={(e) => updateEntry(row.id, "teamName", e.target.value)}
-                                  placeholder={
-                                    activeEvent.mode === "solo" ? "Participant" : "Team name"
-                                  }
-                                  className="h-8 w-full min-w-[140px] rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                                />
-                              </td>
-                              <td className="px-3 py-2">
-                                <input
-                                  type="text"
-                                  disabled={isCoordinatorPublishedLocked}
-                                  value={row.collegeName}
-                                  onChange={(e) =>
-                                    updateEntry(row.id, "collegeName", e.target.value)
-                                  }
-                                  placeholder="College name"
-                                  className="h-8 w-full min-w-[160px] rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                                />
-                              </td>
-                              {activeEvent.mode !== "solo" ? (
-                                <td className="px-3 py-2 whitespace-nowrap">
-                                  {rowMembers.length > 0 ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setExpandedScoreEntryId((prev) =>
-                                          prev === row.id ? null : row.id
-                                        )
-                                      }
-                                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-sky-500/35 bg-sky-500/10 px-2.5 text-[11px] font-semibold text-sky-300 transition hover:bg-sky-500/20"
-                                    >
-                                      {isExpanded ? (
-                                        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-                                      ) : (
-                                        <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-                                      )}
-                                      <span>
-                                        {rowMembers.length}{" "}
-                                        {rowMembers.length === 1 ? "Member" : "Members"}
-                                      </span>
-                                    </button>
-                                  ) : (
-                                    <span className="text-[11px] text-slate-500">—</span>
-                                  )}
-                                </td>
-                              ) : null}
-                              <td className="px-3 py-2">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={0.5}
-                                  disabled={isCoordinatorPublishedLocked}
-                                  value={row.score}
-                                  onChange={(e) =>
-                                    updateEntry(row.id, "score", Number(e.target.value) || 0)
-                                  }
-                                  className="h-8 w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-semibold text-amber-300 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                                />
-                              </td>
-                              <td className="px-3 py-2 text-center">
-                                <div
-                                  className={`inline-flex h-8 min-w-[82px] items-center justify-center rounded-md border px-2 text-[11px] font-semibold ${pill}`}
-                                >
-                                  {autoRank === 1
-                                    ? "1st (+30)"
-                                    : autoRank === 2
-                                      ? "2nd (+20)"
-                                      : autoRank === 3
-                                        ? "3rd (+10)"
-                                        : "—"}
-                                </div>
-                              </td>
-                              <td className="px-3 py-2">
-                                <input
-                                  type="text"
-                                  disabled={isCoordinatorPublishedLocked}
-                                  value={row.remarks ?? ""}
-                                  onChange={(e) => updateEntry(row.id, "remarks", e.target.value)}
-                                  placeholder="Rubrics / note"
-                                  className="h-8 w-full min-w-[140px] rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                                />
-                              </td>
-                              <td className="px-2 py-2 text-center">
-                                <button
-                                  type="button"
-                                  disabled={isCoordinatorPublishedLocked}
-                                  onClick={() => handleRemoveRow(row.id)}
-                                  aria-label="Remove entry"
-                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-slate-400 transition hover:border-rose-500/50 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-45"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </td>
-                            </tr>
-
-                            {isExpanded && rowMembers.length > 0 ? (
-                              <tr className="bg-slate-900/70">
-                                <td
-                                  colSpan={activeEvent.mode !== "solo" ? 8 : 7}
-                                  className="px-4 py-2.5"
-                                >
-                                  <div className="flex flex-wrap gap-2">
-                                    {rowMembers.map((m, mIdx) => (
-                                      <div
-                                        key={`${row.id}-m-${mIdx}`}
-                                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-1.5 text-xs"
-                                      >
-                                        <span className="font-semibold text-white">{m.name}</span>
-                                        <span className="text-slate-500">·</span>
-                                        <span className="text-indigo-300">{m.collegeName}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </td>
-                              </tr>
+                    <div className="admin-scrollbar max-h-[480px] overflow-auto">
+                      <table className="w-full min-w-[1100px] border-collapse text-left text-xs">
+                        <thead className="sticky top-0 z-10 bg-slate-900">
+                          <tr className="border-b border-slate-700 text-[11px] font-bold tracking-wider text-slate-300 uppercase">
+                            <th className="w-16 border-r border-slate-800 px-3 py-2.5 text-center whitespace-nowrap">
+                              Index
+                            </th>
+                            <th className="min-w-[180px] border-r border-slate-800 px-3 py-2.5">
+                              {activeEvent.mode === "solo" ? "Participant Name" : "Team Name"}
+                            </th>
+                            <th className="min-w-[170px] border-r border-slate-800 px-3 py-2.5">
+                              College
+                            </th>
+                            {activeEvent.mode !== "solo" ? (
+                              <th className="w-24 border-r border-slate-800 px-3 py-2.5 text-center">
+                                Members
+                              </th>
                             ) : null}
-                          </Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                            {RUBRIC_LABELS.map((label) => (
+                              <th
+                                key={label}
+                                className="w-20 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300"
+                              >
+                                {label}
+                              </th>
+                            ))}
+                            <th className="w-24 border-r border-slate-800 bg-amber-500/10 px-2.5 py-2.5 text-center font-bold text-amber-300">
+                              Total Pts
+                            </th>
+                            <th className="w-24 border-r border-slate-800 px-2.5 py-2.5 text-center">
+                              Position
+                            </th>
+                            <th className="w-20 px-2 py-2.5 text-center">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800 bg-slate-950/80">
+                          {visibleRows.map((row, idx) => {
+                            const cleanName = row.teamName.trim().toLowerCase();
+                            const matchedTeam = allTeams.find(
+                              (t) => t.teamName.trim().toLowerCase() === cleanName
+                            );
+                            const matchedPerformer = lockedPerformers.find(
+                              (lp) =>
+                                lp.teamName.trim().toLowerCase() === cleanName ||
+                                (lp.participantNames[0] &&
+                                  `${lp.participantNames[0]} (${lp.participantIds[0]})`.toLowerCase() ===
+                                    cleanName)
+                            );
+                            const rowMembers: Array<{ name: string; collegeName: string }> =
+                              matchedTeam
+                                ? matchedTeam.members.map((m) => ({
+                                    name: m.fullName,
+                                    collegeName:
+                                      participantById.get(m.participantId.trim().toUpperCase())
+                                        ?.collegeName ?? matchedTeam.collegeName,
+                                  }))
+                                : (matchedPerformer?.members ?? []).map((m) => ({
+                                    name: m.fullName,
+                                    collegeName: m.collegeName,
+                                  }));
+                            const isExpanded = expandedScoreEntryId === row.id;
+                            const autoRank = liveRankMap.get(row.id) ?? null;
+                            const rubrics = normalizeRubrics(row.rubrics);
+                            const pill =
+                              autoRank === 1
+                                ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                                : autoRank === 2
+                                  ? "border-slate-400/40 bg-slate-400/15 text-slate-200"
+                                  : autoRank === 3
+                                    ? "border-orange-400/40 bg-orange-500/15 text-orange-300"
+                                    : "border-slate-800 bg-slate-900 text-slate-500";
+
+                            return (
+                              <Fragment key={row.id}>
+                                <tr className="transition hover:bg-slate-900/60">
+                                  <td className="border-r border-slate-800 bg-slate-900/50 px-2.5 py-1.5 text-center font-mono text-[11px] font-bold text-indigo-300">
+                                    #{String(idx + 1).padStart(2, "0")}
+                                  </td>
+                                  <td className="border-r border-slate-800 p-0">
+                                    {admin.role === "Coordinator" ? (
+                                      <div className="flex h-9 items-center px-3 text-xs font-medium text-white select-none">
+                                        {row.teamName || "—"}
+                                      </div>
+                                    ) : (
+                                      <input
+                                        type="text"
+                                        disabled={isCoordinatorPublishedLocked}
+                                        value={row.teamName}
+                                        onChange={(e) => updateEntry(row.id, "teamName", e.target.value)}
+                                        placeholder={
+                                          activeEvent.mode === "solo" ? "Participant name" : "Team name"
+                                        }
+                                        className="h-9 w-full bg-transparent px-3 text-xs font-medium text-white placeholder:text-slate-600 focus:bg-indigo-500/10 focus:ring-1 focus:ring-indigo-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                      />
+                                    )}
+                                  </td>
+                                  <td className="border-r border-slate-800 p-0">
+                                    {admin.role === "Coordinator" ? (
+                                      <div className="flex h-9 items-center px-3 text-xs text-slate-200 select-none">
+                                        {row.collegeName || "—"}
+                                      </div>
+                                    ) : (
+                                      <input
+                                        type="text"
+                                        disabled={isCoordinatorPublishedLocked}
+                                        value={row.collegeName}
+                                        onChange={(e) =>
+                                          updateEntry(row.id, "collegeName", e.target.value)
+                                        }
+                                        placeholder="College name"
+                                        className="h-9 w-full bg-transparent px-3 text-xs text-slate-200 placeholder:text-slate-600 focus:bg-indigo-500/10 focus:ring-1 focus:ring-indigo-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                      />
+                                    )}
+                                  </td>
+                                  {activeEvent.mode !== "solo" ? (
+                                    <td className="border-r border-slate-800 px-2.5 py-1.5 text-center whitespace-nowrap">
+                                      {rowMembers.length > 0 ? (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setExpandedScoreEntryId((prev) =>
+                                              prev === row.id ? null : row.id
+                                            )
+                                          }
+                                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-sky-500/35 bg-sky-500/10 px-2 text-[11px] font-semibold text-sky-300 transition hover:bg-sky-500/20"
+                                        >
+                                          {isExpanded ? (
+                                            <ChevronDown className="h-3 w-3 shrink-0" />
+                                          ) : (
+                                            <ChevronRight className="h-3 w-3 shrink-0" />
+                                          )}
+                                          <span>{rowMembers.length}</span>
+                                        </button>
+                                      ) : (
+                                        <span className="text-[11px] text-slate-600">—</span>
+                                      )}
+                                    </td>
+                                  ) : null}
+                                  {rubrics.map((val, rIdx) => (
+                                    <td key={rIdx} className="border-r border-slate-800 p-0">
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        step={0.5}
+                                        data-rubric-cell={`${idx}-${rIdx}`}
+                                        disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                        value={val === 0 ? "" : val}
+                                        placeholder="0"
+                                        onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter" || e.key === "ArrowDown") {
+                                            e.preventDefault();
+                                            document
+                                              .querySelector<HTMLInputElement>(
+                                                `[data-rubric-cell="${idx + 1}-${rIdx}"]`
+                                              )
+                                              ?.focus();
+                                          } else if (e.key === "ArrowUp") {
+                                            e.preventDefault();
+                                            document
+                                              .querySelector<HTMLInputElement>(
+                                                `[data-rubric-cell="${idx - 1}-${rIdx}"]`
+                                              )
+                                              ?.focus();
+                                          }
+                                        }}
+                                        className="h-9 w-full bg-transparent px-1.5 text-center font-mono text-xs text-white tabular-nums placeholder:text-slate-600 focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                      />
+                                    </td>
+                                  ))}
+                                  <td className="border-r border-slate-800 bg-amber-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-amber-300 tabular-nums">
+                                    {row.score}
+                                  </td>
+                                  <td className="border-r border-slate-800 px-2 py-1.5 text-center">
+                                    <div
+                                      className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
+                                    >
+                                      {autoRank === 1
+                                        ? "1st (+30)"
+                                        : autoRank === 2
+                                          ? "2nd (+20)"
+                                          : autoRank === 3
+                                            ? "3rd (+10)"
+                                            : "—"}
+                                    </div>
+                                  </td>
+                                  <td className="px-1.5 py-1.5 text-center">
+                                    <div className="inline-flex items-center justify-center gap-1">
+                                      <button
+                                        type="button"
+                                        disabled={isCoordinatorPublishedLocked}
+                                        onClick={() => handleToggleRowLock(row.id)}
+                                        title={
+                                          row.locked
+                                            ? "Unlock row to edit"
+                                            : "Lock & save row scores to database"
+                                        }
+                                        aria-label={row.locked ? "Unlock row" : "Lock row"}
+                                        className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                                          row.locked
+                                            ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                                            : "border-slate-700 bg-slate-900 text-slate-400 hover:border-sky-500/50 hover:text-sky-300"
+                                        }`}
+                                      >
+                                        {row.locked ? (
+                                          <Lock className="h-3.5 w-3.5" />
+                                        ) : (
+                                          <Unlock className="h-3.5 w-3.5" />
+                                        )}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                        onClick={() => {
+                                          const label = row.teamName.trim() || "this row";
+                                          requestConfirmation({
+                                            title: "Clear Row Scores",
+                                            message: `Clear all 6 rubric scores and total points for "${label}"?`,
+                                            confirmLabel: "Clear Scores",
+                                            tone: "rose",
+                                            onConfirm: () => {
+                                              setDraftEntries((prev) =>
+                                                prev.map((item) =>
+                                                  item.id === row.id
+                                                    ? {
+                                                        ...item,
+                                                        rubrics: Array.from(
+                                                          { length: RUBRIC_COUNT },
+                                                          () => 0
+                                                        ),
+                                                        score: 0,
+                                                        rank: null,
+                                                      }
+                                                    : item
+                                                )
+                                              );
+                                            },
+                                          });
+                                        }}
+                                        title={
+                                          row.locked
+                                            ? "Unlock row before clearing"
+                                            : "Clear row scores"
+                                        }
+                                        aria-label="Clear row scores"
+                                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-slate-700 bg-slate-900 text-slate-400 transition hover:border-amber-500/50 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-45"
+                                      >
+                                        <Eraser className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+
+                                {isExpanded && rowMembers.length > 0 ? (
+                                  <tr className="bg-slate-900/70">
+                                    <td
+                                      colSpan={activeEvent.mode !== "solo" ? 13 : 12}
+                                      className="border-b border-slate-800 px-4 py-2.5"
+                                    >
+                                      <div className="flex flex-wrap gap-2">
+                                        {rowMembers.map((m, mIdx) => (
+                                          <div
+                                            key={`${row.id}-m-${mIdx}`}
+                                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-1.5 text-xs"
+                                          >
+                                            <span className="font-semibold text-white">{m.name}</span>
+                                            <span className="text-slate-500">·</span>
+                                            <span className="text-indigo-300">{m.collegeName}</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                ) : null}
+                              </Fragment>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Calculated Preview Panel before Publishing */}
               {showPreview && calculatedPreview.length > 0 ? (
@@ -2249,53 +2711,51 @@ export function AdminPage({
                 </div>
               ) : null}
 
-              {/* Action Bar */}
-              <div className="flex flex-col gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-slate-400">
-                  {activeSheet?.updatedBy
-                    ? `Last updated by ${activeSheet.updatedBy}`
-                    : "Not saved yet — enter scores, preview, and publish."}
-                </p>
+              {/* Action Bar (hidden for Coordinators — Publish Results is on the Welcome Card) */}
+              {admin.role !== "Coordinator" ? (
+                <div className="flex flex-col gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-slate-400">
+                    {activeSheet?.updatedBy
+                      ? `Last updated by ${activeSheet.updatedBy}`
+                      : "Not saved yet — enter scores, preview, and publish."}
+                  </p>
 
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                  <button
-                    type="button"
-                    disabled={isCoordinatorPublishedLocked}
-                    onClick={() => persistCurrentEvent(false)}
-                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <Save className="h-4 w-4 text-slate-300" />
-                    <span>Save Draft</span>
-                  </button>
-
-                  {activeSheet?.published && admin.role !== "Coordinator" ? (
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                     <button
                       type="button"
+                      disabled={isCoordinatorPublishedLocked}
                       onClick={() => persistCurrentEvent(false)}
-                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/15 px-4 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25"
+                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      <EyeOff className="h-4 w-4" />
-                      <span>Unpublish</span>
+                      <Save className="h-4 w-4 text-slate-300" />
+                      <span>Save Draft</span>
                     </button>
-                  ) : null}
 
-                  <button
-                    type="button"
-                    disabled={isCoordinatorPublishedLocked}
-                    onClick={() => persistCurrentEvent(true)}
-                    className="col-span-2 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-1"
-                  >
-                    <Send className="h-4 w-4" />
-                    <span>
-                      {isCoordinatorPublishedLocked
-                        ? "Published & Locked"
-                        : activeSheet?.published
-                          ? "Update Live"
-                          : "Publish Results"}
-                    </span>
-                  </button>
+                    {activeSheet?.published ? (
+                      <button
+                        type="button"
+                        onClick={() => persistCurrentEvent(false)}
+                        className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/15 px-4 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25"
+                      >
+                        <EyeOff className="h-4 w-4" />
+                        <span>Unpublish</span>
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      disabled={isCoordinatorPublishedLocked}
+                      onClick={() => persistCurrentEvent(true)}
+                      className="col-span-2 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-1"
+                    >
+                      <Send className="h-4 w-4" />
+                      <span>
+                        {activeSheet?.published ? "Update Live" : "Publish Results"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : null}
             </section>
           </div>
         ) : tab === "registered" ? (

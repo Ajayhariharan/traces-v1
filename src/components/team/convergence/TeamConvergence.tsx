@@ -591,26 +591,6 @@ export function TeamConvergence({
         renderParticlePool(ctx, pool, width, height, t, p, energyAwaken, particleTime, stormOpacity, fireOpacity);
       }
 
-      // Soft circular/oval iris blink transition right across the Launch -> Reach pose switch (story ~0.544 -> 0.588, peak at 0.566)
-      const blinkWave = smoothstep(0.544, 0.566, story) * (1 - smoothstep(0.566, 0.588, story));
-      if (blinkWave > 0.002) {
-        const open = 1 - blinkWave;
-        const maxR = Math.hypot(width, height) * 0.62;
-        const innerR = Math.max(0, maxR * open * 0.62);
-        const outerR = Math.max(24, maxR * (0.14 + 0.96 * open));
-        ctx.save();
-        ctx.translate(width * 0.5, height * 0.5);
-        ctx.scale(1.12, 0.86);
-        const iris = ctx.createRadialGradient(0, 0, innerR, 0, 0, outerR);
-        const centerDark = Math.max(0, (blinkWave - 0.72) / 0.28);
-        iris.addColorStop(0, `rgba(2, 4, 8, ${(centerDark * 0.96).toFixed(3)})`);
-        iris.addColorStop(0.55, `rgba(2, 4, 8, ${(0.72 * blinkWave).toFixed(3)})`);
-        iris.addColorStop(1, `rgba(2, 4, 8, ${(0.98 * Math.min(1, blinkWave * 1.35)).toFixed(3)})`);
-        ctx.fillStyle = iris;
-        ctx.fillRect(-width, -height, width * 2, height * 2);
-        ctx.restore();
-      }
-
       if (sceneAlpha < 0.999) {
         ctx.save();
         ctx.globalCompositeOperation = "destination-in";

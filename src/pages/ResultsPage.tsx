@@ -76,6 +76,20 @@ export function ResultsPage({
 
   const displayed = useMemo(() => (demo ? sampleStandings(demo.rounds, demo.round) : store), [demo, store]);
   const publishedEvents = useMemo(() => getPublishedEventResults(displayed), [displayed]);
+  const isParticipantLoggedIn = Boolean(companion.user && companion.user !== "guest");
+  const visiblePublishedEvents = useMemo(() => {
+    if (demo || !isParticipantLoggedIn) return publishedEvents;
+    const selectedSet = new Set(companion.slugs);
+    return publishedEvents.filter(({ event }) => selectedSet.has(event.slug));
+  }, [publishedEvents, companion.slugs, demo, isParticipantLoggedIn]);
+  const soloPublishedEvents = useMemo(
+    () => visiblePublishedEvents.filter(({ event }) => event.mode === "solo"),
+    [visiblePublishedEvents]
+  );
+  const teamPublishedEvents = useMemo(
+    () => visiblePublishedEvents.filter(({ event }) => event.mode !== "solo"),
+    [visiblePublishedEvents]
+  );
   const leaderboard = useMemo(() => getCollegeLeaderboard(displayed), [displayed]);
   const tracked = demo?.tracked;
   const sampleRounds = demo?.rounds.length ?? 0;
@@ -227,95 +241,122 @@ export function ResultsPage({
               </div>
             </section>
 
-            {/* Published Mission-by-Mission Results */}
-            <div className="grid gap-4 md:grid-cols-2">
-              {publishedEvents.map(({ event, sortedEntries, sheet }) => (
-                <article
-                  key={event.slug}
-                  id={"mission-result-" + event.slug}
-                  data-gaja-card
-                  className="profile-celtic-card flex flex-col gap-3 p-5"
-                >
-                  <div className="flex items-start justify-between gap-2 border-b border-[#A1D0B5]/18 pb-3">
-                    <div>
-                      <p className="font-mono-hud text-[10px] font-bold tracking-[0.16em] text-[#D4B074] uppercase">
-                        Day {event.day} · {event.club ?? "Mission"}
-                      </p>
-                      <h3 className="font-display mt-0.5 text-lg font-bold text-[#F2ECE1]">
-                        {event.title}
-                      </h3>
-                    </div>
-                    <span className="rounded border border-[#6EE7B7]/45 bg-[#0f6b56]/25 px-2 py-0.5 font-mono-hud text-[9.5px] font-bold text-[#BFF0D5] uppercase">
-                      {demo ? "Sample" : "Official"}
-                    </span>
-                  </div>
-
-                  <ul className="space-y-2">
-                    {sortedEntries.map((entry) => {
-                      const medalColor =
-                        entry.rank === 1
-                          ? "text-[#FFD166]"
-                          : entry.rank === 2
-                            ? "text-[#E2E8F0]"
-                            : entry.rank === 3
-                              ? "text-[#D4B074]"
-                              : "text-[#8FA39A]";
-
-                      return (
-                        <li
-                          key={entry.id}
-                          className={`flex items-center justify-between gap-3 rounded-xl border border-[#A1D0B5]/16 bg-[#071011]/78 px-3 py-2.5 ${
-                            entry.rank === 1
-                              ? "bifrost-rank-1"
-                              : entry.rank === 2
-                                ? "bifrost-rank-2"
-                                : entry.rank === 3
-                                  ? "bifrost-rank-3"
-                                  : ""
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <span
-                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 font-mono-hud text-[10px] font-bold ${medalColor}`}
-                            >
-                              {entry.rank ? (
-                                <Medal className="h-3.5 w-3.5" />
-                              ) : (
-                                "—"
-                              )}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-bold text-[#F2ECE1]">
-                                {entry.teamName}
-                                  {entry.rank ? (
-                                    <span className={`ml-2 font-mono-hud text-[10px] ${medalColor}`}>
-                                      {entry.rank === 1 ? "1st" : entry.rank === 2 ? "2nd" : "3rd"} (+
-                                      {RANK_POINTS[entry.rank]} pts)
-                                    </span>
-                                  ) : null}
-                              </p>
-                              <p className="truncate text-[11px] text-[#94A3B8]">
-                                {entry.collegeName}
-                                {entry.remarks ? ` · ${entry.remarks}` : ""}
-                              </p>
+            {/* Published Mission-by-Mission Results (Solo & Team separated; filtered to participant's selected events when logged in) */}
+            {visiblePublishedEvents.length === 0 ? (
+              <div className="profile-celtic-card p-5 text-center text-xs text-[#CFD9D2]">
+                {companion.slugs.length === 0
+                  ? "Select events in your Missions to see their published results here."
+                  : "Results for your selected events have not been published yet."}
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {[
+                  { label: "Solo Events", items: soloPublishedEvents },
+                  { label: "Team Events", items: teamPublishedEvents },
+                ]
+                  .filter((group) => group.items.length > 0)
+                  .map((group) => (
+                    <section key={group.label} className="space-y-3">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-display text-base font-bold tracking-wide text-[#F2ECE1] uppercase">
+                          {group.label}
+                        </h3>
+                        <span className="rounded border border-[#A1D0B5]/25 bg-[#0f6b56]/20 px-2 py-0.5 font-mono-hud text-[10px] font-bold text-[#6EE7B7]">
+                          {group.items.length}
+                        </span>
+                      </div>
+                      <div className="grid gap-4 md:grid-cols-2">
+                        {group.items.map(({ event, sortedEntries, sheet }) => (
+                          <article
+                            key={event.slug}
+                            id={"mission-result-" + event.slug}
+                            data-gaja-card
+                            className="profile-celtic-card flex flex-col gap-3 p-5"
+                          >
+                            <div className="flex items-start justify-between gap-2 border-b border-[#A1D0B5]/18 pb-3">
+                              <div>
+                                <p className="font-mono-hud text-[10px] font-bold tracking-[0.16em] text-[#D4B074] uppercase">
+                                  Day {event.day} · {event.club ?? "Mission"}
+                                </p>
+                                <h3 className="font-display mt-0.5 text-lg font-bold text-[#F2ECE1]">
+                                  {event.title}
+                                </h3>
+                              </div>
+                              <span className="rounded border border-[#6EE7B7]/45 bg-[#0f6b56]/25 px-2 py-0.5 font-mono-hud text-[9.5px] font-bold text-[#BFF0D5] uppercase">
+                                {demo ? "Sample" : "Official"}
+                              </span>
                             </div>
-                          </div>
-                          <span className="shrink-0 font-mono-hud text-sm font-bold text-[#6EE7B7]">
-                            {entry.score}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
 
-                  {sheet.updatedBy ? (
-                    <p className="pt-1 font-mono-hud text-[9.5px] text-[#7f938a]">
-                      Verified by {sheet.updatedBy}
-                    </p>
-                  ) : null}
-                </article>
-              ))}
-            </div>
+                            <ul className="space-y-2">
+                              {sortedEntries.map((entry) => {
+                                const medalColor =
+                                  entry.rank === 1
+                                    ? "text-[#FFD166]"
+                                    : entry.rank === 2
+                                      ? "text-[#E2E8F0]"
+                                      : entry.rank === 3
+                                        ? "text-[#D4B074]"
+                                        : "text-[#8FA39A]";
+
+                                return (
+                                  <li
+                                    key={entry.id}
+                                    className={`flex items-center justify-between gap-3 rounded-xl border border-[#A1D0B5]/16 bg-[#071011]/78 px-3 py-2.5 ${
+                                      entry.rank === 1
+                                        ? "bifrost-rank-1"
+                                        : entry.rank === 2
+                                          ? "bifrost-rank-2"
+                                          : entry.rank === 3
+                                            ? "bifrost-rank-3"
+                                            : ""
+                                    }`}
+                                  >
+                                    <div className="flex min-w-0 items-center gap-2.5">
+                                      <span
+                                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 font-mono-hud text-[10px] font-bold ${medalColor}`}
+                                      >
+                                        {entry.rank ? (
+                                          <Medal className="h-3.5 w-3.5" />
+                                        ) : (
+                                          "—"
+                                        )}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <p className="truncate text-sm font-bold text-[#F2ECE1]">
+                                          {entry.teamName}
+                                            {entry.rank ? (
+                                              <span className={`ml-2 font-mono-hud text-[10px] ${medalColor}`}>
+                                                {entry.rank === 1 ? "1st" : entry.rank === 2 ? "2nd" : "3rd"} (+
+                                                {RANK_POINTS[entry.rank]} pts)
+                                              </span>
+                                            ) : null}
+                                        </p>
+                                        <p className="truncate text-[11px] text-[#94A3B8]">
+                                          {entry.collegeName}
+                                          {entry.remarks ? ` · ${entry.remarks}` : ""}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <span className="shrink-0 font-mono-hud text-sm font-bold text-[#6EE7B7]">
+                                      {entry.score}
+                                    </span>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+
+                            {sheet.updatedBy ? (
+                              <p className="pt-1 font-mono-hud text-[9.5px] text-[#7f938a]">
+                                Verified by {sheet.updatedBy}
+                              </p>
+                            ) : null}
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+              </div>
+            )}
           </>
         ) : (
           /* Podium / Summary Grid before any results are published */

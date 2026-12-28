@@ -478,12 +478,6 @@ export const eventsData: EventItem[] = [
     rulebooks: [{ label: "TALETRIX Drama Rulebook", url: "/rulebooks/taletrix-drama.pdf" }],
     coordinators: withCoordinatorPhonePolicy([
       {
-        name: "Prajin S",
-        photoUrl: "/coordinators/prajin-s.webp",
-        gender: "male",
-        role: "Dramatics",
-      },
-      {
         name: "Dinesh Kumaran K",
         photoUrl: "/coordinators/dinesh-kumaran-k.webp",
         gender: "male",
