@@ -509,7 +509,6 @@ export function TeamPage() {
                     },
                     {
                       id: "devs-gokul",
-                      src: "/assets/team-convergence-v3/portraits/gokul-portrait.webp",
                       alt: "Gokul — Web Developer",
                       tag: "Web Developer",
                       title: "Gokul",
