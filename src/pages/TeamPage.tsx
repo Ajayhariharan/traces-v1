@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { BRAND } from "@/config/brand";
 import { eventsData } from "@/data/events";
 import { teamData } from "@/data/team";
-import { TeamConvergence } from "@/components/team/convergence/TeamConvergence";
 import { CardSpread, type SpreadCardItem } from "@/components/team/CardSpread";
 import { CleanTeamCard, type TeamEntry } from "@/components/team/CleanTeamCard";
 
@@ -39,7 +38,7 @@ function TracesWatermark({
     <div
       ref={watermarkRef}
       aria-hidden="true"
-      style={{ opacity: 0 }}
+      style={{ opacity: 1 }}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-[5] flex items-end justify-center overflow-x-clip transition-opacity duration-300"
     >
       <span className="translate-y-[10%] select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,10.5rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap uppercase bg-gradient-to-b from-white/[0.11] via-white/[0.05] to-white/[0.01] bg-clip-text text-transparent">
@@ -60,15 +59,6 @@ export function TeamPage() {
   const facultyLayerRef = useRef<HTMLDivElement | null>(null);
   const eventLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
   const watermarkRef = useRef<HTMLDivElement | null>(null);
-  const [convergenceReady, setConvergenceReady] = useState(false);
-
-  const handleConvergenceReady = useCallback(() => {
-    setConvergenceReady(true);
-  }, []);
-
-  const handleSkipToTeam = useCallback(() => {
-    document.getElementById("team-roster")?.scrollIntoView({ behavior: "smooth" });
-  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -79,7 +69,6 @@ export function TeamPage() {
   }, []);
 
   useEffect(() => {
-    if (!convergenceReady) return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (reduced) {
       spreadSectionRef.current?.style.setProperty("--flip", "1");
@@ -109,19 +98,6 @@ export function TeamPage() {
           },
         }
       );
-
-      if (spreadSectionRef.current) {
-        ScrollTrigger.create({
-          trigger: spreadSectionRef.current,
-          start: "top 65%",
-          onEnter: () => {
-            if (watermarkRef.current) watermarkRef.current.style.opacity = "1";
-          },
-          onLeaveBack: () => {
-            if (watermarkRef.current) watermarkRef.current.style.opacity = "0";
-          },
-        });
-      }
 
       // 2. Pinned Unified Web Devs -> Flip -> The Valkyries Card Spread
       //    0.00-0.06: hold collapsed | 0.06-0.20: Web Devs expand | 0.20-0.26: hold | 0.26-0.38: combine
@@ -318,7 +294,7 @@ export function TeamPage() {
       window.clearTimeout(rafRefresh);
       ctx.revert();
     };
-  }, [convergenceReady]);
+  }, []);
 
   const { studentCoords, facultyCoords, eventGroups } = useMemo(() => {
     const students: TeamEntry[] = teamData
@@ -387,9 +363,6 @@ export function TeamPage() {
             "radial-gradient(ellipse 80% 70% at 50% 40%, rgba(10,16,18,0.18) 0%, rgba(6,10,12,0.58) 100%)",
         }}
       />
-
-      {/* The Convergence — Ajay × Gokul motion-comic story (before #team-roster) */}
-      <TeamConvergence onReady={handleConvergenceReady} onSkipToTeam={handleSkipToTeam} />
 
       {/* Fixed TRACES'27 watermark across Web Devs, Valkyries & Coordinators */}
       <TracesWatermark watermarkRef={watermarkRef} />
