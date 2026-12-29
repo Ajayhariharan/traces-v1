@@ -106,7 +106,17 @@ export function CardSpread({
                   />
                 )
               ) : (
-                <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,#142228_0%,#081014_100%)]" />
+                <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,#142228_0%,#081014_100%)]">
+                  <svg
+                    viewBox="0 0 120 140"
+                    aria-hidden="true"
+                    className="h-36 w-36 text-slate-300/20 drop-shadow-[0_12px_28px_rgba(0,0,0,0.85)] sm:h-44 sm:w-44"
+                    fill="currentColor"
+                  >
+                    <circle cx="60" cy="44" r="24" />
+                    <path d="M18 128c0-25 18.8-42 42-42s42 17 42 42v6H18v-6z" />
+                  </svg>
+                </div>
               )}
               <div
                 aria-hidden="true"

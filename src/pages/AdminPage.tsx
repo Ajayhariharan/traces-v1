@@ -125,6 +125,25 @@ const RUBRIC_LABELS = [
   "Rubric 6",
 ] as const;
 
+const SORPOR_RUBRICS = [
+  { label: "கருத்தாழமும் தலைப்புப் பொருத்தமும் (20)", max: 20 },
+  { label: "தமிழ் மொழியாற்றலும் உச்சரிப்பும் (15)", max: 15 },
+  { label: "தன்னம்பிக்கை, மேடைத்தோற்றம், உடல்மொழி (10)", max: 10 },
+  { label: "நேர மேலாண்மை (5 நிமிடம்) (5)", max: 5 },
+] as const;
+
+const KAVIPOMA_RUBRICS = [
+  { label: "தலைப்புப் பொருத்தமும் சிந்தனை ஆழமும் (15)", max: 15 },
+  { label: "படைப்பாற்றலும் தனித்தன்மையும் (15)", max: 15 },
+  { label: "தமிழ்ச் சொல்வளமும் இலக்கணச் சிறப்பும் (10)", max: 10 },
+  { label: "இலக்கிய அழகும் உணர்வுத் தாக்கமும் (10)", max: 10 },
+] as const;
+
+const TAMILODU_RUBRICS = [
+  { label: "நிலை 1 – தமிழறிவுத் தேர்வு (30)", max: 30 },
+  { label: "நிலை 2 – சொல்லைக் கண்டுபிடி (8 சொற்கள் × 5) (40)", max: 40 },
+] as const;
+
 function normalizeRubrics(rubrics?: number[]): number[] {
   return Array.from({ length: RUBRIC_COUNT }, (_, idx) => {
     const val = Number(rubrics?.[idx]);
@@ -908,6 +927,21 @@ export function AdminPage({
   const overallLeaderboard = useMemo(() => getCollegeLeaderboard(store), [store]);
 
   const isEscapeRoom = activeEvent.slug === "the-literary-escape-room";
+  const isSorpor = activeEvent.slug === "சொற்போர்";
+  const isKavipoma = activeEvent.slug === "கவிப்போமா";
+  const isTamilodu = activeEvent.slug === "தமிழோடு விளையாடு";
+  const isTamil50Event = isSorpor || isKavipoma;
+  const activeRubrics = useMemo(
+    () =>
+      isSorpor
+        ? SORPOR_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+        : isKavipoma
+          ? KAVIPOMA_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+          : isTamilodu
+            ? TAMILODU_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+            : RUBRIC_LABELS.map((label) => ({ label, max: undefined as number | undefined })),
+    [isSorpor, isKavipoma, isTamilodu]
+  );
 
   const liveRankMap = useMemo(() => {
     const valid = draftEntries.filter((e) => e.teamName.trim());
@@ -933,7 +967,9 @@ export function AdminPage({
   };
 
   const updateRubric = (id: string, rubricIdx: number, rawValue: string) => {
-    const parsed = rawValue === "" ? 0 : Math.max(0, Number(rawValue) || 0);
+    const maxVal = activeRubrics[rubricIdx]?.max;
+    const rawParsed = rawValue === "" ? 0 : Math.max(0, Number(rawValue) || 0);
+    const parsed = maxVal !== undefined ? Math.min(maxVal, rawParsed) : rawParsed;
     setDraftEntries((prev) =>
       prev.map((row) => {
         if (row.id !== id) return row;
@@ -1038,9 +1074,9 @@ export function AdminPage({
           "Index",
           activeEvent.mode === "solo" ? "Participant Name" : "Team Name",
           "College",
-          ...RUBRIC_LABELS,
-          "Total Pts",
-          "Auto Place",
+          ...activeRubrics.map((r) => r.label),
+          isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : "Total Pts",
+          isTamil50Event || isTamilodu ? "Rank" : "Auto Place",
         ];
     const escapeCsv = (v: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = draftEntries.map((row, idx) => {
@@ -1070,7 +1106,7 @@ export function AdminPage({
         `#${String(idx + 1).padStart(2, "0")}`,
         row.teamName,
         row.collegeName,
-        ...rubrics,
+        ...rubrics.slice(0, activeRubrics.length),
         row.score,
         placeLabel,
       ]
@@ -2519,6 +2555,11 @@ export function AdminPage({
                             <th className="min-w-[170px] border-r border-slate-800 px-3 py-2.5">
                               College
                             </th>
+                            {isTamil50Event ? (
+                              <th className="min-w-[120px] border-r border-slate-800 px-3 py-2.5 text-center">
+                                Year / Dept
+                              </th>
+                            ) : null}
                             {activeEvent.mode !== "solo" ? (
                               <th className="w-24 border-r border-slate-800 px-3 py-2.5 text-center">
                                 Members
@@ -2553,19 +2594,19 @@ export function AdminPage({
                               </>
                             ) : (
                               <>
-                                {RUBRIC_LABELS.map((label) => (
+                                {activeRubrics.map((col) => (
                                   <th
-                                    key={label}
-                                    className="w-20 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300"
+                                    key={col.label}
+                                    className="min-w-[96px] border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300"
                                   >
-                                    {label}
+                                    {col.label}
                                   </th>
                                 ))}
                                 <th className="w-24 border-r border-slate-800 bg-amber-500/10 px-2.5 py-2.5 text-center font-bold text-amber-300">
-                                  Total Pts
+                                  {isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : "Total Pts"}
                                 </th>
                                 <th className="w-24 border-r border-slate-800 px-2.5 py-2.5 text-center">
-                                  Position
+                                  {isTamil50Event || isTamilodu ? "Rank" : "Position"}
                                 </th>
                               </>
                             )}
@@ -2651,6 +2692,24 @@ export function AdminPage({
                                       />
                                     )}
                                   </td>
+                                  {isTamil50Event ? (
+                                    <td className="border-r border-slate-800 px-2.5 py-1.5 text-center text-xs text-slate-300">
+                                      {(() => {
+                                        const firstId =
+                                          matchedTeam?.members[0]?.participantId ??
+                                          matchedPerformer?.participantIds[0] ??
+                                          "";
+                                        const info = firstId
+                                          ? participantById.get(firstId.trim().toUpperCase())
+                                          : undefined;
+                                        const yr = info?.yearOfStudy?.trim();
+                                        const dept = info?.department?.trim();
+                                        return yr || dept
+                                          ? [yr, dept].filter(Boolean).join(" / ")
+                                          : "—";
+                                      })()}
+                                    </td>
+                                  ) : null}
                                   {activeEvent.mode !== "solo" ? (
                                     <td className="border-r border-slate-800 px-2.5 py-1.5 text-center whitespace-nowrap">
                                       {rowMembers.length > 0 ? (
@@ -2756,38 +2815,42 @@ export function AdminPage({
                                     </>
                                   ) : (
                                     <>
-                                      {rubrics.map((val, rIdx) => (
-                                        <td key={rIdx} className="border-r border-slate-800 p-0">
-                                          <input
-                                            type="number"
-                                            min={0}
-                                            step={0.5}
-                                            data-rubric-cell={`${idx}-${rIdx}`}
-                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
-                                            value={val === 0 ? "" : val}
-                                            placeholder="0"
-                                            onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
-                                            onKeyDown={(e) => {
-                                              if (e.key === "Enter" || e.key === "ArrowDown") {
-                                                e.preventDefault();
-                                                document
-                                                  .querySelector<HTMLInputElement>(
-                                                    `[data-rubric-cell="${idx + 1}-${rIdx}"]`
-                                                  )
-                                                  ?.focus();
-                                              } else if (e.key === "ArrowUp") {
-                                                e.preventDefault();
-                                                document
-                                                  .querySelector<HTMLInputElement>(
-                                                    `[data-rubric-cell="${idx - 1}-${rIdx}"]`
-                                                  )
-                                                  ?.focus();
-                                              }
-                                            }}
-                                            className="h-9 w-full bg-transparent px-1.5 text-center font-mono text-xs text-white tabular-nums placeholder:text-slate-600 focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
-                                          />
-                                        </td>
-                                      ))}
+                                      {activeRubrics.map((col, rIdx) => {
+                                        const val = rubrics[rIdx] ?? 0;
+                                        return (
+                                          <td key={col.label} className="border-r border-slate-800 p-0">
+                                            <input
+                                              type="number"
+                                              min={0}
+                                              max={col.max}
+                                              step={0.5}
+                                              data-rubric-cell={`${idx}-${rIdx}`}
+                                              disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                              value={val === 0 ? "" : val}
+                                              placeholder="0"
+                                              onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
+                                              onKeyDown={(e) => {
+                                                if (e.key === "Enter" || e.key === "ArrowDown") {
+                                                  e.preventDefault();
+                                                  document
+                                                    .querySelector<HTMLInputElement>(
+                                                      `[data-rubric-cell="${idx + 1}-${rIdx}"]`
+                                                    )
+                                                    ?.focus();
+                                                } else if (e.key === "ArrowUp") {
+                                                  e.preventDefault();
+                                                  document
+                                                    .querySelector<HTMLInputElement>(
+                                                      `[data-rubric-cell="${idx - 1}-${rIdx}"]`
+                                                    )
+                                                    ?.focus();
+                                                }
+                                              }}
+                                              className="h-9 w-full bg-transparent px-1.5 text-center font-mono text-xs text-white tabular-nums placeholder:text-slate-600 focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                            />
+                                          </td>
+                                        );
+                                      })}
                                       <td className="border-r border-slate-800 bg-amber-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-amber-300 tabular-nums">
                                         {row.score}
                                       </td>

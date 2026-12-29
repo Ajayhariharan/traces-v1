@@ -72,6 +72,7 @@ export const teamData: OrganiserMember[] = [
     name: "Jishnu Dev U K",
     role: "Student Coordinator", // TODO(owner): confirm exact spelling & designation
     group: "Students in Charge",
+    photoUrl: "/coordinators/jishnu-dev-uk.jpg",
   },
   {
     id: "student-prajin",
