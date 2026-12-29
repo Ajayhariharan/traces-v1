@@ -744,7 +744,8 @@ export function AdminPage({
       message: `Save updated details and ${editForm.lockedSlugs.length} event(s) for ${editForm.fullName} (${editingParticipant.participantId})?`,
       confirmLabel: "Confirm & Save",
       tone: "emerald",
-      onConfirm: () => {
+      onConfirm: async () => {
+        const pid = editingParticipant.participantId.trim().toUpperCase();
         const saved: LockedParticipantRecord = adminSaveParticipantRecord({
           participantId: editingParticipant.participantId,
           fullName: editForm.fullName,
@@ -761,6 +762,63 @@ export function AdminPage({
           accommodationRequired: editingParticipant.accommodationRequired,
           paymentStatus: editingParticipant.paymentStatus,
         });
+
+        const memberTeam = allTeams.find(
+          (t) =>
+            t.leaderId.toUpperCase() === pid ||
+            t.members.some((m) => m.participantId.toUpperCase() === pid)
+        );
+        let removedTeamSlugs = new Set<string>();
+        if (memberTeam) {
+          const nextTeamEvents = memberTeam.selectedEvents.filter((slug) => {
+            const ev = eventsData.find((e) => e.slug === slug);
+            const isTeamCapable = ev ? ev.mode === "team" || ev.mode === "both" : false;
+            return isTeamCapable && saved.lockedSlugs.includes(slug);
+          });
+          if (
+            nextTeamEvents.length !== memberTeam.selectedEvents.length ||
+            nextTeamEvents.some((s, i) => s !== memberTeam.selectedEvents[i])
+          ) {
+            removedTeamSlugs = new Set(
+              memberTeam.selectedEvents.filter((s) => !nextTeamEvents.includes(s))
+            );
+            const updatedTeam = await updateTeamSelectedEvents(memberTeam, nextTeamEvents);
+            setAllTeams((prev) => prev.map((t) => (t.id === updatedTeam.id ? updatedTeam : t)));
+          }
+        }
+
+        const teamMemberIds = new Set(
+          memberTeam
+            ? [memberTeam.leaderId.toUpperCase(), ...memberTeam.members.map((m) => m.participantId.toUpperCase())]
+            : []
+        );
+        setSupabaseParticipants((prev) =>
+          prev.map((p) => {
+            const rowPid = p.participant_id.trim().toUpperCase();
+            if (rowPid === pid) {
+              return {
+                ...p,
+                full_name: saved.fullName,
+                college_name: saved.collegeName,
+                team_name: saved.teamName,
+                department: saved.department,
+                year_of_study: saved.yearOfStudy,
+                mobile: saved.maskedMobile,
+                selected_events: saved.lockedSlugs,
+                is_locked: true,
+                locked_at: saved.lockedAt,
+              };
+            }
+            if (removedTeamSlugs.size > 0 && teamMemberIds.has(rowPid)) {
+              return {
+                ...p,
+                selected_events: (p.selected_events ?? []).filter((s) => !removedTeamSlugs.has(s)),
+              };
+            }
+            return p;
+          })
+        );
+
         setLockedDb(loadLockedDb());
         void recordAuditLog({
           actorName: admin.name,
@@ -849,18 +907,20 @@ export function AdminPage({
 
   const overallLeaderboard = useMemo(() => getCollegeLeaderboard(store), [store]);
 
+  const isEscapeRoom = activeEvent.slug === "the-literary-escape-room";
+
   const liveRankMap = useMemo(() => {
     const valid = draftEntries.filter((e) => e.teamName.trim());
-    const ranked = autoRankEntries(valid);
+    const ranked = autoRankEntries(valid, activeEvent.slug);
     const map = new Map<string, 1 | 2 | 3 | null>();
     for (const r of ranked) map.set(r.id, r.rank);
     return map;
-  }, [draftEntries]);
+  }, [draftEntries, activeEvent.slug]);
 
   const calculatedPreview = useMemo(() => {
     const valid = draftEntries.filter((e) => e.teamName.trim());
-    return autoRankEntries(valid);
-  }, [draftEntries]);
+    return autoRankEntries(valid, activeEvent.slug);
+  }, [draftEntries, activeEvent.slug]);
 
   const updateEntry = <K extends keyof TeamScoreEntry>(
     id: string,
@@ -882,7 +942,7 @@ export function AdminPage({
         return {
           ...row,
           rubrics: nextRubrics,
-          score: sumRubrics(nextRubrics),
+          score: isEscapeRoom ? nextRubrics[0] ?? 0 : sumRubrics(nextRubrics),
         };
       })
     );
@@ -899,7 +959,11 @@ export function AdminPage({
       return {
         ...row,
         rubrics,
-        score: hasRubricScores ? sumRubrics(rubrics) : row.score,
+        score: isEscapeRoom
+          ? Number(rubrics[0] ?? 0)
+          : hasRubricScores
+            ? sumRubrics(rubrics)
+            : row.score,
         locked: toggledToLocked,
       };
     });
@@ -916,16 +980,20 @@ export function AdminPage({
             teamName: e.teamName.trim(),
             collegeName: e.collegeName.trim() || "Participating College",
             rubrics,
-            score: hasRubricScores
-              ? sumRubrics(rubrics)
-              : Number.isFinite(Number(e.score))
-                ? Number(e.score)
-                : 0,
+            score: isEscapeRoom
+              ? Number(rubrics[0] ?? 0)
+              : hasRubricScores
+                ? sumRubrics(rubrics)
+                : Number.isFinite(Number(e.score))
+                  ? Number(e.score)
+                  : 0,
             locked: Boolean(e.locked),
+            escapeStatus: e.escapeStatus?.trim() || "",
             remarks: e.remarks?.trim() || "",
           };
         })
-        .filter((e) => e.teamName.length > 0)
+        .filter((e) => e.teamName.length > 0),
+      activeEvent.slug
     );
     const nextStore: ScoreStoreMap = {
       ...store,
@@ -952,20 +1020,52 @@ export function AdminPage({
   };
 
   const handleDownloadScoringCsv = () => {
-    const headers = [
-      "Index",
-      activeEvent.mode === "solo" ? "Participant Name" : "Team Name",
-      "College",
-      ...RUBRIC_LABELS,
-      "Total Pts",
-      "Auto Place",
-    ];
+    const headers = isEscapeRoom
+      ? [
+          "Index",
+          "Team Name",
+          "College",
+          "Clues Cleared",
+          "Hints Used",
+          "Time Taken (m)",
+          "Penalty Time (m)",
+          "Final Time (m)",
+          "Status",
+          "Rank",
+          "Remarks",
+        ]
+      : [
+          "Index",
+          activeEvent.mode === "solo" ? "Participant Name" : "Team Name",
+          "College",
+          ...RUBRIC_LABELS,
+          "Total Pts",
+          "Auto Place",
+        ];
     const escapeCsv = (v: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = draftEntries.map((row, idx) => {
       const rubrics = normalizeRubrics(row.rubrics);
       const rank = liveRankMap.get(row.id);
       const placeLabel =
         rank === 1 ? "1st (+30)" : rank === 2 ? "2nd (+20)" : rank === 3 ? "3rd (+10)" : "";
+      if (isEscapeRoom) {
+        const finalTime = Number(rubrics[2] ?? 0) + Number(rubrics[3] ?? 0);
+        return [
+          `#${String(idx + 1).padStart(2, "0")}`,
+          row.teamName,
+          row.collegeName,
+          rubrics[0] ?? 0,
+          rubrics[1] ?? 0,
+          rubrics[2] ?? 0,
+          rubrics[3] ?? 0,
+          finalTime,
+          row.escapeStatus ?? "",
+          placeLabel,
+          row.remarks ?? "",
+        ]
+          .map(escapeCsv)
+          .join(",");
+      }
       return [
         `#${String(idx + 1).padStart(2, "0")}`,
         row.teamName,
@@ -1033,7 +1133,7 @@ export function AdminPage({
       setStatusNotice("Enter at least one team or participant name before calculating.");
       return;
     }
-    const ranked = autoRankEntries(valid);
+    const ranked = autoRankEntries(valid, activeEvent.slug);
     setDraftEntries(ranked);
     setShowPreview(true);
     setStatusNotice(
@@ -1058,15 +1158,19 @@ export function AdminPage({
             teamName: e.teamName.trim(),
             collegeName: e.collegeName.trim() || "Participating College",
             rubrics,
-            score: hasRubricScores
-              ? sumRubrics(rubrics)
-              : Number.isFinite(Number(e.score))
-                ? Number(e.score)
-                : 0,
+            score: isEscapeRoom
+              ? Number(rubrics[0] ?? 0)
+              : hasRubricScores
+                ? sumRubrics(rubrics)
+                : Number.isFinite(Number(e.score))
+                  ? Number(e.score)
+                  : 0,
+            escapeStatus: e.escapeStatus?.trim() || "",
             remarks: e.remarks?.trim() || "",
           };
         })
-        .filter((e) => e.teamName.length > 0)
+        .filter((e) => e.teamName.length > 0),
+      activeEvent.slug
     );
 
     if (published && cleaned.length === 0) {
@@ -1331,6 +1435,23 @@ export function AdminPage({
 
         const updated = await updateTeamSelectedEvents(latest, teamEditEvents);
         setAllTeams((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+        const teamMemberIds = new Set([
+          updated.leaderId.toUpperCase(),
+          ...updated.members.map((m) => m.participantId.toUpperCase()),
+        ]);
+        const oldTeamEvents = new Set(latest.selectedEvents);
+        setSupabaseParticipants((prev) =>
+          prev.map((p) => {
+            const rowPid = p.participant_id.trim().toUpperCase();
+            if (!teamMemberIds.has(rowPid)) return p;
+            const personalOnly = (p.selected_events ?? []).filter((s) => !oldTeamEvents.has(s));
+            return {
+              ...p,
+              team_name: updated.teamName,
+              selected_events: Array.from(new Set([...personalOnly, ...updated.selectedEvents])),
+            };
+          })
+        );
         setEditingTeam(updated);
         void recordAuditLog({
           actorName: admin.name,
@@ -2403,20 +2524,51 @@ export function AdminPage({
                                 Members
                               </th>
                             ) : null}
-                            {RUBRIC_LABELS.map((label) => (
-                              <th
-                                key={label}
-                                className="w-20 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300"
-                              >
-                                {label}
-                              </th>
-                            ))}
-                            <th className="w-24 border-r border-slate-800 bg-amber-500/10 px-2.5 py-2.5 text-center font-bold text-amber-300">
-                              Total Pts
-                            </th>
-                            <th className="w-24 border-r border-slate-800 px-2.5 py-2.5 text-center">
-                              Position
-                            </th>
+                            {isEscapeRoom ? (
+                              <>
+                                <th className="w-24 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300">
+                                  Clues Cleared
+                                </th>
+                                <th className="w-24 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300">
+                                  Hints Used
+                                </th>
+                                <th className="w-24 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300">
+                                  Time Taken
+                                </th>
+                                <th className="w-24 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300">
+                                  Penalty Time
+                                </th>
+                                <th className="w-24 border-r border-slate-800 bg-amber-500/10 px-2.5 py-2.5 text-center font-bold text-amber-300">
+                                  Final Time
+                                </th>
+                                <th className="w-28 border-r border-slate-800 px-2 py-2.5 text-center">
+                                  Status
+                                </th>
+                                <th className="w-24 border-r border-slate-800 px-2.5 py-2.5 text-center">
+                                  Rank
+                                </th>
+                                <th className="min-w-[140px] border-r border-slate-800 px-2.5 py-2.5 text-center">
+                                  Remarks
+                                </th>
+                              </>
+                            ) : (
+                              <>
+                                {RUBRIC_LABELS.map((label) => (
+                                  <th
+                                    key={label}
+                                    className="w-20 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300"
+                                  >
+                                    {label}
+                                  </th>
+                                ))}
+                                <th className="w-24 border-r border-slate-800 bg-amber-500/10 px-2.5 py-2.5 text-center font-bold text-amber-300">
+                                  Total Pts
+                                </th>
+                                <th className="w-24 border-r border-slate-800 px-2.5 py-2.5 text-center">
+                                  Position
+                                </th>
+                              </>
+                            )}
                             <th className="w-20 px-2 py-2.5 text-center">Actions</th>
                           </tr>
                         </thead>
@@ -2523,54 +2675,137 @@ export function AdminPage({
                                       )}
                                     </td>
                                   ) : null}
-                                  {rubrics.map((val, rIdx) => (
-                                    <td key={rIdx} className="border-r border-slate-800 p-0">
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        step={0.5}
-                                        data-rubric-cell={`${idx}-${rIdx}`}
-                                        disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
-                                        value={val === 0 ? "" : val}
-                                        placeholder="0"
-                                        onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
-                                        onKeyDown={(e) => {
-                                          if (e.key === "Enter" || e.key === "ArrowDown") {
-                                            e.preventDefault();
-                                            document
-                                              .querySelector<HTMLInputElement>(
-                                                `[data-rubric-cell="${idx + 1}-${rIdx}"]`
-                                              )
-                                              ?.focus();
-                                          } else if (e.key === "ArrowUp") {
-                                            e.preventDefault();
-                                            document
-                                              .querySelector<HTMLInputElement>(
-                                                `[data-rubric-cell="${idx - 1}-${rIdx}"]`
-                                              )
-                                              ?.focus();
+                                  {isEscapeRoom ? (
+                                    <>
+                                      {[0, 1, 2, 3].map((rIdx) => (
+                                        <td key={rIdx} className="border-r border-slate-800 p-0">
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            step={rIdx >= 2 ? 0.5 : 1}
+                                            data-rubric-cell={`${idx}-${rIdx}`}
+                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                            value={(rubrics[rIdx] ?? 0) === 0 ? "" : rubrics[rIdx]}
+                                            placeholder="0"
+                                            onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
+                                            onKeyDown={(e) => {
+                                              if (e.key === "Enter" || e.key === "ArrowDown") {
+                                                e.preventDefault();
+                                                document
+                                                  .querySelector<HTMLInputElement>(
+                                                    `[data-rubric-cell="${idx + 1}-${rIdx}"]`
+                                                  )
+                                                  ?.focus();
+                                              } else if (e.key === "ArrowUp") {
+                                                e.preventDefault();
+                                                document
+                                                  .querySelector<HTMLInputElement>(
+                                                    `[data-rubric-cell="${idx - 1}-${rIdx}"]`
+                                                  )
+                                                  ?.focus();
+                                              }
+                                            }}
+                                            className="h-9 w-full bg-transparent px-1.5 text-center font-mono text-xs text-white tabular-nums placeholder:text-slate-600 focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                          />
+                                        </td>
+                                      ))}
+                                      <td className="border-r border-slate-800 bg-amber-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-amber-300 tabular-nums">
+                                        {Number(rubrics[2] ?? 0) + Number(rubrics[3] ?? 0)} min
+                                      </td>
+                                      <td className="border-r border-slate-800 p-0">
+                                        <select
+                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                          value={row.escapeStatus ?? ""}
+                                          onChange={(e) =>
+                                            updateEntry(row.id, "escapeStatus", e.target.value)
                                           }
-                                        }}
-                                        className="h-9 w-full bg-transparent px-1.5 text-center font-mono text-xs text-white tabular-nums placeholder:text-slate-600 focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
-                                      />
-                                    </td>
-                                  ))}
-                                  <td className="border-r border-slate-800 bg-amber-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-amber-300 tabular-nums">
-                                    {row.score}
-                                  </td>
-                                  <td className="border-r border-slate-800 px-2 py-1.5 text-center">
-                                    <div
-                                      className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
-                                    >
-                                      {autoRank === 1
-                                        ? "1st (+30)"
-                                        : autoRank === 2
-                                          ? "2nd (+20)"
-                                          : autoRank === 3
-                                            ? "3rd (+10)"
-                                            : "—"}
-                                    </div>
-                                  </td>
+                                          style={{ colorScheme: "dark" }}
+                                          className="h-9 w-full bg-slate-950 px-2 text-center text-xs text-white focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                        >
+                                          <option value="" className="bg-slate-900 text-white">—</option>
+                                          <option value="Escaped" className="bg-slate-900 text-emerald-300">Escaped</option>
+                                          <option value="Time Up" className="bg-slate-900 text-amber-300">Time Up</option>
+                                          <option value="Disqualified" className="bg-slate-900 text-rose-300">Disqualified</option>
+                                        </select>
+                                      </td>
+                                      <td className="border-r border-slate-800 px-2 py-1.5 text-center">
+                                        <div
+                                          className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
+                                        >
+                                          {autoRank === 1
+                                            ? "1st (+30)"
+                                            : autoRank === 2
+                                              ? "2nd (+20)"
+                                              : autoRank === 3
+                                                ? "3rd (+10)"
+                                                : "—"}
+                                        </div>
+                                      </td>
+                                      <td className="border-r border-slate-800 p-0">
+                                        <input
+                                          type="text"
+                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                          value={row.remarks ?? ""}
+                                          placeholder="Remarks"
+                                          onChange={(e) =>
+                                            updateEntry(row.id, "remarks", e.target.value)
+                                          }
+                                          className="h-9 w-full bg-transparent px-2.5 text-xs text-slate-200 placeholder:text-slate-600 focus:bg-indigo-500/10 focus:ring-1 focus:ring-indigo-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                        />
+                                      </td>
+                                    </>
+                                  ) : (
+                                    <>
+                                      {rubrics.map((val, rIdx) => (
+                                        <td key={rIdx} className="border-r border-slate-800 p-0">
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            step={0.5}
+                                            data-rubric-cell={`${idx}-${rIdx}`}
+                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                            value={val === 0 ? "" : val}
+                                            placeholder="0"
+                                            onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
+                                            onKeyDown={(e) => {
+                                              if (e.key === "Enter" || e.key === "ArrowDown") {
+                                                e.preventDefault();
+                                                document
+                                                  .querySelector<HTMLInputElement>(
+                                                    `[data-rubric-cell="${idx + 1}-${rIdx}"]`
+                                                  )
+                                                  ?.focus();
+                                              } else if (e.key === "ArrowUp") {
+                                                e.preventDefault();
+                                                document
+                                                  .querySelector<HTMLInputElement>(
+                                                    `[data-rubric-cell="${idx - 1}-${rIdx}"]`
+                                                  )
+                                                  ?.focus();
+                                              }
+                                            }}
+                                            className="h-9 w-full bg-transparent px-1.5 text-center font-mono text-xs text-white tabular-nums placeholder:text-slate-600 focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                          />
+                                        </td>
+                                      ))}
+                                      <td className="border-r border-slate-800 bg-amber-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-amber-300 tabular-nums">
+                                        {row.score}
+                                      </td>
+                                      <td className="border-r border-slate-800 px-2 py-1.5 text-center">
+                                        <div
+                                          className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
+                                        >
+                                          {autoRank === 1
+                                            ? "1st (+30)"
+                                            : autoRank === 2
+                                              ? "2nd (+20)"
+                                              : autoRank === 3
+                                                ? "3rd (+10)"
+                                                : "—"}
+                                        </div>
+                                      </td>
+                                    </>
+                                  )}
                                   <td className="px-1.5 py-1.5 text-center">
                                     <div className="inline-flex items-center justify-center gap-1">
                                       <button
@@ -2617,6 +2852,8 @@ export function AdminPage({
                                                         ),
                                                         score: 0,
                                                         rank: null,
+                                                        escapeStatus: "",
+                                                        remarks: "",
                                                       }
                                                     : item
                                                 )

@@ -1,6 +1,7 @@
 import { eventsData, type EventItem } from "@/data/events";
 import { teamData } from "@/data/team";
 import { getSupabaseClient } from "@/lib/supabase";
+import { callBackendApi, getApiToken, isProtectedBackendRequired, setApiToken } from "@/lib/backendApi";
 
 export type AdminRole = "Admin" | "Faculty" | "Coordinator";
 
@@ -21,6 +22,7 @@ export interface TeamScoreEntry {
   score: number;
   rank: 1 | 2 | 3 | null;
   locked?: boolean;
+  escapeStatus?: string;
   remarks?: string;
 }
 
@@ -56,7 +58,8 @@ export function verifyAdminPasscode(role: AdminRole, passcode: string): boolean 
     role === "Faculty"
       ? (import.meta.env.VITE_ADMIN_FACULTY_PASSCODE as string | undefined)
       : (import.meta.env.VITE_ADMIN_COORD_PASSCODE as string | undefined);
-  const validCodes = [envVal?.trim(), "00000000"].filter(Boolean) as string[];
+  const devFallback = isProtectedBackendRequired() ? undefined : "00000000";
+  const validCodes = [envVal?.trim(), devFallback].filter(Boolean) as string[];
   return validCodes.some((c) => c.toLowerCase() === clean.toLowerCase());
 }
 
@@ -64,7 +67,8 @@ export function verifyMasterAdminPasscode(passcode: string): boolean {
   const clean = passcode.trim();
   if (!clean) return false;
   const envVal = (import.meta.env.VITE_MASTER_ADMIN_PASSCODE as string | undefined)?.trim();
-  const validCodes = [envVal, DEFAULT_MASTER_ADMIN_PASSCODE].filter(Boolean) as string[];
+  const devFallback = isProtectedBackendRequired() ? undefined : DEFAULT_MASTER_ADMIN_PASSCODE;
+  const validCodes = [envVal, devFallback].filter(Boolean) as string[];
   return validCodes.some((c) => c === clean);
 }
 
@@ -141,6 +145,35 @@ export function authenticateAdmin(
       loggedInAt: new Date().toISOString(),
     },
   };
+}
+
+export async function authenticateAdminWithBackend(
+  role: AdminRole,
+  rawName: string,
+  passcode: string
+): Promise<{ ok: true; session: AdminSession } | { ok: false; error: string }> {
+  if (!isProtectedBackendRequired()) {
+    return authenticateAdmin(role, rawName, passcode);
+  }
+  const res = await callBackendApi<{
+    token?: string;
+    session?: AdminSession;
+  }>("admin_login", { role, name: rawName, passcode });
+  if (res.ok && res.data?.token && res.data?.session) {
+    setApiToken(res.data.token);
+    return { ok: true, session: res.data.session };
+  }
+  if (res.status === 401 || res.status === 403) {
+    return { ok: false, error: res.error || "Authentication failed." };
+  }
+  return { ok: false, error: res.error || "Backend authentication service unavailable." };
+}
+
+export async function logoutBackendSession(): Promise<void> {
+  if (getApiToken()) {
+    await callBackendApi("logout");
+    setApiToken(null);
+  }
 }
 
 export function getEventsForAdmin(admin: AdminSession): EventItem[] {
@@ -228,6 +261,17 @@ export function saveScoreStore(store: ScoreStoreMap): void {
 }
 
 export async function pushScoreStoreToSupabase(store: ScoreStoreMap): Promise<void> {
+  if (getApiToken()) {
+    for (const sheet of Object.values(store)) {
+      await callBackendApi("scores_upsert", {
+        eventSlug: sheet.eventSlug,
+        published: Boolean(sheet.published),
+        entries: sheet.entries ?? [],
+      });
+    }
+    return;
+  }
+  if (isProtectedBackendRequired()) return;
   const supabase = getSupabaseClient();
   if (!supabase) return;
   const rows = Object.values(store).map((sheet) => ({
@@ -246,41 +290,106 @@ export async function pushScoreStoreToSupabase(store: ScoreStoreMap): Promise<vo
   }
 }
 
-export async function syncScoresFromSupabase(): Promise<ScoreStoreMap | null> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
-  try {
-    const { data, error } = await supabase.from("event_results").select("*");
-    if (error || !Array.isArray(data)) return null;
-    const local = loadScoreStore();
-    const merged: ScoreStoreMap = { ...local };
-    for (const row of data as Array<{
-      event_slug: string;
-      published: boolean;
-      entries: TeamScoreEntry[];
-      updated_by?: string | null;
-      updated_at?: string | null;
-      published_at?: string | null;
-    }>) {
-      if (!row.event_slug) continue;
-      merged[row.event_slug] = {
-        eventSlug: row.event_slug,
-        published: Boolean(row.published),
-        entries: Array.isArray(row.entries) ? row.entries : [],
-        updatedBy: row.updated_by ?? undefined,
-        updatedAt: row.updated_at ?? new Date().toISOString(),
-        publishedAt: row.published_at ?? undefined,
-      };
+let lastScoreSyncAt = 0;
+let inFlightScoreSync: Promise<ScoreStoreMap | null> | null = null;
+const SCORE_SYNC_TTL_MS = 30_000;
+
+export async function syncScoresFromSupabase(force = false): Promise<ScoreStoreMap | null> {
+  const now = Date.now();
+  if (!force && inFlightScoreSync) return inFlightScoreSync;
+  if (!force && now - lastScoreSyncAt < SCORE_SYNC_TTL_MS) {
+    return loadScoreStore();
+  }
+
+  const run = (async () => {
+  type ScoreRow = {
+    event_slug: string;
+    published: boolean;
+    entries: TeamScoreEntry[];
+    updated_by?: string | null;
+    updated_at?: string | null;
+    published_at?: string | null;
+  };
+  const token = getApiToken();
+  const apiRes = await callBackendApi<{ results?: ScoreRow[] }>(
+    token ? "scores_list" : "public_published_results"
+  );
+
+  let rows: ScoreRow[] | null =
+    apiRes.ok && Array.isArray(apiRes.data?.results) ? apiRes.data.results : null;
+
+  if (!rows) {
+    const supabase = getSupabaseClient();
+    if (!supabase) return null;
+    try {
+      const { data, error } = await supabase.from("event_results").select("*");
+      if (error || !Array.isArray(data)) return null;
+      rows = data as ScoreRow[];
+    } catch {
+      return null;
     }
-    window.localStorage.setItem(SCORES_STORAGE_KEY, JSON.stringify(merged));
-    window.dispatchEvent(new Event(SCORES_UPDATED_EVENT));
-    return merged;
-  } catch {
-    return null;
+  }
+
+  if (!rows) return null;
+  const local = loadScoreStore();
+  const merged: ScoreStoreMap = { ...local };
+  for (const row of rows) {
+    if (!row.event_slug) continue;
+    merged[row.event_slug] = {
+      eventSlug: row.event_slug,
+      published: Boolean(row.published),
+      entries: Array.isArray(row.entries) ? row.entries : [],
+      updatedBy: row.updated_by ?? undefined,
+      updatedAt: row.updated_at ?? new Date().toISOString(),
+      publishedAt: row.published_at ?? undefined,
+    };
+  }
+  window.localStorage.setItem(SCORES_STORAGE_KEY, JSON.stringify(merged));
+  window.dispatchEvent(new Event(SCORES_UPDATED_EVENT));
+  lastScoreSyncAt = Date.now();
+  return merged;
+  })();
+
+  inFlightScoreSync = run;
+  try {
+    return await run;
+  } finally {
+    inFlightScoreSync = null;
   }
 }
 
-export function autoRankEntries(entries: TeamScoreEntry[]): TeamScoreEntry[] {
+export function autoRankEntries(
+  entries: TeamScoreEntry[],
+  eventSlug?: string
+): TeamScoreEntry[] {
+  if (eventSlug === "the-literary-escape-room") {
+    const sorted = [...entries].sort((a, b) => {
+      const cluesA = Number(a.rubrics?.[0] ?? 0);
+      const cluesB = Number(b.rubrics?.[0] ?? 0);
+      if (cluesB !== cluesA) return cluesB - cluesA;
+      const timeA = Number(a.rubrics?.[2] ?? 0) + Number(a.rubrics?.[3] ?? 0);
+      const timeB = Number(b.rubrics?.[2] ?? 0) + Number(b.rubrics?.[3] ?? 0);
+      const effA = timeA > 0 ? timeA : Number.POSITIVE_INFINITY;
+      const effB = timeB > 0 ? timeB : Number.POSITIVE_INFINITY;
+      return effA - effB;
+    });
+    return sorted.map((entry, idx) => {
+      const clues = Number(entry.rubrics?.[0] ?? 0);
+      const time = Number(entry.rubrics?.[2] ?? 0) + Number(entry.rubrics?.[3] ?? 0);
+      const hasActivity = clues > 0 || time > 0;
+      return {
+        ...entry,
+        rank:
+          idx === 0 && hasActivity
+            ? 1
+            : idx === 1 && hasActivity
+              ? 2
+              : idx === 2 && hasActivity
+                ? 3
+                : null,
+      };
+    });
+  }
   const sorted = [...entries].sort((a, b) => b.score - a.score);
   return sorted.map((entry, idx) => ({
     ...entry,

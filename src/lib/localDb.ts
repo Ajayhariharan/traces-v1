@@ -1,5 +1,7 @@
 import type { LoggedInParticipant, TeamMemberSummary } from "@/components/LoginModal";
+import { eventsData } from "@/data/events";
 import { getSupabaseClient } from "@/lib/supabase";
+import { callBackendApi, getApiToken, isProtectedBackendRequired } from "@/lib/backendApi";
 
 export interface LockedParticipantRecord {
   participantId: string;
@@ -96,6 +98,14 @@ export async function upsertParticipantToSupabase(
   record: LockedParticipantRecord,
   isLocked: boolean
 ): Promise<void> {
+  if (getApiToken()) {
+    const res = await callBackendApi("participant_save_solo", {
+      selectedEvents: record.lockedSlugs,
+      lock: isLocked,
+    });
+    if (res.ok) return;
+  }
+  if (isProtectedBackendRequired()) return;
   const supabase = getSupabaseClient();
   if (!supabase) return;
   try {
@@ -126,7 +136,60 @@ export async function upsertParticipantToSupabase(
   }
 }
 
+export async function syncSelfParticipantFromSupabase(
+  participantId: string
+): Promise<LockedParticipantRecord | null> {
+  const pid = participantId.trim().toUpperCase();
+  if (!pid) return null;
+  if (getApiToken()) {
+    const res = await callBackendApi<{ participant?: SupabaseParticipantRow | null }>(
+      "participant_read_self"
+    );
+    const row = res.data?.participant;
+    if (res.ok && row) {
+      const db = loadLockedDb();
+      const updated: LockedParticipantRecord = {
+        participantId: pid,
+        fullName: row.full_name,
+        dob: row.dob ?? db[pid]?.dob,
+        collegeName: row.college_name,
+        teamName: row.team_name ?? `${row.full_name} (${pid})`,
+        teamMembers: Array.isArray(row.team_members) ? row.team_members : db[pid]?.teamMembers,
+        department: row.department ?? "",
+        yearOfStudy: row.year_of_study ?? "",
+        gender: row.gender ?? db[pid]?.gender,
+        maskedMobile: row.mobile ?? db[pid]?.maskedMobile ?? "",
+        sheetEventTitles: Array.isArray(row.sheet_event_titles) ? row.sheet_event_titles : db[pid]?.sheetEventTitles,
+        lockedSlugs: Array.isArray(row.selected_events) ? row.selected_events : [],
+        lockedAt: row.locked_at ?? new Date().toISOString(),
+        accommodationRequired: row.accommodation_required ?? db[pid]?.accommodationRequired,
+        paymentStatus: row.payment_status ?? db[pid]?.paymentStatus,
+      };
+      if (row.is_locked) {
+        db[pid] = updated;
+        saveLockedDb(db);
+        return updated;
+      }
+      if (db[pid]) {
+        delete db[pid];
+        saveLockedDb(db);
+      }
+    }
+    return getLockedParticipantRecord(pid);
+  }
+  return getLockedParticipantRecord(pid);
+}
+
 export async function syncParticipantsFromSupabase(): Promise<SupabaseParticipantRow[]> {
+  if (getApiToken()) {
+    const res = await callBackendApi<{ participants?: SupabaseParticipantRow[] }>(
+      "admin_list_participants"
+    );
+    if (res.ok && Array.isArray(res.data?.participants)) {
+      return res.data.participants;
+    }
+  }
+  if (isProtectedBackendRequired()) return [];
   const supabase = getSupabaseClient();
   if (!supabase) return [];
   try {
@@ -169,7 +232,11 @@ export async function syncParticipantsFromSupabase(): Promise<SupabaseParticipan
       const teamInfo = teamId ? teamsById.get(teamId) : undefined;
       if (!teamInfo) return r;
       const personal = Array.isArray(r.selected_events) ? r.selected_events : [];
-      const mergedEvents = Array.from(new Set([...personal, ...teamInfo.selectedEvents]));
+      const teamOnlyEvents = teamInfo.selectedEvents.filter((slug) => {
+        const ev = eventsData.find((e) => e.slug === slug);
+        return ev ? ev.mode === "team" || ev.mode === "both" : false;
+      });
+      const mergedEvents = Array.from(new Set([...personal, ...teamOnlyEvents]));
       return {
         ...r,
         team_name: teamInfo.teamName,
@@ -268,6 +335,14 @@ export async function adminUnlockParticipantRecord(participantId: string): Promi
     delete db[normalizedId];
     saveLockedDb(db);
   }
+
+  if (getApiToken()) {
+    const res = await callBackendApi("admin_unlock_participant", {
+      participantId: normalizedId,
+    });
+    if (res.ok) return;
+  }
+  if (isProtectedBackendRequired()) return;
 
   const supabase = getSupabaseClient();
   if (supabase) {

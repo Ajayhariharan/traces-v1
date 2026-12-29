@@ -18,7 +18,7 @@ import type { EventItem } from "@/data/events";
 import {
   getLockedParticipantRecord,
   lockParticipantMissions,
-  syncParticipantsFromSupabase,
+  syncSelfParticipantFromSupabase,
   type LockedParticipantRecord,
 } from "@/lib/localDb";
 import { formatTimeRange, getSortedMissions } from "@/lib/missionSchedule";
@@ -64,9 +64,9 @@ export function CartPage({
     setConfirmMode(null);
     if (!participant) return;
     let active = true;
-    void syncParticipantsFromSupabase().then(() => {
+    void syncSelfParticipantFromSupabase(participant.participantId).then((rec) => {
       if (active) {
-        setLockedRecord(getLockedParticipantRecord(participant.participantId));
+        setLockedRecord(rec);
       }
     });
     return () => {

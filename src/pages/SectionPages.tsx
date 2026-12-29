@@ -40,6 +40,7 @@ import {
   X,
 } from "lucide-react";
 import { EventCard } from "@/components/EventCard";
+import { CleanTeamCard } from "@/components/team/CleanTeamCard";
 import { YggdrasilExperience } from "@/components/events/YggdrasilExperience";
 import { HeimdallHeroPortal } from "@/components/venues/HeimdallHeroPortal";
 import { HeimdallVision } from "@/components/venues/HeimdallVision";
@@ -395,6 +396,16 @@ export function EventsPage({
   const [mobileDialogOpen, setMobileDialogOpen] = useState(false);
   const [missionNotice, setMissionNotice] = useState<string | null>(null);
   const [showMissionsGuideModal, setShowMissionsGuideModal] = useState(!guided);
+  const [coordinatorsDialogEvent, setCoordinatorsDialogEvent] = useState<EventItem | null>(null);
+
+  useEffect(() => {
+    if (!coordinatorsDialogEvent) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCoordinatorsDialogEvent(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [coordinatorsDialogEvent]);
 
   useEffect(() => {
     if (!mobileDialogOpen) return;
@@ -1024,7 +1035,20 @@ export function EventsPage({
                   </p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     {activeEvent.coordinators.map((coord) => (
-                      <div key={coord.name} className="thor-stage__stat flex items-center gap-3">
+                      <div
+                        key={coord.name}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setCoordinatorsDialogEvent(activeEvent)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setCoordinatorsDialogEvent(activeEvent);
+                          }
+                        }}
+                        className="thor-stage__stat flex cursor-pointer items-center gap-3 text-left transition hover:border-[#D4B074]/60 hover:bg-white/[0.06]"
+                        title="View all event coordinators"
+                      >
                         {coord.photoUrl ? (
                           <img
                             src={coord.photoUrl}
@@ -1054,6 +1078,7 @@ export function EventsPage({
                           {coord.phone ? (
                             <a
                               href={`tel:${coord.phone.replace(/\s+/g, "")}`}
+                              onClick={(e) => e.stopPropagation()}
                               style={{ color: "var(--ev-secondary)" }}
                               className="mt-0.5 inline-flex items-center gap-1 font-mono-hud text-[11px] font-semibold hover:underline"
                             >
@@ -1076,6 +1101,60 @@ export function EventsPage({
       </div>
 
     </main>
+
+    {coordinatorsDialogEvent ? (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="missions-coordinators-title"
+        className="fixed inset-0 z-[140] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+        onClick={() => setCoordinatorsDialogEvent(null)}
+      >
+        <div
+          className="relative max-h-[88vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#D4B074]/30 bg-[#0b1316]/95 p-6 shadow-[0_28px_80px_rgba(0,0,0,0.9)] sm:p-8"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+            <div>
+              <p className="font-mono-hud text-[10px] font-semibold tracking-[0.22em] text-[#6EE7B7] uppercase">
+                {coordinatorsDialogEvent.club ?? "Event"} · Day {coordinatorsDialogEvent.day}
+              </p>
+              <h3
+                id="missions-coordinators-title"
+                className="font-display mt-1 text-xl font-bold tracking-wide text-[#F2ECE1] uppercase sm:text-2xl"
+              >
+                {coordinatorsDialogEvent.title} — Event Coordinators
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCoordinatorsDialogEvent(null)}
+              className="rounded-lg border border-white/15 bg-white/5 p-2 text-[#CBD5E1] transition hover:border-[#D4B074]/50 hover:text-white"
+              aria-label="Close coordinators dialog"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {coordinatorsDialogEvent.coordinators.map((coord, idx) => (
+              <CleanTeamCard
+                key={`${coordinatorsDialogEvent.slug}-${coord.name}-${idx}`}
+                compact
+                member={{
+                  id: `mission-coord-${coordinatorsDialogEvent.slug}-${idx}`,
+                  name: coord.name,
+                  role: coord.role ?? "Event Coordinator",
+                  subtitle: coordinatorsDialogEvent.title,
+                  photoUrl: coord.photoUrl,
+                  phone: coord.phone,
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    ) : null}
 
     {showMissionsGuideModal ? (
       <div
@@ -1684,25 +1763,13 @@ export function ContactPage(_props: {
 
           <div className="mt-5 grid gap-5 lg:grid-cols-12 lg:items-start">
             <div className="space-y-4 lg:col-span-7">
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-lg border border-sky-300/20 bg-[#071011]/80 p-3">
-                  <p className="text-[10px] text-[#94A3B8] uppercase">Availability</p>
-                  <p className="mt-0.5 text-xs font-semibold text-white">
-                    {DEFAULT_ACCOMMODATION_CONFIG.availabilityStatus ?? "TBA"}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-sky-300/20 bg-[#071011]/80 p-3">
-                  <p className="text-[10px] text-[#94A3B8] uppercase">Fees</p>
-                  <p className="mt-0.5 text-xs font-semibold text-white">
-                    {DEFAULT_ACCOMMODATION_CONFIG.feeNote ?? "TBA"}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-sky-300/20 bg-[#071011]/80 p-3">
-                  <p className="text-[10px] text-[#94A3B8] uppercase">Check-In</p>
-                  <p className="mt-0.5 text-xs font-semibold text-white">
-                    {DEFAULT_ACCOMMODATION_CONFIG.checkinTimings ?? "TBA"}
-                  </p>
-                </div>
+              <div className="rounded-lg border border-sky-300/20 bg-[#071011]/80 p-3.5">
+                <p className="text-[10px] tracking-wider text-[#94A3B8] uppercase">
+                  Accommodation Basis
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-white">
+                  {DEFAULT_ACCOMMODATION_CONFIG.availabilityStatus ?? "First Come, First Served"}
+                </p>
               </div>
 
               <ul className="space-y-1.5 text-xs leading-relaxed text-[#94A3B8]">

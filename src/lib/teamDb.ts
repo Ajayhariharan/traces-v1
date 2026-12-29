@@ -2,6 +2,7 @@ import type { LoggedInParticipant } from "@/components/LoginModal";
 import { eventsData } from "@/data/events";
 import { recordAuditLog } from "@/lib/auditLog";
 import { getSupabaseClient } from "@/lib/supabase";
+import { callBackendApi, getApiToken, isProtectedBackendRequired } from "@/lib/backendApi";
 
 export interface TeamMemberRecord {
   participantId: string;
@@ -109,6 +110,20 @@ async function checkParticipantTeamConflict(
   rawPid: string
 ): Promise<{ ok: true; conflictTeamName: string | null } | { ok: false; error: string }> {
   const pid = rawPid.trim().toUpperCase();
+  if (getApiToken()) {
+    const res = await callBackendApi<{ conflictTeamName?: string | null }>(
+      "team_check_conflict",
+      { participantId: pid }
+    );
+    if (!res.ok) {
+      return { ok: false, error: res.error || "Could not verify team membership status." };
+    }
+    return { ok: true, conflictTeamName: res.data?.conflictTeamName ?? null };
+  }
+  if (isProtectedBackendRequired()) {
+    return { ok: false, error: "Sign in to verify team membership status." };
+  }
+
   const supabase = getSupabaseClient();
 
   if (!supabase) {
@@ -257,6 +272,37 @@ export async function fetchTeamForParticipant(
   participantId: string
 ): Promise<TeamRecord | null> {
   const pid = participantId.trim().toUpperCase();
+  if (getApiToken()) {
+    const res = await callBackendApi<{
+      team?: (Record<string, unknown> & { team_members?: Array<Record<string, unknown>> }) | null;
+    }>("team_read_self");
+    if (res.ok) {
+      const t = res.data?.team;
+      if (!t) return null;
+      return {
+        id: String(t.id ?? ""),
+        teamName: String(t.team_name ?? ""),
+        leaderId: String(t.leader_id ?? ""),
+        collegeName: String(t.college_name ?? ""),
+        selectedEvents: Array.isArray(t.selected_events) ? (t.selected_events as string[]) : [],
+        isLocked: Boolean(t.is_locked),
+        lockedAt: typeof t.locked_at === "string" ? t.locked_at : undefined,
+        members: Array.isArray(t.team_members)
+          ? t.team_members.map((m) => ({
+              participantId: String(m.participant_id ?? ""),
+              fullName: String(m.full_name ?? "Participant"),
+              department: typeof m.department === "string" ? m.department : undefined,
+              yearOfStudy: typeof m.year_of_study === "string" ? m.year_of_study : undefined,
+              role: m.role === "leader" ? "leader" : "member",
+              addedAt: typeof m.added_at === "string" ? m.added_at : undefined,
+            }))
+          : [],
+      };
+    }
+  }
+  if (isProtectedBackendRequired()) {
+    return findCachedTeamForParticipant(pid);
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return findCachedTeamForParticipant(pid);
@@ -394,8 +440,46 @@ export async function createTeamWithMembers(
     }
   }
 
-  const supabase = getSupabaseClient();
+  if (getApiToken()) {
+    const res = await callBackendApi<{ team?: { id: string } }>("team_create", {
+      teamName: cleanName,
+      collegeName: leader.collegeName || "Participating College",
+      members: allMembers,
+    });
+    if (!res.ok || !res.data?.team) {
+      return { ok: false, error: res.error || "Failed to create team in database." };
+    }
+    const created: TeamRecord = {
+      id: String(res.data.team.id),
+      teamName: cleanName,
+      leaderId,
+      collegeName: leader.collegeName || "Participating College",
+      selectedEvents: [],
+      isLocked: false,
+      members: allMembers,
+    };
+    saveTeamToCache(created);
+    void recordAuditLog({
+      actorName: `${leader.fullName} (${leaderId})`,
+      actorRole: "Team Leader",
+      action: "TEAM_CREATED",
+      category: "team",
+      targetLabel: `${cleanName} (${created.id})`,
+      details: `Created team "${cleanName}" (${leader.collegeName || "Participating College"}) with ${allMembers.length} member(s): ${allMembers.map((m) => `${m.fullName} (${m.participantId})`).join(", ")}.`,
+      metadata: {
+        teamId: created.id,
+        teamName: cleanName,
+        leaderId,
+        memberIds: allMembers.map((m) => m.participantId),
+      },
+    });
+    return { ok: true, team: created };
+  }
+  if (isProtectedBackendRequired()) {
+    return { ok: false, error: "Sign in to create a team." };
+  }
 
+  const supabase = getSupabaseClient();
   if (supabase) {
     try {
 
@@ -525,25 +609,37 @@ export async function addMemberToTeam(
     addedAt: new Date().toISOString(),
   };
 
-  const supabase = getSupabaseClient();
-  if (supabase && isUuid(team.id)) {
-    try {
-      const { error } = await supabase.from("team_members").insert({
-        team_id: team.id,
-        participant_id: pid,
-        full_name: member.fullName,
-        department: member.department ?? null,
-        year_of_study: member.yearOfStudy ?? null,
-        role: "member",
-      });
-      if (error) {
-        return { ok: false, error: error.message || "Could not add teammate." };
+  if (getApiToken() && isUuid(team.id)) {
+    const res = await callBackendApi("team_add_member", {
+      teamId: team.id,
+      member: newMember,
+    });
+    if (!res.ok) {
+      return { ok: false, error: res.error || "Could not add teammate." };
+    }
+  } else if (isProtectedBackendRequired() && isUuid(team.id)) {
+    return { ok: false, error: "Sign in as Team Leader to add teammates." };
+  } else {
+    const supabase = getSupabaseClient();
+    if (supabase && isUuid(team.id)) {
+      try {
+        const { error } = await supabase.from("team_members").insert({
+          team_id: team.id,
+          participant_id: pid,
+          full_name: member.fullName,
+          department: member.department ?? null,
+          year_of_study: member.yearOfStudy ?? null,
+          role: "member",
+        });
+        if (error) {
+          return { ok: false, error: error.message || "Could not add teammate." };
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : "Could not add teammate.",
+        };
       }
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : "Could not add teammate.",
-      };
     }
   }
 
@@ -577,22 +673,34 @@ export async function removeMemberFromTeam(
     return { ok: false, error: "Team Leader cannot be removed from the team." };
   }
 
-  const supabase = getSupabaseClient();
-  if (supabase && isUuid(team.id)) {
-    try {
-      const { error } = await supabase
-        .from("team_members")
-        .delete()
-        .eq("team_id", team.id)
-        .eq("participant_id", pid);
-      if (error) {
-        return { ok: false, error: error.message || "Could not remove teammate." };
+  if (getApiToken() && isUuid(team.id)) {
+    const res = await callBackendApi("team_remove_member", {
+      teamId: team.id,
+      participantId: pid,
+    });
+    if (!res.ok) {
+      return { ok: false, error: res.error || "Could not remove teammate." };
+    }
+  } else if (isProtectedBackendRequired() && isUuid(team.id)) {
+    return { ok: false, error: "Sign in as Team Leader to remove teammates." };
+  } else {
+    const supabase = getSupabaseClient();
+    if (supabase && isUuid(team.id)) {
+      try {
+        const { error } = await supabase
+          .from("team_members")
+          .delete()
+          .eq("team_id", team.id)
+          .eq("participant_id", pid);
+        if (error) {
+          return { ok: false, error: error.message || "Could not remove teammate." };
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : "Could not remove teammate.",
+        };
       }
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : "Could not remove teammate.",
-      };
     }
   }
 
@@ -624,19 +732,31 @@ export async function renameTeam(
   const cleanName = newTeamName.trim();
   if (!cleanName) return { ok: false, error: "Team name cannot be empty." };
 
-  const supabase = getSupabaseClient();
-  if (supabase && isUuid(team.id)) {
-    try {
-      const { error } = await supabase
-        .from("teams")
-        .update({ team_name: cleanName, updated_at: new Date().toISOString() })
-        .eq("id", team.id);
-      if (error) return { ok: false, error: error.message || "Could not rename team." };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : "Could not rename team.",
-      };
+  if (getApiToken() && isUuid(team.id)) {
+    const res = await callBackendApi("team_rename", {
+      teamId: team.id,
+      teamName: cleanName,
+    });
+    if (!res.ok) {
+      return { ok: false, error: res.error || "Could not rename team." };
+    }
+  } else if (isProtectedBackendRequired() && isUuid(team.id)) {
+    return { ok: false, error: "Sign in as Team Leader to rename the team." };
+  } else {
+    const supabase = getSupabaseClient();
+    if (supabase && isUuid(team.id)) {
+      try {
+        const { error } = await supabase
+          .from("teams")
+          .update({ team_name: cleanName, updated_at: new Date().toISOString() })
+          .eq("id", team.id);
+        if (error) return { ok: false, error: error.message || "Could not rename team." };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : "Could not rename team.",
+        };
+      }
     }
   }
 
@@ -666,6 +786,15 @@ export async function updateTeamSelectedEvents(
   const updated: TeamRecord = { ...team, selectedEvents: cleanSlugs };
   saveTeamToCache(updated);
 
+  if (getApiToken() && isUuid(team.id)) {
+    const res = await callBackendApi("team_update_events", {
+      teamId: team.id,
+      selectedEvents: cleanSlugs,
+    });
+    if (res.ok) return updated;
+  }
+  if (isProtectedBackendRequired()) return updated;
+
   const supabase = getSupabaseClient();
   if (supabase && isUuid(team.id)) {
     try {
@@ -691,6 +820,12 @@ export async function lockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
   const updated: TeamRecord = { ...team, isLocked: true, lockedAt: now };
   saveTeamToCache(updated);
 
+  if (getApiToken() && isUuid(team.id)) {
+    const res = await callBackendApi("team_lock", { teamId: team.id });
+    if (res.ok) return updated;
+  }
+  if (isProtectedBackendRequired()) return updated;
+
   const supabase = getSupabaseClient();
   if (supabase && isUuid(team.id)) {
     try {
@@ -715,33 +850,40 @@ export async function lockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
 export async function disbandTeam(
   team: TeamRecord
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      for (const m of team.members) {
-        await supabase
-          .from("participants")
-          .update({
-            team_id: null,
-            team_name: null,
-            team_role: null,
-            team_members: [],
-            updated_at: new Date().toISOString(),
-          })
-          .eq("participant_id", m.participantId.toUpperCase());
-      }
-      if (isUuid(team.id)) {
-        await supabase.from("team_members").delete().eq("team_id", team.id);
-        const { error } = await supabase.from("teams").delete().eq("id", team.id);
-        if (error) {
-          return { ok: false, error: error.message || "Could not disband team." };
+  if (getApiToken() && isUuid(team.id)) {
+    const res = await callBackendApi("admin_disband_team", { teamId: team.id });
+    if (!res.ok) {
+      return { ok: false, error: res.error || "Could not disband team." };
+    }
+  } else {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        for (const m of team.members) {
+          await supabase
+            .from("participants")
+            .update({
+              team_id: null,
+              team_name: null,
+              team_role: null,
+              team_members: [],
+              updated_at: new Date().toISOString(),
+            })
+            .eq("participant_id", m.participantId.toUpperCase());
         }
+        if (isUuid(team.id)) {
+          await supabase.from("team_members").delete().eq("team_id", team.id);
+          const { error } = await supabase.from("teams").delete().eq("id", team.id);
+          if (error) {
+            return { ok: false, error: error.message || "Could not disband team." };
+          }
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : "Could not disband team.",
+        };
       }
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : "Could not disband team.",
-      };
     }
   }
 
@@ -776,6 +918,12 @@ export async function unlockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
   const updated: TeamRecord = { ...team, isLocked: false, lockedAt: undefined };
   saveTeamToCache(updated);
 
+  if (getApiToken() && isUuid(team.id)) {
+    const res = await callBackendApi("admin_unlock_team", { teamId: team.id });
+    if (res.ok) return updated;
+  }
+  if (isProtectedBackendRequired()) return updated;
+
   const supabase = getSupabaseClient();
   if (supabase && isUuid(team.id)) {
     try {
@@ -798,6 +946,35 @@ export async function unlockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
  * Master Admin: fetch every team and its members from Supabase (with local cache fallback).
  */
 export async function fetchAllTeamsFromSupabase(): Promise<TeamRecord[]> {
+  if (getApiToken()) {
+    const res = await callBackendApi<{
+      teams?: Array<Record<string, unknown> & { team_members?: Array<Record<string, unknown>> }>;
+    }>("admin_list_teams");
+    if (res.ok && Array.isArray(res.data?.teams)) {
+      return res.data.teams.map((t) => ({
+        id: String(t.id ?? ""),
+        teamName: String(t.team_name ?? ""),
+        leaderId: String(t.leader_id ?? ""),
+        collegeName: String(t.college_name ?? ""),
+        selectedEvents: Array.isArray(t.selected_events) ? (t.selected_events as string[]) : [],
+        isLocked: Boolean(t.is_locked),
+        lockedAt: typeof t.locked_at === "string" ? t.locked_at : undefined,
+        members: Array.isArray(t.team_members)
+          ? t.team_members.map((m) => ({
+              participantId: String(m.participant_id ?? ""),
+              fullName: String(m.full_name ?? "Participant"),
+              department: typeof m.department === "string" ? m.department : undefined,
+              yearOfStudy: typeof m.year_of_study === "string" ? m.year_of_study : undefined,
+              role: m.role === "leader" ? "leader" : "member",
+              addedAt: typeof m.added_at === "string" ? m.added_at : undefined,
+            }))
+          : [],
+      }));
+    }
+  }
+  if (isProtectedBackendRequired()) {
+    return Object.values(readTeamCache());
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return Object.values(readTeamCache());

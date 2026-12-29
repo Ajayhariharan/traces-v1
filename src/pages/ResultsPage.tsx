@@ -61,7 +61,7 @@ export function ResultsPage({
       try { await syncScoresFromSupabase(); } finally { busy = false; }
     };
     void refresh();
-    const timer = window.setInterval(refresh, 60000);
+    const timer = window.setInterval(refresh, 180000);
     document.addEventListener("visibilitychange", refresh);
     const sync = () => setStore(loadScoreStore());
     window.addEventListener(SCORES_UPDATED_EVENT, sync);

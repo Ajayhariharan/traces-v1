@@ -1,7 +1,7 @@
 export const REGISTRATION_FEE = 531;
 export const BASE_FEE_PAISE = REGISTRATION_FEE * 100;
-export const INCLUDED_EVENTS = 22;
-export const MAX_EVENTS_PER_PARTICIPANT = 22;
+export const INCLUDED_EVENTS = 23;
+export const MAX_EVENTS_PER_PARTICIPANT = 23;
 export const REGISTRATION_FEE_DISPLAY = `₹${REGISTRATION_FEE} ONLY`;
 
 export function buildFeeShortLine(gstInclusive = false): string {

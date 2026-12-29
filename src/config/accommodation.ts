@@ -27,7 +27,7 @@ export const DEFAULT_ACCOMMODATION_CONFIG: AccommodationConfigData = {
   phoneDisplay: ACCOMMODATION_PHONE_DISPLAY,
   phoneTel: ACCOMMODATION_PHONE_TEL,
   whatsappUrl: ACCOMMODATION_WHATSAPP_URL,
-  availabilityStatus: null, // To be announced
+  availabilityStatus: "First Come, First Served",
   roomsNote: null, // To be announced
   feeNote: null, // To be announced
   checkinTimings: null, // To be announced

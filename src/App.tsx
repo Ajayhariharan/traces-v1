@@ -23,6 +23,7 @@ import {
   seedRegisteredMissionSlugs,
 } from "@/lib/missionSchedule";
 import { getSupabaseClient } from "@/lib/supabase";
+import { callBackendApi, getApiToken, isProtectedBackendRequired } from "@/lib/backendApi";
 import {
   fetchTeamForParticipant,
   isSoloEventSlug,
@@ -34,6 +35,7 @@ import {
 } from "@/lib/teamDb";
 import {
   type AdminSession,
+  logoutBackendSession,
   readAdminSession,
   writeAdminSession,
 } from "@/lib/scoresStore";
@@ -256,9 +258,17 @@ export default function App() {
     } catch {
       // Ignore storage errors
     }
+    const merged = mergeSoloAndTeamSlugs(soloOnly, team);
+    if (getApiToken()) {
+      void callBackendApi("participant_save_solo", {
+        selectedEvents: merged,
+        lock: false,
+      });
+      return;
+    }
+    if (isProtectedBackendRequired()) return;
     const supabase = getSupabaseClient();
     if (supabase) {
-      const merged = mergeSoloAndTeamSlugs(soloOnly, team);
       void supabase
         .from("participants")
         .update({
@@ -365,21 +375,35 @@ export default function App() {
       );
       setPersonalMissionSlugs(localSolo);
       void fetchTeamForParticipant(p.participantId).then(setTeam);
-      const supabase = getSupabaseClient();
-      if (supabase) {
-        void supabase
-          .from("participants")
-          .select("selected_events")
-          .eq("participant_id", p.participantId.trim().toUpperCase())
-          .maybeSingle()
-          .then(({ data }) => {
-            if (data && Array.isArray(data.selected_events)) {
-              const remoteSolo = (data.selected_events as string[]).filter(isSoloEventSlug);
-              if (remoteSolo.length > 0 && localSolo.length === 0) {
-                setPersonalMissionSlugs(remoteSolo);
-              }
+      if (getApiToken()) {
+        void callBackendApi<{ participant?: { selected_events?: string[] } }>(
+          "participant_read_self"
+        ).then((res) => {
+          const remote = res.data?.participant?.selected_events;
+          if (res.ok && Array.isArray(remote)) {
+            const remoteSolo = remote.filter(isSoloEventSlug);
+            if (remoteSolo.length > 0 && localSolo.length === 0) {
+              setPersonalMissionSlugs(remoteSolo);
             }
-          });
+          }
+        });
+      } else if (!isProtectedBackendRequired()) {
+        const supabase = getSupabaseClient();
+        if (supabase) {
+          void supabase
+            .from("participants")
+            .select("selected_events")
+            .eq("participant_id", p.participantId.trim().toUpperCase())
+            .maybeSingle()
+            .then(({ data }) => {
+              if (data && Array.isArray(data.selected_events)) {
+                const remoteSolo = (data.selected_events as string[]).filter(isSoloEventSlug);
+                if (remoteSolo.length > 0 && localSolo.length === 0) {
+                  setPersonalMissionSlugs(remoteSolo);
+                }
+              }
+            });
+        }
       }
       try {
         window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(p));
@@ -392,6 +416,7 @@ export default function App() {
   );
 
   const handleSignOut = useCallback(() => {
+    void logoutBackendSession();
     setParticipant(null);
     setTeam(null);
     setPersonalMissionSlugs([]);
@@ -439,6 +464,7 @@ export default function App() {
   );
 
   const handleAdminSignOut = useCallback(() => {
+    void logoutBackendSession();
     setAdminSession(null);
     writeAdminSession(null);
     navigateTo("home");

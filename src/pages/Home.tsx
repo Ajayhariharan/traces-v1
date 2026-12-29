@@ -29,6 +29,7 @@ import { isRegistrationClosed, siteConfig } from "@/config/site";
 import { eventsData } from "@/data/events";
 import { CLUB_NAMES } from "@/data/team";
 import { getSupabaseClient } from "@/lib/supabase";
+import { callBackendApi, isProtectedBackendRequired } from "@/lib/backendApi";
 import type { PageRoute } from "@/types/navigation";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -225,15 +226,22 @@ export function Home({
       } catch {
         // Ignore
       }
-      const supabase = getSupabaseClient();
-      if (supabase) {
-        try {
-          const { count } = await supabase
-            .from("participants")
-            .select("*", { count: "exact", head: true });
-          if (typeof count === "number") sbCount = count;
-        } catch {
-          // Ignore
+      if (isProtectedBackendRequired()) {
+        const apiCount = await callBackendApi<{ count?: number }>("public_participant_count");
+        if (apiCount.ok && typeof apiCount.data?.count === "number") {
+          sbCount = apiCount.data.count;
+        }
+      } else {
+        const supabase = getSupabaseClient();
+        if (supabase) {
+          try {
+            const { count } = await supabase
+              .from("participants")
+              .select("*", { count: "exact", head: true });
+            if (typeof count === "number") sbCount = count;
+          } catch {
+            // Ignore
+          }
         }
       }
       if (active) {

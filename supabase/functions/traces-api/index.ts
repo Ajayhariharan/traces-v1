@@ -1,0 +1,721 @@
+// Supabase Edge Function: traces-api
+// Enforces server-side authentication, role permissions, coordinator event scoping,
+// participant self-record isolation, and published-only public reads.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+type Role = "Admin" | "Faculty" | "Coordinator" | "Participant";
+
+interface SessionRow {
+  token: string;
+  role: Role;
+  actor_id: string;
+  actor_name: string;
+  assigned_events: string[];
+  expires_at: string;
+}
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-traces-token",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const MASTER_ADMIN_ID = (Deno.env.get("MASTER_ADMIN_ID") ?? "imxeus@gmail.com").toLowerCase();
+const MASTER_ADMIN_PASSCODE = Deno.env.get("MASTER_ADMIN_PASSCODE") ?? "";
+const FACULTY_PASSCODE = Deno.env.get("ADMIN_FACULTY_PASSCODE") ?? "";
+const COORD_PASSCODE = Deno.env.get("ADMIN_COORD_PASSCODE") ?? "";
+
+// Canonical coordinator name (lowercased) -> assigned event slugs
+const COORDINATOR_EVENTS: Record<string, string[]> = {
+  "madhumithaa p": ["dynamix"],
+  "jifan jinersha j c": ["dynamix"],
+  "valliyammai pl": ["dynamix"],
+  "janarthanan g": ["tarang"],
+  "uma parvathi v": ["tarang"],
+  "gopika v": ["tarang"],
+  "venkateshwaran g s": ["groovex"],
+  "sri rajarajeswari p": ["groovex"],
+  "harsheta v": ["groovex"],
+  "basith": ["one-man-show"],
+  "akshay n": ["one-man-show"],
+  "shravan krisshna e": ["one-man-show"],
+  "lakshana": ["one-man-show"],
+  "sreemathi r pa": ["one-man-show"],
+  "hariharan": ["unvoiced"],
+  "yogeshwaran": ["unvoiced"],
+  "shrimathi v": ["unvoiced"],
+  "janani g m": ["unvoiced"],
+  "jeya pradeepa": ["unvoiced"],
+  "yogalakshmi m": ["unvoiced"],
+  "mukesh m": ["taletrix"],
+  "nishalee": ["taletrix"],
+  "dharshini p": ["taletrix"],
+  "dinesh kumaran k": ["taletrix"],
+  "hasvani k": ["taletrix"],
+  "vennila p": ["face-painting"],
+  "manasha s": ["face-painting"],
+  "rakshith manimaran": ["3-pic-story"],
+  "hariraghavi s": ["3-pic-story"],
+  "k. kiran kishore": ["movie-verse"],
+  "shravandhika j": ["wall-painting"],
+  "nagarani p b": ["wall-painting"],
+  "sundar srinath k": ["symmetry"],
+  "abilash s": ["symmetry"],
+  "harivardhan s": ["frame-by-frame"],
+  "angel s s": ["frame-by-frame"],
+  "shrinidhi a c": ["frame-by-frame"],
+  "mohammed sameer": ["paper-dressing"],
+  "sakira banu r": ["paper-dressing"],
+  "a. abirami": ["the-literary-escape-room"],
+  "aswin preethi p s": ["the-literary-escape-room"],
+  "naveen kumar a k": ["the-literary-escape-room"],
+  "sriram r v s": ["the-literary-escape-room"],
+  "kayalvizhi m": ["கவிப்போமா"],
+  "dharani": ["கவிப்போமா"],
+  "sai harshavardhan v": ["the-word-rush"],
+  "shamili r": ["the-word-rush"],
+  "vishwaa v t": ["the-word-rush"],
+  "poodharshana s": ["the-word-rush"],
+  "venu prasath m": ["சொற்போர்"],
+  "அறிவானந்தபாண்டியன் அ": ["சொற்போர்"],
+  "gopika r": ["தமிழோடு விளையாடு"],
+  "baladharshini": ["தமிழோடு விளையாடு"],
+  "rithiyga s": ["think-like-eleven"],
+  "praveen kumar r": ["think-like-eleven"],
+  "shashika s s": ["think-like-eleven"],
+  "prakatheswar a": ["connect-x"],
+  "meghaa k v": ["connect-x"],
+  "mohit b": ["connect-x"],
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, "Content-Type": "application/json" },
+  });
+}
+
+function norm(s: string): string {
+  return s.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!supabaseUrl || !serviceKey) {
+    return json({ ok: false, error: "Server configuration missing" }, 500);
+  }
+
+  const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+  const payload = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const action = String(payload.action ?? "");
+  const token = req.headers.get("x-traces-token")?.trim() ?? "";
+
+  async function requireSession(allowed?: Role[]): Promise<SessionRow | null> {
+    if (!token) return null;
+    const { data } = await db
+      .from("app_sessions")
+      .select("*")
+      .eq("token", token)
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
+    if (!data) return null;
+    const session = data as SessionRow;
+    if (allowed && !allowed.includes(session.role)) return null;
+    return session;
+  }
+
+  // --- Public Endpoints ---
+  if (action === "public_participant_count") {
+    const { count, error } = await db
+      .from("participants")
+      .select("*", { count: "exact", head: true });
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, count: count ?? 0 });
+  }
+
+  if (action === "public_published_results") {
+    const { data, error } = await db
+      .from("event_results")
+      .select("event_slug,published,entries,updated_by,updated_at,published_at")
+      .eq("published", true);
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, results: data ?? [] });
+  }
+
+  if (action === "admin_login") {
+    const role = String(payload.role ?? "") as Role;
+    const rawName = String(payload.name ?? "").trim().replace(/\s+/g, " ");
+    const passcode = String(payload.passcode ?? "").trim();
+    if (!rawName || !passcode) return json({ ok: false, error: "Credentials required" }, 400);
+
+    let resolvedRole: Role = role;
+    let assigned: string[] = [];
+
+    if ((role === "Faculty" || role === "Admin") && rawName.toLowerCase() === MASTER_ADMIN_ID) {
+      if (!MASTER_ADMIN_PASSCODE || passcode !== MASTER_ADMIN_PASSCODE) {
+        return json({ ok: false, error: "Invalid Admin password." }, 401);
+      }
+      resolvedRole = "Admin";
+    } else if (role === "Faculty") {
+      if (!FACULTY_PASSCODE || passcode.toLowerCase() !== FACULTY_PASSCODE.toLowerCase()) {
+        return json({ ok: false, error: "Invalid Faculty password." }, 401);
+      }
+    } else if (role === "Coordinator") {
+      if (!COORD_PASSCODE || passcode.toLowerCase() !== COORD_PASSCODE.toLowerCase()) {
+        return json({ ok: false, error: "Invalid Coordinator password." }, 401);
+      }
+      const events = COORDINATOR_EVENTS[norm(rawName)];
+      if (!events || events.length === 0) {
+        return json({ ok: false, error: "Coordinator not assigned to any event." }, 403);
+      }
+      assigned = events;
+    } else {
+      return json({ ok: false, error: "Unsupported role" }, 400);
+    }
+
+    const newToken = crypto.randomUUID() + "-" + crypto.randomUUID();
+    const { error } = await db.from("app_sessions").insert({
+      token: newToken,
+      role: resolvedRole,
+      actor_id: rawName,
+      actor_name: rawName,
+      assigned_events: assigned,
+    });
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({
+      ok: true,
+      token: newToken,
+      session: { name: rawName, role: resolvedRole, assignedEvents: assigned, loggedInAt: new Date().toISOString() },
+    });
+  }
+
+  if (action === "participant_login") {
+    const pid = String(payload.participantId ?? "").trim().toUpperCase();
+    const dob = String(payload.dob ?? "").trim();
+    if (!pid || !dob) return json({ ok: false, error: "Participant ID and DOB required" }, 400);
+    const { data } = await db
+      .from("participants")
+      .select("*")
+      .eq("participant_id", pid)
+      .maybeSingle();
+    if (!data || (data.dob && String(data.dob).trim() !== dob)) {
+      return json({ ok: false, error: "Invalid Participant ID or Date of Birth." }, 401);
+    }
+    const newToken = crypto.randomUUID() + "-" + crypto.randomUUID();
+    await db.from("app_sessions").insert({
+      token: newToken,
+      role: "Participant",
+      actor_id: pid,
+      actor_name: String(data.full_name ?? pid),
+      assigned_events: [],
+    });
+    return json({ ok: true, token: newToken, participant: data });
+  }
+
+  if (action === "logout") {
+    if (token) await db.from("app_sessions").delete().eq("token", token);
+    return json({ ok: true });
+  }
+
+  // --- Participant Endpoints (Self-Record Only) ---
+  if (action === "participant_read_self") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const { data } = await db
+      .from("participants")
+      .select("*")
+      .eq("participant_id", session.actor_id)
+      .maybeSingle();
+    return json({ ok: true, participant: data ?? null });
+  }
+
+  if (action === "participant_save_solo") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const { data: existing } = await db
+      .from("participants")
+      .select("is_locked")
+      .eq("participant_id", session.actor_id)
+      .maybeSingle();
+    if (existing?.is_locked) {
+      return json({ ok: false, error: "Solo missions are already locked." }, 403);
+    }
+    const selected = Array.isArray(payload.selectedEvents) ? payload.selectedEvents : [];
+    const lock = Boolean(payload.lock);
+    const { data, error } = await db
+      .from("participants")
+      .update({
+        selected_events: selected,
+        is_locked: lock,
+        locked_at: lock ? new Date().toISOString() : null,
+      })
+      .eq("participant_id", session.actor_id)
+      .select("*")
+      .single();
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, participant: data });
+  }
+
+  // --- Coordinator / Faculty / Admin Scoring & Management ---
+  if (action === "scores_list") {
+    const session = await requireSession(["Admin", "Faculty", "Coordinator"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    let q = db.from("event_results").select("*");
+    if (session.role === "Coordinator") {
+      q = q.in("event_slug", session.assigned_events);
+    }
+    const { data, error } = await q;
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, results: data ?? [] });
+  }
+
+  if (action === "scores_upsert") {
+    const session = await requireSession(["Admin", "Faculty", "Coordinator"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const eventSlug = String(payload.eventSlug ?? "");
+    const publish = Boolean(payload.published);
+    const entries = Array.isArray(payload.entries) ? payload.entries : [];
+
+    if (publish && entries.some((e) => String((e as { teamName?: string })?.teamName ?? "").trim().toUpperCase().startsWith("TEST_"))) {
+      return json({ ok: false, error: "Dummy TEST_ entries cannot be published to live Results." }, 400);
+    }
+
+    if (session.role === "Coordinator") {
+      if (!session.assigned_events.includes(eventSlug)) {
+        return json({ ok: false, error: "Forbidden: event not assigned to coordinator." }, 403);
+      }
+      const { data: current } = await db
+        .from("event_results")
+        .select("published")
+        .eq("event_slug", eventSlug)
+        .maybeSingle();
+      if (current?.published) {
+        return json({ ok: false, error: "Published scores are locked for Coordinators." }, 403);
+      }
+    }
+
+    const now = new Date().toISOString();
+    const { data, error } = await db
+      .from("event_results")
+      .upsert(
+        {
+          event_slug: eventSlug,
+          published: publish,
+          entries,
+          updated_by: `${session.actor_name} (${session.role})`,
+          updated_at: now,
+          published_at: publish ? now : null,
+        },
+        { onConflict: "event_slug" }
+      )
+      .select("*")
+      .single();
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, sheet: data });
+  }
+
+  if (action === "admin_list_participants") {
+    const session = await requireSession(["Admin", "Faculty", "Coordinator"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const limit = Math.min(1000, Math.max(1, Number(payload.limit ?? 500)));
+    const offset = Math.max(0, Number(payload.offset ?? 0));
+    const { data, error } = await db
+      .from("participants")
+      .select(
+        "participant_id,full_name,dob,mobile,gender,college_name,department,year_of_study,team_name,team_members,sheet_event_titles,selected_events,is_locked,locked_at,accommodation_required,payment_status"
+      )
+      .order("college_name", { ascending: true })
+      .range(offset, offset + limit - 1);
+    if (error) return json({ ok: false, error: error.message }, 500);
+    const rows = (data ?? []) as Array<{ selected_events?: string[] }>;
+    if (session.role === "Coordinator") {
+      const allowed = new Set(session.assigned_events);
+      return json({
+        ok: true,
+        participants: rows.filter((r) => (r.selected_events ?? []).some((s) => allowed.has(s))),
+      });
+    }
+    return json({ ok: true, participants: rows });
+  }
+
+  if (action === "admin_list_teams") {
+    const session = await requireSession(["Admin", "Faculty", "Coordinator"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const limit = Math.min(1000, Math.max(1, Number(payload.limit ?? 500)));
+    const offset = Math.max(0, Number(payload.offset ?? 0));
+    const { data, error } = await db
+      .from("teams")
+      .select(
+        "id,team_name,leader_id,college_name,selected_events,is_locked,locked_at,created_at,team_members(participant_id,full_name,department,year_of_study,role,added_at)"
+      )
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (error) return json({ ok: false, error: error.message }, 500);
+    const rows = (data ?? []) as Array<{ selected_events?: string[] }>;
+    if (session.role === "Coordinator") {
+      const allowed = new Set(session.assigned_events);
+      return json({
+        ok: true,
+        teams: rows.filter((t) => (t.selected_events ?? []).some((s) => allowed.has(s))),
+      });
+    }
+    return json({ ok: true, teams: rows });
+  }
+
+  // --- Participant Team Endpoints ---
+  if (action === "team_read_self") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const { data: mem } = await db
+      .from("team_members")
+      .select("team_id")
+      .eq("participant_id", session.actor_id)
+      .maybeSingle();
+    if (!mem?.team_id) return json({ ok: true, team: null });
+    const { data: team } = await db
+      .from("teams")
+      .select("*, team_members(*)")
+      .eq("id", mem.team_id)
+      .maybeSingle();
+    return json({ ok: true, team: team ?? null });
+  }
+
+  async function findTeamConflict(pid: string): Promise<string | null> {
+    const cleanPid = pid.trim().toUpperCase();
+    const [{ data: leadRows }, { data: memRows }] = await Promise.all([
+      db.from("teams").select("team_name").eq("leader_id", cleanPid).limit(1),
+      db.from("team_members").select("team_id").eq("participant_id", cleanPid).limit(1),
+    ]);
+    if (Array.isArray(leadRows) && leadRows.length > 0) {
+      return String(leadRows[0]?.team_name || "another team");
+    }
+    if (Array.isArray(memRows) && memRows.length > 0) {
+      const { data: teamRow } = await db
+        .from("teams")
+        .select("team_name")
+        .eq("id", memRows[0].team_id)
+        .maybeSingle();
+      return String(teamRow?.team_name || "another team");
+    }
+    return null;
+  }
+
+  async function syncTeamMembersOnParticipants(
+    teamId: string,
+    teamName: string,
+    members: Array<{ participant_id: string; full_name: string; department?: string | null; year_of_study?: string | null; role: string }>,
+    removedPid?: string
+  ) {
+    const summary = members.map((m) => ({
+      participantId: m.participant_id,
+      fullName: m.full_name,
+      department: m.department ?? undefined,
+      yearOfStudy: m.year_of_study ?? undefined,
+      role: m.role,
+    }));
+    const now = new Date().toISOString();
+    for (const m of members) {
+      await db
+        .from("participants")
+        .update({
+          team_id: teamId,
+          team_name: teamName,
+          team_role: m.role,
+          team_members: summary,
+          updated_at: now,
+        })
+        .eq("participant_id", m.participant_id);
+    }
+    if (removedPid) {
+      await db
+        .from("participants")
+        .update({
+          team_id: null,
+          team_name: null,
+          team_role: null,
+          team_members: [],
+          updated_at: now,
+        })
+        .eq("participant_id", removedPid.trim().toUpperCase());
+    }
+  }
+
+  if (action === "team_check_conflict") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const pid = String(payload.participantId ?? "").trim().toUpperCase();
+    if (!pid) return json({ ok: false, error: "Participant ID required" }, 400);
+    const conflictTeamName = await findTeamConflict(pid);
+    return json({ ok: true, conflictTeamName });
+  }
+
+  if (action === "team_create") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const teamName = String(payload.teamName ?? "").trim();
+    const collegeName = String(payload.collegeName ?? "").trim() || "Participating College";
+    const joinCode = String(payload.joinCode ?? "").trim().toUpperCase();
+    if (!teamName) return json({ ok: false, error: "Team name required" }, 400);
+
+    const rawMembers = Array.isArray(payload.members) ? payload.members : [];
+    const memberRows = rawMembers.length > 0
+      ? rawMembers.map((m: Record<string, unknown>) => ({
+          participant_id: String(m.participantId ?? "").trim().toUpperCase(),
+          full_name: String(m.fullName ?? "").trim() || String(m.participantId ?? "").trim().toUpperCase(),
+          department: m.department ? String(m.department) : null,
+          year_of_study: m.yearOfStudy ? String(m.yearOfStudy) : null,
+          role: String(m.participantId ?? "").trim().toUpperCase() === session.actor_id ? "leader" : "member",
+        }))
+      : [{
+          participant_id: session.actor_id,
+          full_name: session.actor_name,
+          department: null,
+          year_of_study: null,
+          role: "leader",
+        }];
+
+    for (const m of memberRows) {
+      const conflict = await findTeamConflict(m.participant_id);
+      if (conflict) {
+        return json({ ok: false, error: `${m.full_name} (${m.participant_id}) is already in team "${conflict}".` }, 409);
+      }
+    }
+
+    const insertRow: Record<string, unknown> = {
+      team_name: teamName,
+      college_name: collegeName,
+      leader_id: session.actor_id,
+      selected_events: [],
+      is_locked: false,
+    };
+    if (joinCode) insertRow.join_code = joinCode;
+
+    const { data: team, error } = await db
+      .from("teams")
+      .insert(insertRow)
+      .select("*")
+      .single();
+    if (error || !team) return json({ ok: false, error: error?.message ?? "Create failed" }, 400);
+
+    const { error: memErr } = await db.from("team_members").insert(
+      memberRows.map((m) => ({
+        team_id: team.id,
+        ...m,
+      }))
+    );
+    if (memErr) {
+      await db.from("teams").delete().eq("id", team.id);
+      return json({ ok: false, error: memErr.message ?? "Failed to add team members" }, 400);
+    }
+
+    await syncTeamMembersOnParticipants(String(team.id), teamName, memberRows);
+    return json({ ok: true, team, members: memberRows });
+  }
+
+  if (action === "team_add_member") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const teamId = String(payload.teamId ?? "").trim();
+    const m = (payload.member ?? {}) as Record<string, unknown>;
+    const pid = String(m.participantId ?? "").trim().toUpperCase();
+    if (!teamId || !pid) return json({ ok: false, error: "teamId and member required" }, 400);
+
+    const { data: team } = await db.from("teams").select("*").eq("id", teamId).maybeSingle();
+    if (!team) return json({ ok: false, error: "Team not found" }, 404);
+    if (team.leader_id !== session.actor_id) return json({ ok: false, error: "Only Team Leader can add members" }, 403);
+    if (team.is_locked) return json({ ok: false, error: "Team is locked" }, 403);
+
+    const conflict = await findTeamConflict(pid);
+    if (conflict) return json({ ok: false, error: `${pid} is already in team "${conflict}".` }, 409);
+
+    const newRow = {
+      team_id: teamId,
+      participant_id: pid,
+      full_name: String(m.fullName ?? "").trim() || pid,
+      department: m.department ? String(m.department) : null,
+      year_of_study: m.yearOfStudy ? String(m.yearOfStudy) : null,
+      role: "member",
+    };
+    const { error } = await db.from("team_members").insert(newRow);
+    if (error) return json({ ok: false, error: error.message }, 400);
+
+    const { data: allMembers } = await db.from("team_members").select("*").eq("team_id", teamId);
+    await syncTeamMembersOnParticipants(teamId, String(team.team_name), (allMembers ?? []) as Array<{ participant_id: string; full_name: string; department?: string | null; year_of_study?: string | null; role: string }>);
+    return json({ ok: true });
+  }
+
+  if (action === "team_remove_member") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const teamId = String(payload.teamId ?? "").trim();
+    const pid = String(payload.participantId ?? "").trim().toUpperCase();
+    if (!teamId || !pid) return json({ ok: false, error: "teamId and participantId required" }, 400);
+
+    const { data: team } = await db.from("teams").select("*").eq("id", teamId).maybeSingle();
+    if (!team) return json({ ok: false, error: "Team not found" }, 404);
+    if (team.leader_id !== session.actor_id) return json({ ok: false, error: "Only Team Leader can remove members" }, 403);
+    if (team.is_locked) return json({ ok: false, error: "Team is locked" }, 403);
+    if (pid === team.leader_id) return json({ ok: false, error: "Team Leader cannot be removed" }, 400);
+
+    const { error } = await db.from("team_members").delete().eq("team_id", teamId).eq("participant_id", pid);
+    if (error) return json({ ok: false, error: error.message }, 400);
+
+    const { data: allMembers } = await db.from("team_members").select("*").eq("team_id", teamId);
+    await syncTeamMembersOnParticipants(teamId, String(team.team_name), (allMembers ?? []) as Array<{ participant_id: string; full_name: string; department?: string | null; year_of_study?: string | null; role: string }>, pid);
+    return json({ ok: true });
+  }
+
+  if (action === "team_rename") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const teamId = String(payload.teamId ?? "").trim();
+    const teamName = String(payload.teamName ?? "").trim();
+    if (!teamId || !teamName) return json({ ok: false, error: "teamId and teamName required" }, 400);
+
+    const { data: team } = await db.from("teams").select("*").eq("id", teamId).maybeSingle();
+    if (!team) return json({ ok: false, error: "Team not found" }, 404);
+    if (team.leader_id !== session.actor_id) return json({ ok: false, error: "Only Team Leader can rename team" }, 403);
+    if (team.is_locked) return json({ ok: false, error: "Team is locked" }, 403);
+
+    const { error } = await db.from("teams").update({ team_name: teamName, updated_at: new Date().toISOString() }).eq("id", teamId);
+    if (error) return json({ ok: false, error: error.message }, 400);
+
+    const { data: allMembers } = await db.from("team_members").select("*").eq("team_id", teamId);
+    await syncTeamMembersOnParticipants(teamId, teamName, (allMembers ?? []) as Array<{ participant_id: string; full_name: string; department?: string | null; year_of_study?: string | null; role: string }>);
+    return json({ ok: true });
+  }
+
+  if (action === "team_join") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const joinCode = String(payload.joinCode ?? "").trim().toUpperCase();
+    const { data: team } = await db.from("teams").select("*").eq("join_code", joinCode).maybeSingle();
+    if (!team) return json({ ok: false, error: "Invalid join code." }, 404);
+    if (team.is_locked) return json({ ok: false, error: "Team is already locked." }, 403);
+    const { error } = await db.from("team_members").insert({
+      team_id: team.id,
+      participant_id: session.actor_id,
+      full_name: session.actor_name,
+      role: "member",
+    });
+    if (error) return json({ ok: false, error: error.message }, 400);
+    return json({ ok: true, team });
+  }
+
+  if (action === "team_update_events" || action === "team_lock") {
+    const session = await requireSession(["Participant"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const teamId = String(payload.teamId ?? "");
+    const { data: team } = await db.from("teams").select("*").eq("id", teamId).maybeSingle();
+    if (!team || String(team.leader_id).toUpperCase() !== session.actor_id) {
+      return json({ ok: false, error: "Only Team Leader can modify team events." }, 403);
+    }
+    if (team.is_locked) return json({ ok: false, error: "Team cart is locked." }, 403);
+    const patch =
+      action === "team_lock"
+        ? { is_locked: true }
+        : { selected_events: Array.isArray(payload.selectedEvents) ? payload.selectedEvents : [] };
+    const { data: updated, error } = await db
+      .from("teams")
+      .update(patch)
+      .eq("id", teamId)
+      .select("*")
+      .single();
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, team: updated });
+  }
+
+  // --- Master Admin Exclusive Operations ---
+  if (action === "admin_save_participant") {
+    const session = await requireSession(["Admin"]);
+    if (!session) return json({ ok: false, error: "Master Admin access required" }, 403);
+    const pid = String(payload.participantId ?? "").trim().toUpperCase();
+    const { data, error } = await db
+      .from("participants")
+      .update(payload.patch as Record<string, unknown>)
+      .eq("participant_id", pid)
+      .select("*")
+      .single();
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, participant: data });
+  }
+
+  if (action === "admin_update_team") {
+    const session = await requireSession(["Admin"]);
+    if (!session) return json({ ok: false, error: "Master Admin access required" }, 403);
+    const teamId = String(payload.teamId ?? "");
+    const { data, error } = await db
+      .from("teams")
+      .update(payload.patch as Record<string, unknown>)
+      .eq("id", teamId)
+      .select("*")
+      .single();
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, team: data });
+  }
+
+  if (action === "admin_disband_team") {
+    const session = await requireSession(["Admin"]);
+    if (!session) return json({ ok: false, error: "Master Admin access required" }, 403);
+    const teamId = String(payload.teamId ?? "");
+    await db.from("team_members").delete().eq("team_id", teamId);
+    const { error } = await db.from("teams").delete().eq("id", teamId);
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true });
+  }
+
+  if (action === "audit_list") {
+    const session = await requireSession(["Admin"]);
+    if (!session) return json({ ok: false, error: "Master Admin access required" }, 403);
+    const { data, error } = await db
+      .from("audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, logs: data ?? [] });
+  }
+
+  if (action === "audit_append") {
+    const session = await requireSession(["Admin", "Faculty", "Coordinator"]);
+    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+    const { error } = await db.from("audit_logs").insert(payload.entry as Record<string, unknown>);
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true });
+  }
+
+  if (action === "admin_unlock_participant") {
+    const session = await requireSession(["Admin"]);
+    if (!session) return json({ ok: false, error: "Master Admin access required" }, 403);
+    const pid = String(payload.participantId ?? "").trim().toUpperCase();
+    const { data, error } = await db
+      .from("participants")
+      .update({ is_locked: false, locked_at: null })
+      .eq("participant_id", pid)
+      .select("*")
+      .single();
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, participant: data });
+  }
+
+  if (action === "admin_unlock_team") {
+    const session = await requireSession(["Admin"]);
+    if (!session) return json({ ok: false, error: "Master Admin access required" }, 403);
+    const teamId = String(payload.teamId ?? "");
+    const { data, error } = await db
+      .from("teams")
+      .update({ is_locked: false })
+      .eq("id", teamId)
+      .select("*")
+      .single();
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, team: data });
+  }
+
+  return json({ ok: false, error: "Unknown action" }, 400);
+});

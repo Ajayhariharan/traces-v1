@@ -6,17 +6,9 @@ import { eventsData } from "@/data/events";
 import { teamData } from "@/data/team";
 import { TeamConvergence } from "@/components/team/convergence/TeamConvergence";
 import { CardSpread, type SpreadCardItem } from "@/components/team/CardSpread";
+import { CleanTeamCard, type TeamEntry } from "@/components/team/CleanTeamCard";
 
 gsap.registerPlugin(ScrollTrigger);
-
-interface TeamEntry {
-  id: string;
-  name: string;
-  role: string;
-  subtitle: string;
-  photoUrl?: string;
-  phone?: string;
-}
 
 function SectionHeading({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
@@ -35,72 +27,6 @@ function SectionHeading({ title, subtitle }: { title: string; subtitle?: string 
         <div className="h-px flex-1 bg-gradient-to-l from-transparent to-[#D4B074]/75" />
       </div>
     </div>
-  );
-}
-
-function CleanTeamCard({ member, compact = false }: { member: TeamEntry; compact?: boolean }) {
-  const initials = member.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
-
-  return (
-    <article
-      className={`group relative mx-auto w-full ${
-        compact ? "max-w-[240px]" : "max-w-[290px]"
-      }`}
-    >
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-[#0b1316] shadow-[0_22px_52px_rgba(0,0,0,0.82)]">
-        {member.photoUrl ? (
-          <img
-            src={member.photoUrl}
-            alt={member.name}
-            loading="eager"
-            decoding="async"
-            className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,#1d2b2e_0%,#0a1114_100%)] text-[#D4B074]">
-            <span
-              className={`font-display font-bold tracking-widest opacity-85 ${
-                compact ? "text-3xl" : "text-5xl"
-              }`}
-            >
-              {initials}
-            </span>
-            <span className="mt-1.5 px-3 text-center font-mono-hud text-[9.5px] font-semibold tracking-[0.16em] text-[#6EE7B7]/80 uppercase">
-              {member.subtitle}
-            </span>
-          </div>
-        )}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"
-        />
-      </div>
-
-      <div className="mt-3 px-1 text-center">
-        <p
-          className={`break-words leading-snug font-display font-bold tracking-wide text-[#F2ECE1] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] ${
-            compact ? "text-sm" : "text-base sm:text-lg"
-          }`}
-        >
-          {member.name}
-        </p>
-        <p
-          className={`mt-0.5 break-words leading-relaxed font-mono-hud font-semibold tracking-[0.12em] text-[#D4B074] uppercase ${
-            compact ? "text-[9px]" : "text-[10px] sm:text-[11px]"
-          }`}
-        >
-          <span>{member.role}</span>
-          {member.subtitle && member.subtitle !== member.role ? (
-            <span className="block text-[#A1D0B5]">{member.subtitle}</span>
-          ) : null}
-        </p>
-      </div>
-    </article>
   );
 }
 
@@ -275,14 +201,33 @@ export function TeamPage() {
           },
         });
 
-        // Student Coordinators: hold -> pure Z-zoom past viewer
+        // Student Coordinators: hold -> side cards zoom straight forward while only center card crosses up over top
+        const studentCenterCard = studentLayerRef.current.querySelector<HTMLElement>("[data-student-center]");
         flyTl
           .to({}, { duration: 0.45 }, 0)
           .to(
             studentLayerRef.current,
-            { scale: 12, duration: 1.25, ease: "power3.in", force3D: true },
+            {
+              scale: 12,
+              duration: 1.25,
+              ease: "power3.in",
+              force3D: true,
+            },
             0.45
-          )
+          );
+        if (studentCenterCard) {
+          flyTl.to(
+            studentCenterCard,
+            {
+              y: "-120vh",
+              duration: 0.9,
+              ease: "power2.in",
+              force3D: true,
+            },
+            0.45
+          );
+        }
+        flyTl
           .set(studentLayerRef.current, { autoAlpha: 0 }, 1.72)
 
           // Faculty Coordinators: emerge smoothly from distance -> hold -> pure Z-zoom past viewer
@@ -575,8 +520,16 @@ export function TeamPage() {
           >
             <SectionHeading title="Student Coordinators" subtitle="Students in Charge" />
             <div className="mx-auto flex w-full max-w-5xl flex-nowrap items-start justify-center gap-3 sm:gap-10">
-              {studentCoords.map((member) => (
-                <div key={member.id} className="w-[calc((100%-1.5rem)/3)] min-w-0 max-w-[240px]">
+              {studentCoords.map((member, idx) => (
+                <div
+                  key={member.id}
+                  data-student-center={
+                    studentCoords.length >= 3 && idx === Math.floor(studentCoords.length / 2)
+                      ? "true"
+                      : undefined
+                  }
+                  className="w-[calc((100%-1.5rem)/3)] min-w-0 max-w-[240px]"
+                >
                   <CleanTeamCard member={member} compact={studentCoords.length >= 3} />
                 </div>
               ))}

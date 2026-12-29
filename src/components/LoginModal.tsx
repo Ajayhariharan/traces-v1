@@ -5,10 +5,11 @@ import { siteConfig } from "@/config/site";
 import {
   type AdminRole,
   type AdminSession,
-  authenticateAdmin,
+  authenticateAdminWithBackend,
   getCoordinatorAdminOptions,
   getFacultyAdminNames,
 } from "@/lib/scoresStore";
+import { callBackendApi, isProtectedBackendRequired, setApiToken } from "@/lib/backendApi";
 
 export interface TeamMemberSummary {
   participantId: string;
@@ -104,6 +105,15 @@ export function LoginModal({
         setError(json.error || "Details don't match");
         return;
       }
+      if (isProtectedBackendRequired()) {
+        const backendLogin = await callBackendApi<{ token?: string }>("participant_login", {
+          participantId: participantId.trim(),
+          dob: secret.trim(),
+        });
+        if (backendLogin.ok && backendLogin.data?.token) {
+          setApiToken(backendLogin.data.token);
+        }
+      }
       setParticipantId("");
       setSecret("");
       onAuthenticated(json.participant);
@@ -114,10 +124,10 @@ export function LoginModal({
     }
   };
 
-  const handleSubmitAdmin = (e: React.FormEvent) => {
+  const handleSubmitAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const result = authenticateAdmin(adminRole, adminName, adminPasscode);
+    const result = await authenticateAdminWithBackend(adminRole, adminName, adminPasscode);
     if (!result.ok) {
       setError(result.error);
       return;
