@@ -291,7 +291,8 @@ export function TeamPage() {
             id: "gaja-crew",
             trigger: eventsStageRef.current,
             start: "top top",
-            end: () => "+=" + Math.round(window.innerHeight * Math.max(1.5, eventEls.length * 0.9)),
+            end: () =>
+              "+=" + Math.round(window.innerHeight * Math.max(2.2, eventEls.length * 0.9 + 1.2)),
             pin: true,
             pinSpacing: true,
             scrub: true,
@@ -357,7 +358,60 @@ export function TeamPage() {
 
             flyTl.set(el, { autoAlpha: 0 }, exitAt + 1.18);
           } else {
-            flyTl.to({}, { duration: 0.4 }, isFirst ? 0.5 : start + 1.4);
+            const exitAt = isFirst ? 0.6 : start + 1.95;
+            const splitDist = typeof window !== "undefined" ? Math.max(420, window.innerWidth * 0.62) : 680;
+            if (!isFirst) flyTl.to({}, { duration: 0.55 }, start + 1.4);
+
+            if (heading) {
+              flyTl.to(
+                heading,
+                { y: -40, opacity: 0, duration: 0.85, ease: "power2.in", force3D: true },
+                exitAt
+              );
+            }
+
+            const mid = (cards.length - 1) / 2;
+            cards.forEach((card, cIdx) => {
+              const rel = cIdx - mid;
+              if (Math.abs(rel) < 0.01) {
+                flyTl.to(
+                  card,
+                  { y: -85, scale: 0.84, opacity: 0, duration: 1.0, ease: "power2.in", force3D: true },
+                  exitAt
+                );
+              } else {
+                const dir = rel < 0 ? -1 : 1;
+                flyTl.to(
+                  card,
+                  {
+                    x: dir * splitDist,
+                    rotate: dir * 10,
+                    opacity: 0,
+                    duration: 1.15,
+                    ease: "power2.in",
+                    force3D: true,
+                  },
+                  exitAt
+                );
+              }
+            });
+
+            flyTl.set(el, { autoAlpha: 0 }, exitAt + 1.18);
+
+            if (watermarkRef.current) {
+              flyTl.to(
+                watermarkRef.current,
+                {
+                  y: "-38vh",
+                  scale: 1.04,
+                  duration: 1.4,
+                  ease: "power2.out",
+                  force3D: true,
+                },
+                exitAt + 0.15
+              );
+            }
+            flyTl.to({}, { duration: 0.7 }, exitAt + 1.55);
           }
         });
       }
