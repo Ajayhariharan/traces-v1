@@ -7,6 +7,7 @@ const env = { SUPABASE_URL: "https://test.invalid", VITE_SUPABASE_ANON_KEY: "tes
 const row = {
   participant_id: "TEST001", full_name: "Test Participant", dob: "2001-04-03",
   college_name: "Test College", sheet_event_titles: ["Solo Singing"],
+  selected_events: ["solo-singing", "symmetry", "groovex"],
 };
 const input = { participantId: " test001 ", dob: "03/04/2001" };
 
@@ -19,6 +20,7 @@ test("login works without a Sheet and returns the app profile without DOB", asyn
   assert.equal(result.authenticated, true);
   assert.equal(result.participant.participantId, row.participant_id);
   assert.deepEqual(result.participant.eventTitles, row.sheet_event_titles);
+  assert.deepEqual(result.participant.selectedEvents, row.selected_events);
   assert.equal("dob" in result.participant, false);
   assert.equal(fetchMock.mock.callCount(), 1);
   const url = new URL(fetchMock.mock.calls[0].arguments[0]);

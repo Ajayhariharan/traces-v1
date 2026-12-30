@@ -15,29 +15,6 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
-const AUDIT_STORAGE_KEY = "traces_audit_logs_v1";
-export const AUDIT_LOGS_UPDATED_EVENT = "traces-audit-logs-updated";
-
-export function loadAuditLogs(): AuditLogEntry[] {
-  try {
-    const raw = window.localStorage.getItem(AUDIT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as AuditLogEntry[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveAuditLogs(logs: AuditLogEntry[]): void {
-  try {
-    window.localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(logs.slice(0, 500)));
-    window.dispatchEvent(new Event(AUDIT_LOGS_UPDATED_EVENT));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
 export async function recordAuditLog(input: {
   actorName: string;
   actorRole: string;
@@ -58,9 +35,6 @@ export async function recordAuditLog(input: {
     metadata: input.metadata ?? {},
     createdAt: new Date().toISOString(),
   };
-
-  const current = loadAuditLogs();
-  saveAuditLogs([entry, ...current]);
 
   if (getApiToken()) {
     const res = await callBackendApi("audit_append", {
@@ -96,7 +70,7 @@ export async function recordAuditLog(input: {
       console.warn("[TRACES AuditLog] Supabase insert failed:", error.message);
     }
   } catch {
-    // Local cache preserves entry
+    console.warn("Activity log could not be saved.");
   }
 }
 
@@ -127,13 +101,13 @@ export async function fetchAuditLogsFromSupabase(): Promise<AuditLogEntry[]> {
         metadata: row.metadata ?? {},
         createdAt: String(row.created_at),
       }));
-      saveAuditLogs(mapped);
+
       return mapped;
     }
   }
-  if (isProtectedBackendRequired()) return loadAuditLogs();
+  if (isProtectedBackendRequired()) throw new Error("Activity logs unavailable.");
   const supabase = getSupabaseClient();
-  if (!supabase) return loadAuditLogs();
+  if (!supabase) throw new Error("Activity logs unavailable.");
   try {
     const { data, error } = await supabase
       .from("audit_logs")
@@ -144,7 +118,7 @@ export async function fetchAuditLogsFromSupabase(): Promise<AuditLogEntry[]> {
       if (error) {
         console.warn("[TRACES AuditLog] Supabase fetch failed:", error.message);
       }
-      return loadAuditLogs();
+      throw new Error("Activity logs unavailable.");
     }
     const mapped: AuditLogEntry[] = (
       data as Array<{
@@ -169,9 +143,9 @@ export async function fetchAuditLogsFromSupabase(): Promise<AuditLogEntry[]> {
       metadata: r.metadata ?? {},
       createdAt: String(r.created_at),
     }));
-    saveAuditLogs(mapped);
+
     return mapped;
   } catch {
-    return loadAuditLogs();
+    throw new Error("Activity logs unavailable.");
   }
 }

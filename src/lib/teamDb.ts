@@ -32,53 +32,10 @@ export interface ResolvedParticipantInfo {
   yearOfStudy?: string;
 }
 
-const TEAM_CACHE_KEY = "traces_team_records_v1";
-export const TEAM_UPDATED_EVENT = "traces-team-updated";
-
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
     value.trim()
   );
-}
-
-function readTeamCache(): Record<string, TeamRecord> {
-  try {
-    const raw = window.localStorage.getItem(TEAM_CACHE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, TeamRecord>;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeTeamCache(map: Record<string, TeamRecord>): void {
-  try {
-    window.localStorage.setItem(TEAM_CACHE_KEY, JSON.stringify(map));
-    window.dispatchEvent(new Event(TEAM_UPDATED_EVENT));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function saveTeamToCache(team: TeamRecord): void {
-  const cache = readTeamCache();
-  cache[team.id] = team;
-  writeTeamCache(cache);
-}
-
-function findCachedTeamForParticipant(participantId: string): TeamRecord | null {
-  const pid = participantId.trim().toUpperCase();
-  const cache = readTeamCache();
-  for (const team of Object.values(cache)) {
-    if (
-      team.leaderId.toUpperCase() === pid ||
-      team.members.some((m) => m.participantId.toUpperCase() === pid)
-    ) {
-      return team;
-    }
-  }
-  return null;
 }
 
 export function isTeamEventSlug(slug: string): boolean {
@@ -127,8 +84,7 @@ async function checkParticipantTeamConflict(
   const supabase = getSupabaseClient();
 
   if (!supabase) {
-    const cached = findCachedTeamForParticipant(pid);
-    return { ok: true, conflictTeamName: cached ? cached.teamName : null };
+    return { ok: false, error: "Team membership unavailable." };
   }
 
   try {
@@ -266,7 +222,7 @@ async function syncParticipantTeamColumnsInSupabase(
 }
 
 /**
- * Fetch the active team for any participant (leader or member) from Supabase (with cache fallback).
+ * Fetch the active team for any participant (leader or member) from Supabase.
  */
 export async function fetchTeamForParticipant(
   participantId: string
@@ -300,48 +256,35 @@ export async function fetchTeamForParticipant(
       };
     }
   }
-  if (isProtectedBackendRequired()) {
-    return findCachedTeamForParticipant(pid);
+  if (getApiToken() || isProtectedBackendRequired()) {
+    throw new Error("Could not load your team.");
   }
   const supabase = getSupabaseClient();
   if (!supabase) {
-    return findCachedTeamForParticipant(pid);
+    throw new Error("Could not load your team.");
   }
 
   try {
-    const { data: memberRow } = await supabase
+    const { data: memberRow, error: memberError } = await supabase
       .from("team_members")
       .select("team_id")
       .eq("participant_id", pid)
       .maybeSingle();
 
+    if (memberError) throw memberError;
     let teamId = memberRow?.team_id as string | undefined;
 
     if (!teamId) {
-      const { data: leaderTeam } = await supabase
+      const { data: leaderTeam, error: leaderError } = await supabase
         .from("teams")
         .select("id")
         .eq("leader_id", pid)
         .maybeSingle();
+      if (leaderError) throw leaderError;
       teamId = leaderTeam?.id as string | undefined;
     }
 
-    if (!teamId) {
-      // Supabase is online and confirmed this participant is not in any team — clear stale cache
-      const cache = readTeamCache();
-      let changed = false;
-      for (const [id, t] of Object.entries(cache)) {
-        if (
-          t.leaderId.toUpperCase() === pid ||
-          t.members.some((m) => m.participantId.toUpperCase() === pid)
-        ) {
-          delete cache[id];
-          changed = true;
-        }
-      }
-      if (changed) writeTeamCache(cache);
-      return null;
-    }
+    if (!teamId) return null;
 
     const [{ data: teamRow }, { data: memberRows }] = await Promise.all([
       supabase.from("teams").select("*").eq("id", teamId).single(),
@@ -352,7 +295,7 @@ export async function fetchTeamForParticipant(
         .order("added_at", { ascending: true }),
     ]);
 
-    if (!teamRow) return findCachedTeamForParticipant(pid);
+    if (!teamRow || !memberRows) throw new Error("Could not load your team.");
 
     const members: TeamMemberRecord[] = Array.isArray(memberRows)
       ? memberRows.map((m) => ({
@@ -378,10 +321,9 @@ export async function fetchTeamForParticipant(
       members,
     };
 
-    saveTeamToCache(team);
     return team;
   } catch {
-    return findCachedTeamForParticipant(pid);
+    throw new Error("Could not load your team.");
   }
 }
 
@@ -399,7 +341,8 @@ export async function createTeamWithMembers(
   }
 
   const leaderId = leader.participantId.trim().toUpperCase();
-  const existing = await fetchTeamForParticipant(leaderId);
+  const existing = await fetchTeamForParticipant(leaderId).catch(() => undefined);
+  if (existing === undefined) return { ok: false, error: "Could not verify team membership." };
   if (existing) {
     return { ok: false, error: `You are already in team "${existing.teamName}".` };
   }
@@ -458,7 +401,6 @@ export async function createTeamWithMembers(
       isLocked: false,
       members: allMembers,
     };
-    saveTeamToCache(created);
     void recordAuditLog({
       actorName: `${leader.fullName} (${leaderId})`,
       actorRole: "Team Leader",
@@ -525,7 +467,6 @@ export async function createTeamWithMembers(
         isLocked: false,
         members: allMembers,
       };
-      saveTeamToCache(created);
       await syncParticipantTeamColumnsInSupabase(created);
       void recordAuditLog({
         actorName: `${leader.fullName} (${leaderId})`,
@@ -550,31 +491,7 @@ export async function createTeamWithMembers(
     }
   }
 
-  const localTeam: TeamRecord = {
-    id: `local-team-${Date.now()}`,
-    teamName: cleanName,
-    leaderId,
-    collegeName: leader.collegeName || "Participating College",
-    selectedEvents: [],
-    isLocked: false,
-    members: allMembers,
-  };
-  saveTeamToCache(localTeam);
-  void recordAuditLog({
-    actorName: `${leader.fullName} (${leaderId})`,
-    actorRole: "Team Leader",
-    action: "TEAM_CREATED",
-    category: "team",
-    targetLabel: `${cleanName} (${localTeam.id})`,
-    details: `Created team "${cleanName}" locally with ${allMembers.length} member(s).`,
-    metadata: {
-      teamId: localTeam.id,
-      teamName: cleanName,
-      leaderId,
-      memberIds: allMembers.map((m) => m.participantId),
-    },
-  });
-  return { ok: true, team: localTeam };
+  return { ok: false, error: "Supabase is unavailable. Could not create team." };
 }
 
 /**
@@ -621,7 +538,8 @@ export async function addMemberToTeam(
     return { ok: false, error: "Sign in as Team Leader to add teammates." };
   } else {
     const supabase = getSupabaseClient();
-    if (supabase && isUuid(team.id)) {
+    if (!supabase || !isUuid(team.id)) return { ok: false, error: "Team unavailable." };
+    {
       try {
         const { error } = await supabase.from("team_members").insert({
           team_id: team.id,
@@ -647,7 +565,6 @@ export async function addMemberToTeam(
     ...team,
     members: [...team.members, newMember],
   };
-  saveTeamToCache(updated);
   await syncParticipantTeamColumnsInSupabase(updated);
   void recordAuditLog({
     actorName: team.leaderId,
@@ -685,7 +602,8 @@ export async function removeMemberFromTeam(
     return { ok: false, error: "Sign in as Team Leader to remove teammates." };
   } else {
     const supabase = getSupabaseClient();
-    if (supabase && isUuid(team.id)) {
+    if (!supabase || !isUuid(team.id)) return { ok: false, error: "Team unavailable." };
+    {
       try {
         const { error } = await supabase
           .from("team_members")
@@ -708,7 +626,6 @@ export async function removeMemberFromTeam(
     ...team,
     members: team.members.filter((m) => m.participantId.toUpperCase() !== pid),
   };
-  saveTeamToCache(updated);
   await syncParticipantTeamColumnsInSupabase(updated, pid);
   void recordAuditLog({
     actorName: team.leaderId,
@@ -744,7 +661,8 @@ export async function renameTeam(
     return { ok: false, error: "Sign in as Team Leader to rename the team." };
   } else {
     const supabase = getSupabaseClient();
-    if (supabase && isUuid(team.id)) {
+    if (!supabase || !isUuid(team.id)) return { ok: false, error: "Team unavailable." };
+    {
       try {
         const { error } = await supabase
           .from("teams")
@@ -761,7 +679,6 @@ export async function renameTeam(
   }
 
   const updated: TeamRecord = { ...team, teamName: cleanName };
-  saveTeamToCache(updated);
   await syncParticipantTeamColumnsInSupabase(updated);
   void recordAuditLog({
     actorName: team.leaderId,
@@ -776,7 +693,7 @@ export async function renameTeam(
 }
 
 /**
- * Team Leader: update the team's selected team events in Supabase & cache.
+ * Team Leader: update the team's selected team events in Supabase.
  */
 export async function updateTeamSelectedEvents(
   team: TeamRecord,
@@ -784,7 +701,6 @@ export async function updateTeamSelectedEvents(
 ): Promise<TeamRecord> {
   const cleanSlugs = Array.from(new Set(teamEventSlugs.filter(isTeamEventSlug)));
   const updated: TeamRecord = { ...team, selectedEvents: cleanSlugs };
-  saveTeamToCache(updated);
 
   if (getApiToken() && isUuid(team.id)) {
     const res = await callBackendApi("team_update_events", {
@@ -793,23 +709,18 @@ export async function updateTeamSelectedEvents(
     });
     if (res.ok) return updated;
   }
-  if (isProtectedBackendRequired()) return updated;
+  if (getApiToken() || isProtectedBackendRequired()) throw new Error("Team update failed.");
 
   const supabase = getSupabaseClient();
   if (supabase && isUuid(team.id)) {
-    try {
-      await supabase
-        .from("teams")
-        .update({
+    const { data, error } = await supabase.from("teams").update({
           selected_events: cleanSlugs,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", team.id);
-    } catch {
-      // Cache still preserves changes
-    }
+      .eq("id", team.id).select("id").single();
+    if (!error && data) return updated;
   }
-  return updated;
+  throw new Error("Team update failed.");
 }
 
 /**
@@ -818,30 +729,24 @@ export async function updateTeamSelectedEvents(
 export async function lockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
   const now = new Date().toISOString();
   const updated: TeamRecord = { ...team, isLocked: true, lockedAt: now };
-  saveTeamToCache(updated);
 
   if (getApiToken() && isUuid(team.id)) {
     const res = await callBackendApi("team_lock", { teamId: team.id });
     if (res.ok) return updated;
   }
-  if (isProtectedBackendRequired()) return updated;
+  if (getApiToken() || isProtectedBackendRequired()) throw new Error("Team update failed.");
 
   const supabase = getSupabaseClient();
   if (supabase && isUuid(team.id)) {
-    try {
-      await supabase
-        .from("teams")
-        .update({
+    const { data, error } = await supabase.from("teams").update({
           is_locked: true,
           locked_at: now,
           updated_at: now,
         })
-        .eq("id", team.id);
-    } catch {
-      // Cache preserves lock
-    }
+      .eq("id", team.id).select("id").single();
+    if (!error && data) return updated;
   }
-  return updated;
+  throw new Error("Team update failed.");
 }
 
 /**
@@ -887,14 +792,6 @@ export async function disbandTeam(
     }
   }
 
-  const cache = readTeamCache();
-  const leaderUpper = team.leaderId.trim().toUpperCase();
-  for (const [id, t] of Object.entries(cache)) {
-    if (id === team.id || t.leaderId.trim().toUpperCase() === leaderUpper) {
-      delete cache[id];
-    }
-  }
-  writeTeamCache(cache);
   void recordAuditLog({
     actorName: team.leaderId,
     actorRole: "Team Leader",
@@ -916,34 +813,28 @@ export async function disbandTeam(
  */
 export async function unlockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
   const updated: TeamRecord = { ...team, isLocked: false, lockedAt: undefined };
-  saveTeamToCache(updated);
 
   if (getApiToken() && isUuid(team.id)) {
     const res = await callBackendApi("admin_unlock_team", { teamId: team.id });
     if (res.ok) return updated;
   }
-  if (isProtectedBackendRequired()) return updated;
+  if (getApiToken() || isProtectedBackendRequired()) throw new Error("Team update failed.");
 
   const supabase = getSupabaseClient();
   if (supabase && isUuid(team.id)) {
-    try {
-      await supabase
-        .from("teams")
-        .update({
+    const { data, error } = await supabase.from("teams").update({
           is_locked: false,
           locked_at: null,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", team.id);
-    } catch {
-      // Cache updated
-    }
+      .eq("id", team.id).select("id").single();
+    if (!error && data) return updated;
   }
-  return updated;
+  throw new Error("Team update failed.");
 }
 
 /**
- * Master Admin: fetch every team and its members from Supabase (with local cache fallback).
+ * Master Admin: fetch every team and its members from Supabase.
  */
 export async function fetchAllTeamsFromSupabase(): Promise<TeamRecord[]> {
   if (getApiToken()) {
@@ -972,12 +863,12 @@ export async function fetchAllTeamsFromSupabase(): Promise<TeamRecord[]> {
       }));
     }
   }
-  if (isProtectedBackendRequired()) {
-    return Object.values(readTeamCache());
+  if (getApiToken() || isProtectedBackendRequired()) {
+    throw new Error("Unable to load teams.");
   }
   const supabase = getSupabaseClient();
   if (!supabase) {
-    return Object.values(readTeamCache());
+    throw new Error("Unable to load teams.");
   }
 
   try {
@@ -987,14 +878,15 @@ export async function fetchAllTeamsFromSupabase(): Promise<TeamRecord[]> {
       .order("created_at", { ascending: false });
 
     if (teamErr || !Array.isArray(teamRows)) {
-      return Object.values(readTeamCache());
+      throw new Error("Unable to load teams.");
     }
 
-    const { data: memberRows } = await supabase
+    const { data: memberRows, error: memberError } = await supabase
       .from("team_members")
       .select("*")
       .order("added_at", { ascending: true });
 
+    if (memberError || !memberRows) throw new Error("Unable to load members.");
     const membersByTeam = new Map<string, TeamMemberRecord[]>();
     for (const m of (memberRows ?? []) as Array<Record<string, unknown>>) {
       const tid = String(m.team_id ?? "");
@@ -1030,134 +922,8 @@ export async function fetchAllTeamsFromSupabase(): Promise<TeamRecord[]> {
       };
     });
 
-    const nextCache: Record<string, TeamRecord> = {};
-    for (const t of result) nextCache[t.id] = t;
-
-    // Also synthesize teams from participants table if any team exists via team_members/team_name
-    // without a corresponding row in public.teams (e.g. legacy or Master Admin team-name edits).
-    const coveredPids = new Set<string>();
-    for (const t of result) {
-      for (const m of t.members) {
-        coveredPids.add(m.participantId.trim().toUpperCase());
-      }
-    }
-
-    try {
-      const { data: partRows } = await supabase
-        .from("participants")
-        .select("participant_id, full_name, college_name, department, year_of_study, team_id, team_name, team_members, selected_events, is_locked, locked_at");
-
-      if (Array.isArray(partRows)) {
-        const byTeamName = new Map<string, Array<Record<string, unknown>>>();
-        for (const p of partRows as Array<Record<string, unknown>>) {
-          const pid = String(p.participant_id ?? "").trim().toUpperCase();
-          if (!pid || coveredPids.has(pid)) continue;
-          const fullName = String(p.full_name ?? "").trim();
-          const tName = typeof p.team_name === "string" ? p.team_name.trim() : "";
-          const tMembers = Array.isArray(p.team_members) ? p.team_members : [];
-          const defaultSoloLabel = `${fullName} (${pid})`.toLowerCase();
-          if (tMembers.length > 1 || (tName && tName.toLowerCase() !== defaultSoloLabel)) {
-            const key = (tName || `team-${pid}`).toLowerCase();
-            const list = byTeamName.get(key) ?? [];
-            list.push(p);
-            byTeamName.set(key, list);
-          }
-        }
-
-        for (const [, rows] of byTeamName) {
-          const first = rows[0]!;
-          const firstPid = String(first.participant_id ?? "").trim().toUpperCase();
-          const teamName = String(first.team_name ?? "").trim() || `Team ${firstPid}`;
-          const synthId =
-            typeof first.team_id === "string" && first.team_id.trim()
-              ? first.team_id.trim()
-              : `synth-${teamName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-          const memberMap = new Map<string, TeamMemberRecord>();
-          for (const r of rows) {
-            const pid = String(r.participant_id ?? "").trim().toUpperCase();
-            memberMap.set(pid, {
-              participantId: pid,
-              fullName: String(r.full_name ?? "Participant"),
-              department: typeof r.department === "string" ? r.department : undefined,
-              yearOfStudy: typeof r.year_of_study === "string" ? r.year_of_study : undefined,
-              role: pid === firstPid ? "leader" : "member",
-            });
-            const rawMembers = Array.isArray(r.team_members) ? r.team_members : [];
-            for (const rm of rawMembers as Array<Record<string, unknown>>) {
-              const rpid = String(rm.participantId ?? rm.participant_id ?? "").trim().toUpperCase();
-              if (!rpid || memberMap.has(rpid)) continue;
-              memberMap.set(rpid, {
-                participantId: rpid,
-                fullName: String(rm.fullName ?? rm.full_name ?? "Participant"),
-                department: typeof rm.department === "string" ? rm.department : undefined,
-                yearOfStudy: typeof rm.yearOfStudy === "string" ? rm.yearOfStudy : undefined,
-                role: rm.role === "leader" ? "leader" : "member",
-              });
-            }
-          }
-          const teamEventsSet = new Set<string>();
-          for (const r of rows) {
-            const evs = Array.isArray(r.selected_events) ? r.selected_events : [];
-            for (const s of evs) {
-              const slug = String(s);
-              if (eventsData.some((e) => e.slug === slug && e.mode !== "solo")) {
-                teamEventsSet.add(slug);
-              }
-            }
-          }
-          const synthTeam: TeamRecord = {
-            id: synthId,
-            teamName,
-            leaderId: firstPid,
-            collegeName: String(first.college_name ?? "Participating College"),
-            selectedEvents: Array.from(teamEventsSet),
-            isLocked: rows.some((r) => Boolean(r.is_locked)),
-            lockedAt: typeof first.locked_at === "string" ? first.locked_at : undefined,
-            members: Array.from(memberMap.values()),
-          };
-          result.push(synthTeam);
-          nextCache[synthTeam.id] = synthTeam;
-        }
-      }
-    } catch {
-      // Ignore fallback error
-    }
-
-    // Deduplicate teams by normalized team name so multi-member teams never appear twice
-    const dedupedByName = new Map<string, TeamRecord>();
-    for (const t of result) {
-      const nameKey = t.teamName.trim().toLowerCase();
-      const existing = dedupedByName.get(nameKey);
-      if (!existing) {
-        dedupedByName.set(nameKey, t);
-        continue;
-      }
-      const memberMap = new Map<string, TeamMemberRecord>();
-      for (const m of [...existing.members, ...t.members]) {
-        const mpid = m.participantId.trim().toUpperCase();
-        const prev = memberMap.get(mpid);
-        if (!prev || (m.role === "leader" && prev.role !== "leader")) {
-          memberMap.set(mpid, { ...m, participantId: mpid });
-        }
-      }
-      const mergedEvents = Array.from(
-        new Set([...existing.selectedEvents, ...t.selectedEvents])
-      );
-      dedupedByName.set(nameKey, {
-        ...existing,
-        selectedEvents: mergedEvents,
-        isLocked: existing.isLocked || t.isLocked,
-        lockedAt: existing.lockedAt ?? t.lockedAt,
-        members: Array.from(memberMap.values()),
-      });
-    }
-
-    const finalTeams = Array.from(dedupedByName.values());
-    const finalCache: Record<string, TeamRecord> = {};
-    for (const t of finalTeams) finalCache[t.id] = t;
-    writeTeamCache(finalCache);
-    return finalTeams;
+    return result;
   } catch {
-    return Object.values(readTeamCache());
+    throw new Error("Unable to load teams.");
   }
 }

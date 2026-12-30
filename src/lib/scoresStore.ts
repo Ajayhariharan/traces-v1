@@ -12,6 +12,7 @@ export interface AdminSession {
   name: string;
   role: AdminRole;
   loggedInAt: string;
+  assignedEvents?: string[];
 }
 
 export interface TeamScoreEntry {
@@ -37,9 +38,7 @@ export interface EventScoreSheet {
 
 export type ScoreStoreMap = Record<string, EventScoreSheet>;
 
-const SCORES_STORAGE_KEY = "traces_scores_store_v1";
 const ADMIN_SESSION_KEY = "traces_admin_session_v1";
-export const SCORES_UPDATED_EVENT = "traces-scores-updated";
 
 export const RANK_POINTS: Record<1 | 2 | 3, number> = {
   1: 30,
@@ -178,6 +177,9 @@ export async function logoutBackendSession(): Promise<void> {
 
 export function getEventsForAdmin(admin: AdminSession): EventItem[] {
   if (admin.role === "Admin" || admin.role === "Faculty") return eventsData;
+  if (Array.isArray(admin.assignedEvents)) {
+    return eventsData.filter(ev => admin.assignedEvents!.includes(ev.slug));
+  }
   const target = normalizeAdminName(admin.name);
   return eventsData.filter((ev) =>
     ev.coordinators.some((c) => normalizeAdminName(c.name) === target)
@@ -239,69 +241,35 @@ export function writeAdminSession(session: AdminSession | null): void {
   }
 }
 
-export function loadScoreStore(): ScoreStoreMap {
-  try {
-    const raw = window.localStorage.getItem(SCORES_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as ScoreStoreMap;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
+// Only save edited sheets. Unrelated events may have been changed by other juries.
+export async function saveScoreStore(before: ScoreStoreMap, after: ScoreStoreMap): Promise<boolean> {
+  const changes = Object.entries(after).filter(([slug, sheet]) => before[slug] !== sheet).map(([, sheet]) => sheet);
+  for (const slug of Object.keys(before)) {
+    if (!after[slug]) changes.push({ eventSlug: slug, entries: [], published: false, updatedAt: new Date().toISOString() });
   }
-}
-
-export function saveScoreStore(store: ScoreStoreMap): void {
-  try {
-    window.localStorage.setItem(SCORES_STORAGE_KEY, JSON.stringify(store));
-    window.dispatchEvent(new Event(SCORES_UPDATED_EVENT));
-  } catch {
-    // Ignore storage errors
-  }
-  void pushScoreStoreToSupabase(store);
-}
-
-export async function pushScoreStoreToSupabase(store: ScoreStoreMap): Promise<void> {
   if (getApiToken()) {
-    for (const sheet of Object.values(store)) {
-      await callBackendApi("scores_upsert", {
-        eventSlug: sheet.eventSlug,
-        published: Boolean(sheet.published),
-        entries: sheet.entries ?? [],
+    for (const sheet of changes) {
+      const result = await callBackendApi("scores_upsert", {
+        eventSlug: sheet.eventSlug, published: sheet.published, entries: sheet.entries,
       });
+      if (!result.ok) return false;
     }
-    return;
+    return true;
   }
-  if (isProtectedBackendRequired()) return;
+  if (isProtectedBackendRequired()) return false;
   const supabase = getSupabaseClient();
-  if (!supabase) return;
-  const rows = Object.values(store).map((sheet) => ({
-    event_slug: sheet.eventSlug,
-    published: Boolean(sheet.published),
-    entries: sheet.entries ?? [],
-    updated_by: sheet.updatedBy ?? null,
-    updated_at: sheet.updatedAt || new Date().toISOString(),
+  if (!supabase) return false;
+  const rows = changes.map(sheet => ({
+    event_slug: sheet.eventSlug, published: Boolean(sheet.published), entries: sheet.entries,
+    updated_by: sheet.updatedBy ?? null, updated_at: sheet.updatedAt || new Date().toISOString(),
     published_at: sheet.publishedAt ?? null,
   }));
-  if (rows.length === 0) return;
-  try {
-    await supabase.from("event_results").upsert(rows, { onConflict: "event_slug" });
-  } catch {
-    // Graceful fallback to localStorage
-  }
+  if (!rows.length) return true;
+  const { data, error } = await supabase.from("event_results").upsert(rows, { onConflict: "event_slug" }).select("event_slug");
+  return !error && data?.length === rows.length;
 }
 
-let lastScoreSyncAt = 0;
-let inFlightScoreSync: Promise<ScoreStoreMap | null> | null = null;
-const SCORE_SYNC_TTL_MS = 30_000;
-
-export async function syncScoresFromSupabase(force = false): Promise<ScoreStoreMap | null> {
-  const now = Date.now();
-  if (!force && inFlightScoreSync) return inFlightScoreSync;
-  if (!force && now - lastScoreSyncAt < SCORE_SYNC_TTL_MS) {
-    return loadScoreStore();
-  }
-
-  const run = (async () => {
+export async function syncScoresFromSupabase(assigned?: Set<string>): Promise<ScoreStoreMap | null> {
   type ScoreRow = {
     event_slug: string;
     published: boolean;
@@ -310,31 +278,24 @@ export async function syncScoresFromSupabase(force = false): Promise<ScoreStoreM
     updated_at?: string | null;
     published_at?: string | null;
   };
-  const token = getApiToken();
-  const apiRes = await callBackendApi<{ results?: ScoreRow[] }>(
-    token ? "scores_list" : "public_published_results"
-  );
-
-  let rows: ScoreRow[] | null =
-    apiRes.ok && Array.isArray(apiRes.data?.results) ? apiRes.data.results : null;
-
-  if (!rows) {
-    const supabase = getSupabaseClient();
-    if (!supabase) return null;
-    try {
-      const { data, error } = await supabase.from("event_results").select("*");
-      if (error || !Array.isArray(data)) return null;
-      rows = data as ScoreRow[];
-    } catch {
-      return null;
-    }
+  let rows: ScoreRow[];
+  if (isProtectedBackendRequired() || getApiToken()) {
+    const result = await callBackendApi<{ results?: ScoreRow[] }>(
+      assigned ? "scores_list" : "public_published_results"
+    );
+    if (!result.ok || !Array.isArray(result.data?.results)) return null;
+    rows = result.data.results;
+  } else {
+    const db = getSupabaseClient();
+    if (!db) return null;
+    const query = db.from("event_results").select("*");
+    const { data, error } = await (assigned ? query.in("event_slug", [...assigned]) : query.eq("published", true));
+    if (error || !Array.isArray(data)) return null;
+    rows = data;
   }
-
-  if (!rows) return null;
-  const local = loadScoreStore();
-  const merged: ScoreStoreMap = { ...local };
+  const merged: ScoreStoreMap = {};
   for (const row of rows) {
-    if (!row.event_slug) continue;
+    if (!row.event_slug || (assigned ? !assigned.has(row.event_slug) : !row.published)) continue;
     merged[row.event_slug] = {
       eventSlug: row.event_slug,
       published: Boolean(row.published),
@@ -344,18 +305,7 @@ export async function syncScoresFromSupabase(force = false): Promise<ScoreStoreM
       publishedAt: row.published_at ?? undefined,
     };
   }
-  window.localStorage.setItem(SCORES_STORAGE_KEY, JSON.stringify(merged));
-  window.dispatchEvent(new Event(SCORES_UPDATED_EVENT));
-  lastScoreSyncAt = Date.now();
   return merged;
-  })();
-
-  inFlightScoreSync = run;
-  try {
-    return await run;
-  } finally {
-    inFlightScoreSync = null;
-  }
 }
 
 export function autoRankEntries(

@@ -211,12 +211,10 @@ export function Home({
   useEffect(() => {
     let active = true;
     const VISIT_FLAG = "traces_visitor_counted_v1";
-    const CACHE_KEY = "traces_visitor_count_cache_v1";
 
     const commitCount = (count: number, countedNow: boolean) => {
       try {
         if (countedNow) window.sessionStorage.setItem(VISIT_FLAG, "1");
-        window.localStorage.setItem(CACHE_KEY, String(count));
       } catch {
         // Ignore storage errors
       }
@@ -258,15 +256,7 @@ export function Home({
           return;
         }
       } catch {
-        // Fall through to cached count
-      }
-
-      // 3. Offline / unreachable fallback: show last known count (don't fake 1)
-      try {
-        const cached = Number(window.localStorage.getItem(CACHE_KEY) || "0");
-        if (cached > 0 && active) setVisitorCount(cached);
-      } catch {
-        // Leave as null ("—")
+        // Leave the count unavailable if both Supabase requests fail.
       }
     };
     void trackVisitor();
@@ -278,21 +268,7 @@ export function Home({
   useEffect(() => {
     let active = true;
     const loadCount = async () => {
-      let sheetCount = 0;
-      let sbCount = 0;
-      try {
-        const res = await fetch("/api/lookup", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "participant_count" }),
-        });
-        if (res.ok) {
-          const json = (await res.json().catch(() => ({}))) as { count?: number };
-          if (typeof json.count === "number") sheetCount = json.count;
-        }
-      } catch {
-        // Ignore
-      }
+      let sbCount: number | null = null;
       if (isProtectedBackendRequired()) {
         const apiCount = await callBackendApi<{ count?: number }>("public_participant_count");
         if (apiCount.ok && typeof apiCount.data?.count === "number") {
@@ -312,8 +288,7 @@ export function Home({
         }
       }
       if (active) {
-        const best = Math.max(sheetCount, sbCount);
-        setRegisteredCount(best);
+        setRegisteredCount(sbCount);
       }
     };
     void loadCount();

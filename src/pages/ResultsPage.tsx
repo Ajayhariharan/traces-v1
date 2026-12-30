@@ -8,10 +8,8 @@ import {
   type CollegeStanding,
   getCollegeLeaderboard,
   getPublishedEventResults,
-  loadScoreStore,
   type PublishedEventResult,
   RANK_POINTS,
-  SCORES_UPDATED_EVENT,
   type ScoreStoreMap,
   syncScoresFromSupabase,
 } from "@/lib/scoresStore";
@@ -32,7 +30,8 @@ export function ResultsPage({
   onGajaData?: (data: ResultsGajaData) => void;
 }) {
   const { collegeName } = companion;
-  const [store, setStore] = useState<ScoreStoreMap>(() => loadScoreStore());
+  const [store, setStore] = useState<ScoreStoreMap>({});
+  const [unavailable, setUnavailable] = useState(false);
   const [demo, setDemo] = useState<Awaited<ReturnType<typeof loadSampleRounds>>>(null);
   const [demoError, setDemoError] = useState("");
   const [loadingDemo, setLoadingDemo] = useState(false);
@@ -54,23 +53,27 @@ export function ResultsPage({
   const sampling = !!demo;
   useEffect(() => {
     if (sampling) return;
+    let active = true;
     let busy = false;
     const refresh = async () => {
       if (busy || document.hidden) return;
       busy = true;
-      try { await syncScoresFromSupabase(); } finally { busy = false; }
+      const fresh = await syncScoresFromSupabase().catch(() => null);
+      busy = false;
+      if (active) {
+        setStore(fresh ?? {});
+        setUnavailable(!fresh);
+      }
     };
     void refresh();
     const timer = window.setInterval(refresh, 180000);
     document.addEventListener("visibilitychange", refresh);
-    const sync = () => setStore(loadScoreStore());
-    window.addEventListener(SCORES_UPDATED_EVENT, sync);
-    window.addEventListener("storage", sync);
+    window.addEventListener("focus", refresh);
     return () => {
+      active = false;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener(SCORES_UPDATED_EVENT, sync);
-      window.removeEventListener("storage", sync);
+      window.removeEventListener("focus", refresh);
     };
   }, [sampling]);
 
@@ -107,7 +110,7 @@ export function ResultsPage({
   return (
     <main className="min-h-screen w-full px-4 pt-24 pb-28 sm:px-8 lg:px-12">
       <div className="mx-auto w-full max-w-6xl space-y-6">
-        {/* Hero Standings Banner */}
+        {unavailable && !sampling && <p role="alert">Unable to load published results from Supabase.</p>}
         <section className="profile-celtic-card p-6 text-center sm:p-10">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#D4B074]/55 bg-[#0f6b56]/20 text-[#FFD166]">
             <Trophy className="h-7 w-7" />

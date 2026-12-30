@@ -14,22 +14,17 @@ import { Sidebar } from "@/components/Sidebar";
 import { BifrostEnvironment } from "@/components/visual/BifrostEnvironment";
 import { visualConfig } from "@/config/visual";
 import type { EventItem } from "@/data/events";
-import { getLockedParticipantRecord } from "@/lib/localDb";
 import {
   findClashingMission,
   formatTimeRange,
-  getMissionStorageKey,
-  readStoredMissionSlugs,
   seedRegisteredMissionSlugs,
 } from "@/lib/missionSchedule";
-import { getSupabaseClient } from "@/lib/supabase";
-import { callBackendApi, getApiToken, isProtectedBackendRequired } from "@/lib/backendApi";
+import { useSoloMissions } from "@/lib/useSoloMissions";
 import {
   fetchTeamForParticipant,
   isSoloEventSlug,
   isTeamEventSlug,
   mergeSoloAndTeamSlugs,
-  TEAM_UPDATED_EVENT,
   type TeamRecord,
   updateTeamSelectedEvents,
 } from "@/lib/teamDb";
@@ -85,12 +80,12 @@ const PAGE_TITLES: Partial<Record<PageRoute, string>> = {
   admin: "Admin Portal",
 };
 
-function readStoredParticipant(): LoggedInParticipant | null {
+function readStoredParticipant(): string | null {
   try {
     const raw = window.sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as LoggedInParticipant;
-    return parsed?.participantId ? parsed : null;
+    return parsed?.participantId || null;
   } catch {
     return null;
   }
@@ -116,14 +111,12 @@ export default function App() {
   const [adminSession, setAdminSession] = useState<AdminSession | null>(() => readAdminSession());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventPreset, setEventPreset] = useState<EventFilterPreset>({});
-  const [participant, setParticipant] = useState<LoggedInParticipant | null>(() =>
+  const [participantId, setParticipantId] = useState<string | null>(() =>
     readStoredParticipant()
   );
   const [team, setTeam] = useState<TeamRecord | null>(null);
-  const [personalMissionSlugs, setPersonalMissionSlugs] = useState<string[]>(() => {
-    const p = readStoredParticipant();
-    return p ? readStoredMissionSlugs(p.participantId, p.eventTitles) : [];
-  });
+  const { participant, solo: personalMissionSlugs, changeSolo, status: missionStatus, retry } = useSoloMissions(participantId, team);
+  const missionsLoading = missionStatus !== "ready" && missionStatus !== "saveError";
   const [page, setPage] = useState<PageRoute>(() => {
     return pathToRoute(window.location.pathname);
   });
@@ -220,59 +213,24 @@ export default function App() {
 
   const selectedMissionSlugs = mergeSoloAndTeamSlugs(personalMissionSlugs, team);
 
+  const [teamError, setTeamError] = useState(false);
   useEffect(() => {
+    let active = true;
+    setTeamError(false);
     if (!participant) {
       setTeam(null);
       return;
     }
-    let active = true;
-    const loadTeam = () => {
-      void fetchTeamForParticipant(participant.participantId).then((loaded) => {
-        if (active) setTeam(loaded);
-      });
-    };
-    loadTeam();
-    const onFocus = () => loadTeam();
-    window.addEventListener("focus", onFocus);
-    window.addEventListener(TEAM_UPDATED_EVENT, onFocus);
-    return () => {
-      active = false;
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener(TEAM_UPDATED_EVENT, onFocus);
-    };
+    void fetchTeamForParticipant(participant.participantId).then(loaded => {
+      if (active) setTeam(loaded);
+    }).catch(() => {
+      if (active) {
+        setTeam(null);
+        setTeamError(true);
+      }
+    });
+    return () => { active = false; };
   }, [participant]);
-
-  useEffect(() => {
-    if (!participant) return;
-    const soloOnly = personalMissionSlugs.filter(isSoloEventSlug);
-    try {
-      window.localStorage.setItem(
-        getMissionStorageKey(participant.participantId),
-        JSON.stringify(soloOnly)
-      );
-    } catch {
-      // Ignore storage errors
-    }
-    const merged = mergeSoloAndTeamSlugs(soloOnly, team);
-    if (getApiToken()) {
-      void callBackendApi("participant_save_solo", {
-        selectedEvents: merged,
-        lock: false,
-      });
-      return;
-    }
-    if (isProtectedBackendRequired()) return;
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      void supabase
-        .from("participants")
-        .update({
-          selected_events: merged,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("participant_id", participant.participantId.trim().toUpperCase());
-    }
-  }, [participant, personalMissionSlugs, team]);
 
   const handleToggleMission = useCallback(
     (ev: EventItem): { ok: boolean; error?: string } => {
@@ -301,7 +259,7 @@ export default function App() {
         const currentTeamSlugs = team.selectedEvents.filter(isTeamEventSlug);
         if (currentTeamSlugs.includes(ev.slug)) {
           const nextSlugs = currentTeamSlugs.filter((s) => s !== ev.slug);
-          void updateTeamSelectedEvents(team, nextSlugs).then(setTeam);
+          void updateTeamSelectedEvents(team, nextSlugs).then(setTeam).catch(() => setTeamError(true));
           return { ok: true };
         }
         const clash = findClashingMission(ev, selectedMissionSlugs);
@@ -312,12 +270,14 @@ export default function App() {
           };
         }
         const nextSlugs = [...currentTeamSlugs, ev.slug];
-        void updateTeamSelectedEvents(team, nextSlugs).then(setTeam);
+        void updateTeamSelectedEvents(team, nextSlugs).then(setTeam).catch(() => setTeamError(true));
         return { ok: true };
       }
 
+      if (!participant) return { ok: false, error: "Sign in to select missions." };
+      if (missionsLoading) return { ok: false, error: "Wait for your saved missions to load." };
       // Solo event: current logged-in user only
-      if (participant && getLockedParticipantRecord(participant.participantId)) {
+      if (participant?.isLocked) {
         return {
           ok: false,
           error: "Your solo missions are already confirmed & locked. No further solo changes or additions are allowed.",
@@ -325,7 +285,7 @@ export default function App() {
       }
       const currentSoloSlugs = personalMissionSlugs.filter(isSoloEventSlug);
       if (currentSoloSlugs.includes(ev.slug)) {
-        setPersonalMissionSlugs((prev) => prev.filter((s) => s !== ev.slug));
+        changeSolo(currentSoloSlugs.filter((s) => s !== ev.slug));
         return { ok: true };
       }
       const clash = findClashingMission(ev, selectedMissionSlugs);
@@ -335,10 +295,10 @@ export default function App() {
           error: `Cannot add "${ev.title}" — overlaps with "${clash.title}" (Day ${clash.day}, ${formatTimeRange(clash)}).`,
         };
       }
-      setPersonalMissionSlugs((prev) => [...prev.filter(isSoloEventSlug), ev.slug]);
+      changeSolo([...currentSoloSlugs, ev.slug]);
       return { ok: true };
     },
-    [participant, team, isTeamLeader, personalMissionSlugs, selectedMissionSlugs]
+    [participant, team, isTeamLeader, personalMissionSlugs, selectedMissionSlugs, changeSolo, missionsLoading]
   );
 
   const handleRemoveMission = useCallback(
@@ -346,62 +306,30 @@ export default function App() {
       if (isTeamEventSlug(slug)) {
         if (!team || !isTeamLeader || team.isLocked) return;
         const nextSlugs = team.selectedEvents.filter((s) => s !== slug);
-        void updateTeamSelectedEvents(team, nextSlugs).then(setTeam);
+        void updateTeamSelectedEvents(team, nextSlugs).then(setTeam).catch(() => setTeamError(true));
         return;
       }
-      if (participant && getLockedParticipantRecord(participant.participantId)) return;
-      setPersonalMissionSlugs((prev) => prev.filter((s) => s !== slug));
+      if (participant?.isLocked) return;
+      changeSolo(personalMissionSlugs.filter((s) => s !== slug));
     },
-    [participant, team, isTeamLeader]
+    [participant, team, isTeamLeader, personalMissionSlugs, changeSolo]
   );
 
   const handleResetMissions = useCallback(() => {
     if (!participant) return;
-    if (getLockedParticipantRecord(participant.participantId)) return;
+    if (participant.isLocked) return;
     const seededSolo = seedRegisteredMissionSlugs(participant.eventTitles).filter(isSoloEventSlug);
-    setPersonalMissionSlugs(seededSolo);
-  }, [participant]);
+    changeSolo(seededSolo);
+  }, [participant, changeSolo]);
 
   const handleAuthenticated = useCallback(
     (p: LoggedInParticipant) => {
-      setParticipant(p);
-      const localSolo = readStoredMissionSlugs(p.participantId, p.eventTitles).filter(
-        isSoloEventSlug
-      );
-      setPersonalMissionSlugs(localSolo);
-      void fetchTeamForParticipant(p.participantId).then(setTeam);
-      if (getApiToken()) {
-        void callBackendApi<{ participant?: { selected_events?: string[] } }>(
-          "participant_read_self"
-        ).then((res) => {
-          const remote = res.data?.participant?.selected_events;
-          if (res.ok && Array.isArray(remote)) {
-            const remoteSolo = remote.filter(isSoloEventSlug);
-            if (remoteSolo.length > 0 && localSolo.length === 0) {
-              setPersonalMissionSlugs(remoteSolo);
-            }
-          }
-        });
-      } else if (!isProtectedBackendRequired()) {
-        const supabase = getSupabaseClient();
-        if (supabase) {
-          void supabase
-            .from("participants")
-            .select("selected_events")
-            .eq("participant_id", p.participantId.trim().toUpperCase())
-            .maybeSingle()
-            .then(({ data }) => {
-              if (data && Array.isArray(data.selected_events)) {
-                const remoteSolo = (data.selected_events as string[]).filter(isSoloEventSlug);
-                if (remoteSolo.length > 0 && localSolo.length === 0) {
-                  setPersonalMissionSlugs(remoteSolo);
-                }
-              }
-            });
-        }
-      }
+      setAdminSession(null);
+      writeAdminSession(null);
+      setParticipantId(p.participantId);
+      const profile = { participantId: p.participantId };
       try {
-        window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(p));
+        window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(profile));
       } catch {
         // Ignore sessionStorage errors
       }
@@ -412,9 +340,8 @@ export default function App() {
 
   const handleSignOut = useCallback(() => {
     void logoutBackendSession();
-    setParticipant(null);
+    setParticipantId(null);
     setTeam(null);
-    setPersonalMissionSlugs([]);
     try {
       window.sessionStorage.removeItem(SESSION_KEY);
     } catch {
@@ -434,12 +361,6 @@ export default function App() {
     }
   }, [participant, adminSession, navigateTo]);
 
-  useEffect(() => {
-    const syncAdmin = () => setAdminSession(readAdminSession());
-    window.addEventListener("storage", syncAdmin);
-    return () => window.removeEventListener("storage", syncAdmin);
-  }, []);
-
   const handleSwitchToAdmin = useCallback(() => {
     if (adminSession) {
       navigateTo("admin");
@@ -451,6 +372,8 @@ export default function App() {
 
   const handleAdminAuthenticated = useCallback(
     (session: AdminSession) => {
+      setParticipantId(null);
+      window.sessionStorage.removeItem(SESSION_KEY);
       setAdminSession(session);
       writeAdminSession(session);
       navigateTo("admin");
@@ -468,8 +391,7 @@ export default function App() {
   const tour = useGajaTour(page, showIntro, navigateTo);
   const canGuide = !showIntro && !selectedEvent;
   const guidedNavigate = tour.active ? tour.follow : navigateTo;
-  const locked = participant ? getLockedParticipantRecord(participant.participantId) : null;
-  const confirmed = [...new Set([...(locked?.lockedSlugs ?? []), ...(team?.isLocked ? team.selectedEvents : [])])];
+  const confirmed = [...new Set([...(participant?.isLocked ? personalMissionSlugs : []), ...(team?.isLocked ? team.selectedEvents : [])])];
   const companion = {
     replay: tour.replay,
     showEvent: setSelectedEvent,
@@ -561,6 +483,7 @@ export default function App() {
       case "cart":
         return (
           <CartPage
+            onLockSolo={() => changeSolo(personalMissionSlugs, true)}
             participant={participant}
             team={team}
             isTeamLeader={isTeamLeader}
@@ -681,6 +604,13 @@ export default function App() {
         onSignOut={adminSession && !participant ? handleAdminSignOut : handleSignOut}
       />
 
+      {participantId && (teamError || missionStatus === "saveError" || missionStatus === "loadError") && (
+        <div role="alert" className="fixed inset-x-4 top-20 z-[90] mx-auto max-w-md rounded-xl border border-amber-300/50 bg-slate-950 p-3 text-center text-sm text-amber-100">
+          {teamError ? "Unable to sync your team with Supabase." : missionStatus === "saveError" ? "Unable to save your changes. Reload your missions and try again." : "Unable to load your profile from Supabase."}
+          <button type="button" className="ml-3 font-bold underline" onClick={retry}>Retry</button>
+        </div>
+      )}
+
       {/* Right Sidebar Navigation Drawer */}
       <Sidebar
         guided={tour.active}
@@ -749,7 +679,12 @@ export default function App() {
         data-bifrost-page={visualConfig.livingBifrost ? page : undefined}
         className="relative z-10 w-full"
       >
-        {renderPage()}
+        {participantId && !participant && ["dashboard", "cart"].includes(page) ? (
+          <main className="min-h-screen pt-40 text-center" role="status">
+            {missionStatus === "loadError" ? "Profile unavailable." : "Loading profile..."}
+            <button className="ml-4 underline" onClick={handleSignOut}>Sign out</button>
+          </main>
+        ) : renderPage()}
         {!showIntro && tour.active && (
           <GajaTour
             key={tour.step}

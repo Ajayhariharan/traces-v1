@@ -28,6 +28,8 @@ export interface LoggedInParticipant {
   maskedMobile: string;
   email?: string;
   eventTitles: string[];
+  selectedEvents?: string[];
+  isLocked?: boolean;
   teamName?: string;
   teamMembers?: TeamMemberSummary[];
   accommodationRequired: string;
@@ -125,13 +127,6 @@ export function LoginModal({
     if (!result.ok) {
       setError(result.error);
       return;
-    }
-    if (result.session.role === "Admin") {
-      try {
-        window.sessionStorage.setItem("traces_admin_api_key", adminPasscode.trim());
-      } catch {
-        // Ignore storage errors
-      }
     }
     setAdminName("");
     setAdminPasscode("");

@@ -39,7 +39,7 @@ export async function loginParticipant(input, env) {
     } else {
       const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
       const { data, error } = await db.from("participants")
-        .select("participant_id,dob,full_name,gender,college_name,department,year_of_study,mobile,sheet_event_titles,team_name,team_members,accommodation_required,payment_status")
+        .select("participant_id,dob,full_name,gender,college_name,department,year_of_study,mobile,sheet_event_titles,selected_events,is_locked,team_name,team_members,accommodation_required,payment_status")
         .eq("participant_id", participantId)
         .maybeSingle();
       if (error) return unavailable;
@@ -55,6 +55,8 @@ export async function loginParticipant(input, env) {
       yearOfStudy: row.year_of_study || "",
       maskedMobile: row.mobile || "Not provided",
       eventTitles: row.sheet_event_titles ?? [],
+      selectedEvents: row.selected_events ?? [],
+      isLocked: Boolean(row.is_locked),
       teamName: row.team_name || undefined,
       teamMembers: row.team_members ?? [],
       accommodationRequired: row.accommodation_required || "",

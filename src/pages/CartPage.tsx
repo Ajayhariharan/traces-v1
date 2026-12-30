@@ -15,18 +15,13 @@ import {
 } from "lucide-react";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import type { EventItem } from "@/data/events";
-import {
-  getLockedParticipantRecord,
-  lockParticipantMissions,
-  syncSelfParticipantFromSupabase,
-  type LockedParticipantRecord,
-} from "@/lib/localDb";
 import { formatTimeRange, getSortedMissions } from "@/lib/missionSchedule";
 import { recordAuditLog } from "@/lib/auditLog";
 import { lockTeamRecord, type TeamRecord } from "@/lib/teamDb";
 import type { PageRoute } from "@/types/navigation";
 
 export function CartPage({
+  onLockSolo,
   participant,
   team,
   isTeamLeader = false,
@@ -37,6 +32,7 @@ export function CartPage({
   onNavigatePage,
   onOpenLogin,
 }: {
+  onLockSolo: () => Promise<boolean>;
   participant: LoggedInParticipant | null;
   team?: TeamRecord | null;
   isTeamLeader?: boolean;
@@ -48,31 +44,15 @@ export function CartPage({
   onNavigatePage: (page: PageRoute) => void;
   onOpenLogin: () => void;
 }) {
-  const [lockedRecord, setLockedRecord] = useState<LockedParticipantRecord | null>(() =>
-    participant ? getLockedParticipantRecord(participant.participantId) : null
-  );
   const [lockNotice, setLockNotice] = useState<string | null>(null);
   const [confirmMode, setConfirmMode] = useState<"solo" | "team" | null>(null);
   const [teamLockBusy, setTeamLockBusy] = useState(false);
   const [modeFilter, setModeFilter] = useState<"all" | "solo" | "team">("all");
 
   useEffect(() => {
-    setLockedRecord(
-      participant ? getLockedParticipantRecord(participant.participantId) : null
-    );
     setLockNotice(null);
     setConfirmMode(null);
-    if (!participant) return;
-    let active = true;
-    void syncSelfParticipantFromSupabase(participant.participantId).then((rec) => {
-      if (active) {
-        setLockedRecord(rec);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [participant]);
+  }, [participant?.participantId]);
 
   if (!participant) {
     return (
@@ -112,7 +92,7 @@ export function CartPage({
   const day1Count = missions.filter((m) => m.day === 1).length;
   const day2Count = missions.filter((m) => m.day === 2).length;
 
-  const isSoloLocked = Boolean(lockedRecord);
+  const isSoloLocked = Boolean(participant.isLocked);
   const isTeamLocked = Boolean(team?.isLocked);
   const soloMissions = missions.filter((m) => m.mode === "solo");
   const teamMissions = missions.filter((m) => m.mode !== "solo");
@@ -122,22 +102,10 @@ export function CartPage({
     (!isTeamLeader || !team || teamCount === 0 || isTeamLocked) &&
     (soloCount > 0 || (isTeamLeader && Boolean(team) && teamCount > 0));
 
-  const handleConfirmLockSolo = () => {
+  const handleConfirmLockSolo = async () => {
     if (soloCount === 0 || isSoloLocked) return;
-    const participantWithTeam: LoggedInParticipant = team
-      ? {
-          ...participant,
-          teamName: team.teamName,
-          teamMembers: team.members.map((m) => ({
-            participantId: m.participantId,
-            fullName: m.fullName,
-            department: m.department,
-            yearOfStudy: m.yearOfStudy,
-          })),
-        }
-      : participant;
     const soloSlugs = soloMissions.map((m) => m.slug);
-    const saved = lockParticipantMissions(participantWithTeam, selectedSlugs);
+    if (!(await onLockSolo())) { setConfirmMode(null); setLockNotice("Could not lock your missions."); return; }
     void recordAuditLog({
       actorName: `${participant.fullName} (${participant.participantId})`,
       actorRole: isTeamLeader ? "Team Leader" : "Participant",
@@ -152,10 +120,9 @@ export function CartPage({
         selectedSlugs: soloSlugs,
       },
     });
-    setLockedRecord(saved);
     setConfirmMode(null);
     setLockNotice(
-      `Permanently confirmed & locked ${soloSlugs.length} solo mission(s) for ${saved.fullName}.`
+      `Permanently confirmed & locked ${soloSlugs.length} solo mission(s) for ${participant.fullName}.`
     );
   };
 
@@ -184,6 +151,9 @@ export function CartPage({
       setLockNotice(
         `Permanently confirmed & locked ${teamSlugs.length} team mission(s) for team "${team.teamName}".`
       );
+    } catch {
+      setConfirmMode(null);
+      setLockNotice("Could not confirm team missions in Supabase.");
     } finally {
       setTeamLockBusy(false);
     }

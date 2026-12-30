@@ -15,6 +15,7 @@ export function getSupabaseClient(): SupabaseClient | null {
   if (!cachedClient) {
     cachedClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false },
+      global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
     });
   }
   return cachedClient;

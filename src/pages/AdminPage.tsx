@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -34,9 +34,7 @@ import {
 import { eventsData } from "@/data/events";
 import type { TeamMemberSummary } from "@/components/LoginModal";
 import {
-  AUDIT_LOGS_UPDATED_EVENT,
   fetchAuditLogsFromSupabase,
-  loadAuditLogs,
   recordAuditLog,
   type AuditCategory,
   type AuditLogEntry,
@@ -47,10 +45,8 @@ import {
   getLockedPerformersForEvent,
   type LockedEventPerformer,
   getLockedRegistrationsByCollege,
-  loadLockedDb,
-  LOCKED_DB_UPDATED_EVENT,
+  lockedRegistrations,
   type LockedParticipantRecord,
-  type LockedRegistrationMap,
   type SupabaseParticipantRow,
   syncParticipantsFromSupabase,
 } from "@/lib/localDb";
@@ -71,7 +67,6 @@ import {
   autoRankEntries,
   getCollegeLeaderboard,
   getEventsForAdmin,
-  loadScoreStore,
   RANK_POINTS,
   saveScoreStore,
   type ScoreStoreMap,
@@ -80,21 +75,6 @@ import {
 } from "@/lib/scoresStore";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import type { PageRoute } from "@/types/navigation";
-
-interface SheetParticipantItem {
-  participantId: string;
-  fullName: string;
-  dob?: string;
-  gender?: string;
-  collegeName: string;
-  department: string;
-  yearOfStudy: string;
-  maskedMobile: string;
-  eventTitles: string[];
-  teamName: string;
-  accommodationRequired?: string;
-  paymentStatus?: string;
-}
 
 interface UnifiedParticipantRow {
   participantId: string;
@@ -195,8 +175,7 @@ export function AdminPage({
   const isCoordinatorTeamOnly =
     admin.role === "Coordinator" && hasVisibleTeamEvents && !hasVisibleSoloEvents;
 
-  const [store, setStore] = useState<ScoreStoreMap>(() => loadScoreStore());
-  const [lockedDb, setLockedDb] = useState<LockedRegistrationMap>(() => loadLockedDb());
+  const [store, setStore] = useState<ScoreStoreMap>({});
   const [selectedSlug, setSelectedSlug] = useState<string>(
     () => getEventsForAdmin(admin)[0]?.slug ?? eventsData[0]?.slug ?? ""
   );
@@ -217,10 +196,12 @@ export function AdminPage({
           : "all"
   );
   const [expandedTeamRowKey, setExpandedTeamRowKey] = useState<string | null>(null);
-  const [sheetParticipants, setSheetParticipants] = useState<SheetParticipantItem[]>([]);
   const [supabaseParticipants, setSupabaseParticipants] = useState<SupabaseParticipantRow[]>([]);
-  const [sheetLoading, setSheetLoading] = useState(false);
-  const [sheetError, setSheetError] = useState<string | null>(null);
+  const lockedDb = useMemo(() => lockedRegistrations(supabaseParticipants), [supabaseParticipants]);
+  const syncVersion = useRef(0);
+  const [dataLoading, setDataLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
   const [editingParticipant, setEditingParticipant] = useState<UnifiedParticipantRow | null>(null);
   const [editForm, setEditForm] = useState<{
     fullName: string;
@@ -239,7 +220,12 @@ export function AdminPage({
   const [tab, setTab] = useState<
     "score" | "participants" | "teams" | "registered" | "overview" | "logs"
   >(admin.role === "Admin" ? "participants" : "score");
-  const [draftEntries, setDraftEntries] = useState<TeamScoreEntry[]>([]);
+  const [draftEntries, replaceDraft] = useState<TeamScoreEntry[]>([]);
+  const draftEdited = useRef(false);
+  const setDraftEntries: typeof replaceDraft = next => {
+    draftEdited.current = true;
+    replaceDraft(next);
+  };
   const [tableSearch, setTableSearch] = useState("");
   const [expandedScoreEntryId, setExpandedScoreEntryId] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -256,7 +242,7 @@ export function AdminPage({
   const [teamEditMemberEmail, setTeamEditMemberEmail] = useState("");
   const [teamEditBusy, setTeamEditBusy] = useState(false);
   const [teamEditError, setTeamEditError] = useState<string | null>(null);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() => loadAuditLogs());
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [logCategoryFilter, setLogCategoryFilter] = useState<"all" | AuditCategory>("all");
   const [logSearch, setLogSearch] = useState("");
   const [logsLoading, setLogsLoading] = useState(false);
@@ -281,86 +267,80 @@ export function AdminPage({
     setConfirmModal(opts);
   };
 
-  const fetchLiveParticipants = async () => {
-    if (!isMasterAdmin) return;
-    let adminPassword = "";
+  const refreshLogs = async () => {
+    setLogsLoading(true);
     try {
-      adminPassword = window.sessionStorage.getItem("traces_admin_api_key") || "";
+      setAuditLogs(await fetchAuditLogsFromSupabase());
     } catch {
-      adminPassword = "";
-    }
-    if (!adminPassword) return;
-    setSheetLoading(true);
-    setSheetError(null);
-    try {
-      const res = await fetch("/api/lookup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "admin_list",
-          adminId: admin.name,
-          adminPassword,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        authenticated?: boolean;
-        participants?: SheetParticipantItem[];
-        error?: string;
-      };
-      if (!res.ok || !json.authenticated || !Array.isArray(json.participants)) {
-        setSheetError(json.error || "Live Google Sheet sync unavailable locally.");
-        return;
-      }
-      setSheetParticipants(json.participants);
-    } catch {
-      setSheetError("Live Google Sheet sync unavailable locally (showing Supabase/local database).");
+      setAuditLogs([]);
+      setDataError("Could not load activity logs.");
     } finally {
-      setSheetLoading(false);
+      setLogsLoading(false);
     }
   };
 
   const syncAllFromSupabase = async () => {
-    const [sbRows, sbScores, sbTeams, sbLogs] = await Promise.all([
-      syncParticipantsFromSupabase(),
-      syncScoresFromSupabase(),
-      fetchAllTeamsFromSupabase(),
-      isMasterAdmin ? fetchAuditLogsFromSupabase() : Promise.resolve([] as AuditLogEntry[]),
-    ]);
-    if (sbRows.length > 0) {
-      setSupabaseParticipants(sbRows);
-      setLockedDb(loadLockedDb());
-    }
-    if (sbScores) {
-      setStore(sbScores);
-    }
-    setAllTeams(sbTeams);
-    if (isMasterAdmin) {
-      setAuditLogs(sbLogs);
+    const version = ++syncVersion.current;
+    setDataLoading(true);
+    setDataError(null);
+    try {
+      const [rows, scores, teams] = await Promise.all([
+        syncParticipantsFromSupabase(),
+        syncScoresFromSupabase(visibleSlugSet),
+        fetchAllTeamsFromSupabase(),
+      ]);
+      if (version !== syncVersion.current) return;
+      if (!scores) throw new Error("Scores unavailable");
+      const visibleTeams = admin.role === "Coordinator"
+        ? teams.filter(t => t.selectedEvents.some(slug => visibleSlugSet.has(slug)))
+        : teams;
+      const members = new Map<string, TeamRecord>();
+      for (const team of visibleTeams) {
+        members.set(team.leaderId.toUpperCase(), team);
+        for (const member of team.members) members.set(member.participantId.toUpperCase(), team);
+      }
+      const registrations = rows.map(row => {
+        const team = members.get(row.participant_id.toUpperCase());
+        const selected = new Set([...(row.selected_events ?? []), ...(team?.selectedEvents ?? [])]);
+        return {
+          ...row,
+          team_name: team?.teamName ?? row.team_name,
+          selected_events: [...selected].filter(slug => visibleSlugSet.has(slug)),
+        };
+      });
+      setSupabaseParticipants(admin.role === "Coordinator" ? registrations.filter(row =>
+        members.has(row.participant_id.toUpperCase()) || row.selected_events?.some(slug => visibleSlugSet.has(slug))
+      ) : registrations);
+      setLoadFailed(false);
+      setStore(scores);
+      setAllTeams(visibleTeams);
+    } catch {
+      if (version !== syncVersion.current) return;
+      setLoadFailed(true);
+      setSupabaseParticipants([]);
+      setStore({});
+      setAllTeams([]);
+      setDataError("Unable to load registrations and scores from Supabase.");
+    } finally {
+      if (version === syncVersion.current) setDataLoading(false);
     }
   };
 
   useEffect(() => {
     void syncAllFromSupabase();
-    if (isMasterAdmin) {
-      void fetchLiveParticipants();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMasterAdmin]);
+    if (isMasterAdmin) void refreshLogs();
+    return () => { syncVersion.current++; };
+  }, [admin, visibleSlugSet, isMasterAdmin]);
 
   useEffect(() => {
-    const syncDb = () => setLockedDb(loadLockedDb());
-    const syncLogs = () => setAuditLogs(loadAuditLogs());
-    window.addEventListener(LOCKED_DB_UPDATED_EVENT, syncDb);
-    window.addEventListener(AUDIT_LOGS_UPDATED_EVENT, syncLogs);
-    window.addEventListener("storage", syncDb);
-    window.addEventListener("storage", syncLogs);
-    return () => {
-      window.removeEventListener(LOCKED_DB_UPDATED_EVENT, syncDb);
-      window.removeEventListener(AUDIT_LOGS_UPDATED_EVENT, syncLogs);
-      window.removeEventListener("storage", syncDb);
-      window.removeEventListener("storage", syncLogs);
+    const refresh = () => {
+      if (draftEdited.current || editingParticipant || editingTeam || confirmModal || dataLoading) return;
+      void syncAllFromSupabase();
+      if (isMasterAdmin) void refreshLogs();
     };
-  }, []);
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [admin, editingParticipant, editingTeam, confirmModal, dataLoading, isMasterAdmin]);
 
   const activeEvent = useMemo(
     () => visibleEvents.find((e) => e.slug === selectedSlug) ?? visibleEvents[0] ?? eventsData[0]!,
@@ -436,75 +416,27 @@ export function AdminPage({
   const unifiedParticipants = useMemo(() => {
     const map = new Map<string, UnifiedParticipantRow>();
 
-    for (const sp of sheetParticipants) {
-      const pid = sp.participantId.trim().toUpperCase();
-      map.set(pid, {
-        participantId: pid,
-        fullName: sp.fullName,
-        dob: sp.dob,
-        gender: sp.gender,
-        collegeName: sp.collegeName || "Participating College",
-        teamName: sp.teamName?.trim() || `${sp.fullName} (${pid})`,
-        department: sp.department,
-        yearOfStudy: sp.yearOfStudy,
-        maskedMobile: sp.maskedMobile,
-        lockedSlugs: [],
-        sheetEventTitles: sp.eventTitles ?? [],
-        isLocked: false,
-        accommodationRequired: sp.accommodationRequired,
-        paymentStatus: sp.paymentStatus,
-      });
-    }
-
     for (const sb of supabaseParticipants) {
       const pid = sb.participant_id.trim().toUpperCase();
-      const existing = map.get(pid);
       map.set(pid, {
         participantId: pid,
         fullName: sb.full_name,
-        dob: sb.dob ?? existing?.dob,
-        gender: sb.gender ?? existing?.gender,
+        dob: sb.dob ?? undefined,
+        gender: sb.gender ?? undefined,
         collegeName: sb.college_name || "Participating College",
         teamName: sb.team_name?.trim() || `${sb.full_name} (${pid})`,
-        teamMembers: Array.isArray(sb.team_members) ? sb.team_members : existing?.teamMembers,
+        teamMembers: Array.isArray(sb.team_members) ? sb.team_members : undefined,
         department: sb.department ?? "",
         yearOfStudy: sb.year_of_study ?? "",
         maskedMobile: sb.mobile ?? "Not provided",
         lockedSlugs: Array.isArray(sb.selected_events) ? sb.selected_events : [],
         sheetEventTitles: Array.isArray(sb.sheet_event_titles)
           ? sb.sheet_event_titles
-          : (existing?.sheetEventTitles ?? []),
+          : [],
         isLocked: Boolean(sb.is_locked),
         lockedAt: sb.locked_at ?? undefined,
-        accommodationRequired: sb.accommodation_required ?? existing?.accommodationRequired,
-        paymentStatus: sb.payment_status ?? existing?.paymentStatus,
-      });
-    }
-
-    for (const rec of Object.values(lockedDb)) {
-      const pid = rec.participantId.trim().toUpperCase();
-      const existing = map.get(pid);
-      // When Supabase returned authoritative rows, do not let stale localStorage override Supabase lock/events
-      if (supabaseParticipants.length > 0 && existing && !existing.isLocked) {
-        continue;
-      }
-      map.set(pid, {
-        participantId: pid,
-        fullName: rec.fullName,
-        dob: rec.dob ?? existing?.dob,
-        gender: rec.gender ?? existing?.gender,
-        collegeName: rec.collegeName,
-        teamName: rec.teamName,
-        teamMembers: rec.teamMembers ?? existing?.teamMembers,
-        department: rec.department,
-        yearOfStudy: rec.yearOfStudy,
-        maskedMobile: rec.maskedMobile,
-        lockedSlugs: rec.lockedSlugs,
-        sheetEventTitles: rec.sheetEventTitles ?? existing?.sheetEventTitles ?? [],
-        isLocked: true,
-        lockedAt: rec.lockedAt,
-        accommodationRequired: rec.accommodationRequired ?? existing?.accommodationRequired,
-        paymentStatus: rec.paymentStatus ?? existing?.paymentStatus,
+        accommodationRequired: sb.accommodation_required ?? undefined,
+        paymentStatus: sb.payment_status ?? undefined,
       });
     }
 
@@ -529,7 +461,7 @@ export function AdminPage({
       });
     }
     return allRows;
-  }, [sheetParticipants, supabaseParticipants, lockedDb, allTeams, admin.role, visibleSlugSet]);
+  }, [supabaseParticipants, allTeams, admin.role, visibleSlugSet]);
 
   const visibleTeams = useMemo(() => {
     if (admin.role !== "Coordinator") return allTeams;
@@ -639,6 +571,7 @@ export function AdminPage({
   }, [activeEvent.slug, activeEvent.mode, allTeams, unifiedParticipants, participantById]);
 
   useEffect(() => {
+    draftEdited.current = false;
     const sheet = store[activeEvent.slug];
     const existing = sheet?.entries ?? [];
     if (existing.length > 0) {
@@ -667,12 +600,12 @@ export function AdminPage({
             remarks: "",
           });
         }
-        setDraftEntries([...base, ...additions]);
+        replaceDraft([...base, ...additions]);
       } else {
-        setDraftEntries(base);
+        replaceDraft(base);
       }
     } else if (lockedPerformers.length > 0) {
-      setDraftEntries(
+      replaceDraft(
         lockedPerformers.map((lp, idx) => ({
           id: `locked-${activeEvent.slug}-${idx}-${lp.key}`,
           teamName:
@@ -689,7 +622,7 @@ export function AdminPage({
         }))
       );
     } else {
-      setDraftEntries([createBlankEntry()]);
+      replaceDraft([createBlankEntry()]);
     }
     setShowPreview(false);
     setStatusNotice(null);
@@ -765,7 +698,7 @@ export function AdminPage({
       tone: "emerald",
       onConfirm: async () => {
         const pid = editingParticipant.participantId.trim().toUpperCase();
-        const saved: LockedParticipantRecord = adminSaveParticipantRecord({
+        const saved: LockedParticipantRecord = await adminSaveParticipantRecord({
           participantId: editingParticipant.participantId,
           fullName: editForm.fullName,
           dob: editForm.dob.trim() || undefined,
@@ -806,39 +739,7 @@ export function AdminPage({
           }
         }
 
-        const teamMemberIds = new Set(
-          memberTeam
-            ? [memberTeam.leaderId.toUpperCase(), ...memberTeam.members.map((m) => m.participantId.toUpperCase())]
-            : []
-        );
-        setSupabaseParticipants((prev) =>
-          prev.map((p) => {
-            const rowPid = p.participant_id.trim().toUpperCase();
-            if (rowPid === pid) {
-              return {
-                ...p,
-                full_name: saved.fullName,
-                college_name: saved.collegeName,
-                team_name: saved.teamName,
-                department: saved.department,
-                year_of_study: saved.yearOfStudy,
-                mobile: saved.maskedMobile,
-                selected_events: saved.lockedSlugs,
-                is_locked: true,
-                locked_at: saved.lockedAt,
-              };
-            }
-            if (removedTeamSlugs.size > 0 && teamMemberIds.has(rowPid)) {
-              return {
-                ...p,
-                selected_events: (p.selected_events ?? []).filter((s) => !removedTeamSlugs.has(s)),
-              };
-            }
-            return p;
-          })
-        );
-
-        setLockedDb(loadLockedDb());
+        await syncAllFromSupabase();
         void recordAuditLog({
           actorName: admin.name,
           actorRole: admin.role,
@@ -872,14 +773,7 @@ export function AdminPage({
       tone: "rose",
       onConfirm: async () => {
         await adminUnlockParticipantRecord(editingParticipant.participantId);
-        setLockedDb(loadLockedDb());
-        setSupabaseParticipants((prev) =>
-          prev.map((p) =>
-            p.participant_id.trim().toUpperCase() === pid
-              ? { ...p, is_locked: false, locked_at: null }
-              : p
-          )
-        );
+        await syncAllFromSupabase();
         void recordAuditLog({
           actorName: admin.name,
           actorRole: admin.role,
@@ -984,7 +878,18 @@ export function AdminPage({
     );
   };
 
-  const handleToggleRowLock = (rowId: string) => {
+  const commitScores = async (nextStore: ScoreStoreMap) => {
+    const ok = await saveScoreStore(store, nextStore).catch(() => false);
+    if (!ok) {
+      setDataError("Score changes could not be saved. Refresh to check the current scores.");
+      return false;
+    }
+    setDataError(null);
+    setStore(nextStore);
+    return true;
+  };
+
+  const handleToggleRowLock = async (rowId: string) => {
     if (isCoordinatorPublishedLocked) return;
     let toggledToLocked = false;
     const nextEntries = draftEntries.map((row) => {
@@ -1003,7 +908,6 @@ export function AdminPage({
         locked: toggledToLocked,
       };
     });
-    setDraftEntries(nextEntries);
 
     const now = new Date().toISOString();
     const cleaned = autoRankEntries(
@@ -1042,8 +946,7 @@ export function AdminPage({
         entries: cleaned,
       },
     };
-    saveScoreStore(nextStore);
-    setStore(nextStore);
+    if (!(await commitScores(nextStore))) return;
     setStatusNotice(
       toggledToLocked
         ? `Row locked and saved to database for ${activeEvent.title}.`
@@ -1214,7 +1117,7 @@ export function AdminPage({
       return;
     }
 
-    const executePersist = () => {
+    const executePersist = async () => {
       const now = new Date().toISOString();
       const nextStore: ScoreStoreMap = {
         ...store,
@@ -1227,8 +1130,7 @@ export function AdminPage({
           entries: cleaned,
         },
       };
-      saveScoreStore(nextStore);
-      setStore(nextStore);
+      if (!(await commitScores(nextStore))) return;
       const scoreSummary = cleaned
         .map(
           (e) =>
@@ -1294,7 +1196,7 @@ export function AdminPage({
         : `Unpublish "${ev?.title ?? slug}" from the public Results page?`,
       confirmLabel: nextPublished ? "Publish" : "Unpublish",
       tone: nextPublished ? "emerald" : "amber",
-      onConfirm: () => {
+      onConfirm: async () => {
         const now = new Date().toISOString();
         const nextStore: ScoreStoreMap = {
           ...store,
@@ -1306,8 +1208,7 @@ export function AdminPage({
             updatedBy: `${admin.name} (${admin.role})`,
           },
         };
-        saveScoreStore(nextStore);
-        setStore(nextStore);
+        if (!(await commitScores(nextStore))) return;
         void recordAuditLog({
           actorName: admin.name,
           actorRole: admin.role,
@@ -1339,7 +1240,7 @@ export function AdminPage({
       message: `Publish ${pendingTitles.length} scored event(s) to the live Results page? (${pendingTitles.join(", ")})`,
       confirmLabel: `Publish ${pendingTitles.length} Event(s)`,
       tone: "emerald",
-      onConfirm: () => {
+      onConfirm: async () => {
         const now = new Date().toISOString();
         const nextStore: ScoreStoreMap = { ...store };
         const publishedTitles: string[] = [];
@@ -1356,8 +1257,7 @@ export function AdminPage({
             publishedTitles.push(ev.title);
           }
         }
-        saveScoreStore(nextStore);
-        setStore(nextStore);
+        if (!(await commitScores(nextStore))) return;
         void recordAuditLog({
           actorName: admin.name,
           actorRole: admin.role,
@@ -1382,11 +1282,10 @@ export function AdminPage({
       message: `Clear all scores and unpublish "${ev?.title ?? slug}"? This cannot be undone.`,
       confirmLabel: "Clear All Scores",
       tone: "rose",
-      onConfirm: () => {
+      onConfirm: async () => {
         const nextStore: ScoreStoreMap = { ...store };
         delete nextStore[slug];
-        saveScoreStore(nextStore);
-        setStore(nextStore);
+        if (!(await commitScores(nextStore))) return;
         if (slug === activeEvent.slug) {
           setDraftEntries([createBlankEntry()]);
         }
@@ -1646,7 +1545,13 @@ export function AdminPage({
   return (
     <>
     <main className="relative z-20 min-h-screen w-full bg-[#090d16] px-3 pt-20 pb-20 text-slate-100 antialiased sm:px-5 lg:px-6">
-      <div className="w-full space-y-3">
+      {dataError && <div role="alert" className="mb-4 rounded-lg bg-slate-900 p-3 text-amber-200">
+        {dataError}
+        <button className="ml-3 underline" onClick={() => { void syncAllFromSupabase(); if (isMasterAdmin) void refreshLogs(); }}>Refresh</button>
+      </div>}
+      {dataLoading && <p role="status">Loading Supabase data...</p>}
+      {!visibleEvents.length && <p role="status">No events assigned to this account.</p>}
+      <div className="w-full space-y-3" hidden={loadFailed || dataLoading || !visibleEvents.length}>
         {/* Dark SaaS Top Bar (hidden in Master Control & Coordinator — Coordinator header is inside table toolbar) */}
         {!isMasterAdmin && admin.role !== "Coordinator" ? (
         <section className="rounded-xl border border-slate-800 bg-slate-900/95 px-4 py-3 shadow-xl">
@@ -1676,7 +1581,7 @@ export function AdminPage({
                         : "bg-slate-800 text-slate-400 ring-slate-700"
                     }`}
                   >
-                    {isSupabaseConfigured() ? "Supabase Connected" : "Local Storage"}
+                    {isSupabaseConfigured() ? "Supabase Connected" : "Supabase unavailable"}
                   </span>
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
@@ -1773,10 +1678,7 @@ export function AdminPage({
               type="button"
               onClick={async () => {
                 setTab("logs");
-                setLogsLoading(true);
-                const fresh = await fetchAuditLogsFromSupabase();
-                setAuditLogs(fresh);
-                setLogsLoading(false);
+                await refreshLogs();
               }}
               className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
                 tab === "logs"
@@ -1807,13 +1709,12 @@ export function AdminPage({
                   type="button"
                   onClick={() => {
                     void syncAllFromSupabase();
-                    if (isMasterAdmin) void fetchLiveParticipants();
                   }}
-                  disabled={sheetLoading}
+                  disabled={dataLoading}
                   className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:opacity-60"
                 >
-                  <RefreshCw className={`h-3.5 w-3.5 ${sheetLoading ? "animate-spin" : ""}`} />
-                  <span>{sheetLoading ? "Syncing..." : "Refresh Data"}</span>
+                  <RefreshCw className={`h-3.5 w-3.5 ${dataLoading ? "animate-spin" : ""}`} />
+                  <span>{dataLoading ? "Syncing..." : "Refresh Data"}</span>
                 </button>
               </div>
 
@@ -1876,11 +1777,6 @@ export function AdminPage({
                 </div>
               </div>
 
-              {sheetError ? (
-                <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                  {sheetError}
-                </p>
-              ) : null}
               {statusNotice ? (
                 <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
                   {statusNotice}
@@ -2526,7 +2422,7 @@ export function AdminPage({
                                 message: `Clear all draft rows for ${activeEvent.title}? This resets all entered rubric scores in the table.`,
                                 confirmLabel: "Clear All",
                                 tone: "rose",
-                                onConfirm: () => {
+                                onConfirm: async () => {
                                   setDraftEntries([createBlankEntry()]);
                                   setTableSearch("");
                                 },
@@ -2903,7 +2799,7 @@ export function AdminPage({
                                             message: `Clear all 6 rubric scores and total points for "${label}"?`,
                                             confirmLabel: "Clear Scores",
                                             tone: "rose",
-                                            onConfirm: () => {
+                                            onConfirm: async () => {
                                               setDraftEntries((prev) =>
                                                 prev.map((item) =>
                                                   item.id === row.id
@@ -3376,10 +3272,7 @@ export function AdminPage({
                   type="button"
                   disabled={logsLoading}
                   onClick={async () => {
-                    setLogsLoading(true);
-                    const fresh = await fetchAuditLogsFromSupabase();
-                    setAuditLogs(fresh);
-                    setLogsLoading(false);
+                    await refreshLogs();
                   }}
                   className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
                 >
@@ -4137,6 +4030,8 @@ export function AdminPage({
                   setConfirmBusy(true);
                   try {
                     await confirmModal.onConfirm();
+                  } catch {
+                    setDataError("Supabase could not confirm this change. Refresh and try again.");
                   } finally {
                     setConfirmBusy(false);
                     setConfirmModal(null);

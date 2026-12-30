@@ -86,7 +86,7 @@ export const teamData: OrganiserMember[] = [
     name: "Nagasivanathan S N",
     role: "Student Coordinator", // TODO(owner): confirm exact spelling & designation
     group: "Students in Charge",
-    photoUrl: "/coordinators/nagasivanathan-sn.webp",
+    photoUrl: "/coordinators/nagasivanathan-sn.jpg",
   },
   {
     id: "student-jishnu-dev",
@@ -107,5 +107,6 @@ export const teamData: OrganiserMember[] = [
     name: "Anushree Mohanram",
     role: "Student Coordinator",
     group: "Students in Charge",
+    photoUrl: "/coordinators/anushree-mohanram.jpg",
   },
 ];

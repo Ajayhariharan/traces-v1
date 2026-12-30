@@ -7,10 +7,6 @@ export function normalizeMissionKey(raw: string): string {
     .replace(/[^a-z0-9\u0b80-\u0bff]+/g, "");
 }
 
-export function getMissionStorageKey(participantId: string): string {
-  return `traces_selected_events_v1_${participantId.toUpperCase()}`;
-}
-
 export function getEventWindow(ev: EventItem): { start: number; end: number } | null {
   if (!ev.startIso || !ev.endIso) return null;
   const start = Date.parse(ev.startIso);
@@ -58,23 +54,6 @@ export function seedRegisteredMissionSlugs(eventTitles: string[]): string[] {
     }
   }
   return initial;
-}
-
-export function readStoredMissionSlugs(participantId: string, _fallbackTitles?: string[]): string[] {
-  try {
-    const raw = window.localStorage.getItem(getMissionStorageKey(participantId));
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.filter(
-          (s): s is string => typeof s === "string" && eventsData.some((e) => e.slug === s)
-        );
-      }
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return [];
 }
 
 export function findClashingMission(
