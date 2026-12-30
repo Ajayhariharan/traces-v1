@@ -1,57 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { RANK_POINTS, type CollegeStanding, type PublishedEventResult } from "@/lib/scoresStore";
+import { type CollegeStanding, type PublishedEventResult } from "@/lib/scoresStore";
 import { eventsData } from "@/data/events";
 import { getEventWindow, getSortedMissions } from "@/lib/missionSchedule";
-import { GajaPanel, levelFor, readMemory, type Companion, type Memory } from "./GajaPanel";
+import { levelFor, readMemory, type Companion, type Memory } from "./GajaPanel";
 import { loadGaja, type GajaPose } from "./GajaRig";
 import { footing, measurePath } from "./gajaPath";
-import { reactionNames, reactionPose, reactions, type Reaction } from "./gajaReactions";
+import { reactionPose, type Reaction } from "./gajaReactions";
 
 const ease = (n: number) => {
   const t = Math.max(0, Math.min(1, n));
   return t * t * (3 - 2 * t);
 };
-
-// Temporary animation picker.
-const animations = ["Wave", "Walk", "Fly", "Ear flap", "Blink", "Nod", "Trunk curl", "Tail wag", "Crystal"] as const;
-const groups = {
-  Scores: reactionNames.slice(26),
-  Pages: reactionNames.slice(0, 15),
-  Actions: reactionNames.slice(15, 26),
-  Moves: animations,
-};
-const playlist = Object.values(groups).flat();
-type AnimationName = typeof animations[number] | Reaction;
-
-function isReaction(name: AnimationName): name is Reaction {
-  return Object.hasOwn(reactions, name);
-}
-
-function previewPose(name: AnimationName, t: number): GajaPose {
-  if (isReaction(name)) return reactionPose(name, t);
-  const pulse = (1 - Math.cos(t * 4)) / 2;
-  switch (name) {
-    case "Wave": return { stand: ease(t / 0.48), wave: Math.sin(t * 9), trunk: 0.65, earL: 0.74, earR: 0.74, crystal: 0.85, head: Math.sin(t * 5) * 0.49 };
-    case "Walk": {
-      const step = t * 0.81 * 12;
-      const lift = Math.sin(step);
-      return { foreL: Math.max(0, lift), hindR: Math.max(0, lift),
-        foreR: Math.max(0, -lift), hindL: Math.max(0, -lift),
-        stride: Math.cos(step) * 0.14, breath: Math.abs(lift) * 1.5, tail: Math.sin(t * 3.5) * 0.65 };
-    }
-    case "Fly": return { flight: ease(t / 0.42), wingBeat: t * 15, breath: 2 * pulse, trunk: 0.38, crystal: 0.85 };
-    case "Ear flap": return { earL: pulse, earR: pulse };
-    case "Blink": {
-      const blink = Math.max(0, Math.sin(t * 4)) ** 10;
-      return { blinkL: blink, blinkR: blink };
-    }
-    case "Nod": return { head: Math.sin(t * 4), breath: -pulse };
-    case "Trunk curl": return { trunk: Math.sin(t * 4) };
-    case "Tail wag": return { tail: Math.sin(t * 6) };
-    case "Crystal": return { crystal: pulse };
-  }
-}
 
 interface PetProps {
   companion: Companion;
@@ -82,9 +42,6 @@ let savedRoam: { x: number; direction: number; altitude: number; hover: { x: num
 
 function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory, save }:
   PetProps & {memory: Memory; save: (patch: Partial<Memory>) => void}) {
-  const [open, setOpen] = useState(false);
-  const panel = useRef(false);
-  const manualRest = useRef(false);
   const dragged = useRef(false);
   const target = useRef<HTMLElement | null>(null);
   const style = useRef(memory);
@@ -103,37 +60,10 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
   const activeRealm = useRef(realm);
   useEffect(() => { activeRealm.current = realm; }, [realm]);
   useEffect(() => { style.current = memory; }, [memory]);
-  function toggle(value: boolean) {
-    panel.current = value;
-    setOpen(value);
-    if (!value) setMessage("");
-  }
   const collegeName = tracked ?? companion.collegeName;
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [paused, setPaused] = useState(false);
-  const pause = useRef(false);
   const [message, setMessage] = useState("");
-  const [mood, setMood] = useState("Curious");
-  const [selected, setSelected] = useState<AnimationName | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const group = Object.entries(groups).find(([, names]) => names.some(n => n === selected));
-  const preview = useRef<{ name: AnimationName; start: number } | null>(null);
-  function selectAnimation(name: AnimationName | null, autoplay = false) {
-    preview.current = name ? { name, start: performance.now() } : null;
-    setPlaying(autoplay);
-    setSelected(name);
-    if (!name) setMessage("");
-  }
-  useEffect(() => {
-    if (!playing || !selected) return;
-    const timer = window.setTimeout(() => {
-      const next = playlist[playlist.indexOf(selected) + 1];
-      if (next) selectAnimation(next, true);
-      else setPlaying(false);
-    }, 2600);
-    return () => clearTimeout(timer);
-  }, [selected, playing]);
   const [ready, setReady] = useState(false);
   const last = useRef<{college: string; rank: number; points: number} | null>(null);
   const greet = useRef<(text: string, reaction?: Reaction) => void>(() => {});
@@ -156,21 +86,10 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
       (e.teamName.trim().toLowerCase() === team || e.id === companion.user || e.teamName.endsWith("(" + companion.user + ")")));
     return entry ? [{slug:event.slug, rank:entry.rank, title:event.title}] : [];
   });
-  const cardResults = demo ? results.flatMap(r => r.sortedEntries
-    .filter(e => e.collegeName.trim().toLowerCase() === college)
-    .map(e => ({slug:r.event.slug, rank:e.rank}))) : ownResults;
-  const stats = {
-    missions: new Set(cardResults.map(r => r.slug)).size,
-    medals: cardResults.filter(e => e.rank).length,
-    points: cardResults.reduce((sum, e) => sum + (e.rank ? RANK_POINTS[e.rank] : 0), 0),
-    team: demo ? tracked : companion.team,
-  };
-  function ceremony(sample: boolean) {
-    toggle(false);
-    manualRest.current = false;
+  function ceremony() {
     const winner = leaderboard[0]?.collegeName;
     target.current = document.querySelector('[data-gaja-rank="1"]');
-    greet.current((sample ? "Preview · " : "Champions · ") + (winner || "Victory dance"), "Ceremony");
+    greet.current("Champions · " + (winner || "Victory dance"), "Ceremony");
   }
   useEffect(() => {
     if (!ready || visited.current || demo) return;
@@ -178,7 +97,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     if (companion.page === "results") {
       save({visits: memory.visits + 1});
       if (memory.mode === "Playful") greet.current(welcome.current === "Home" ?
-        "Vanakkam! I’m Gaja. Tap me to play." :
+        "Vanakkam! I’m Gaja." :
         "Welcome back" + (companion.name ? ", " + companion.name : "") + "!" +
         (memory.medals.length ? " Remember those " + memory.medals.length + " medals?" : ""), welcome.current);
     }
@@ -239,17 +158,17 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
 
   // There is no separate championship publication flag in the score store.
   useEffect(() => {
-    if (!ready || demo || paused || open || selected || !leaderboard[0]?.trophyPoints || results.length !== eventsData.length) return;
+    if (!ready || demo || !leaderboard[0]?.trophyPoints || results.length !== eventsData.length) return;
     const key = "gaja:ceremony:27:" + companion.user;
     if (notified.current.has(key)) return;
     try { if (localStorage.getItem(key)) return; } catch { /* Session only */ }
     const timer = window.setTimeout(() => {
       notified.current.add(key);
       try { localStorage.setItem(key, "seen"); } catch { /* Session only */ }
-      ceremony(false);
+      ceremony();
     }, 8400);
     return () => clearTimeout(timer);
-  }, [ready, demo, paused, open, selected, leaderboard, results.length]);
+  }, [ready, demo, leaderboard, results.length]);
 
   useEffect(() => {
     if (!ready || demo || !companion.confirmed.length) return;
@@ -272,18 +191,6 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
   }, [ready, companion.confirmed, demo]);
 
   useEffect(() => {
-    if (!open && !selected) return;
-    const close = () => { selectAnimation(null); toggle(false); };
-    const outside = (e: PointerEvent) => { if (!host.current?.contains(e.target as Node)) close(); };
-    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    window.addEventListener("pointerdown", outside);
-    window.addEventListener("keydown", escape);
-    return () => {
-      window.removeEventListener("pointerdown", outside);
-      window.removeEventListener("keydown", escape);
-    };
-  }, [open, selected]);
-  useEffect(() => {
     const el = host.current!;
     const ctx = canvas.current!.getContext("2d");
     if (!ctx) return;
@@ -298,7 +205,6 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     let direction = savedRoam ? savedRoam.direction : 1;
     let nextMeasure = 0;
     let altitude = savedRoam ? savedRoam.altitude : path.low;
-    let pendingGreeting: {text: string; reaction: Reaction} | null = null;
     let active: Reaction = "Home";
     let turn = 1;
     let hovered = false;
@@ -310,7 +216,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     let hover: {x: number; baseAltitude: number} | null = savedRoam?.hover ?? null;
     let cursorX = -1000, cursorY = -1000, curiosity = 0;
     let act = 0;
-    const button = el.querySelector("button")!;
+    const mascot = canvas.current!.parentElement!;
     function activity(e: Event) {
       lastInput = performance.now();
       if (e instanceof PointerEvent && e.pointerType === "mouse") {
@@ -322,7 +228,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
       if (e.button !== 0 || !e.isPrimary) return;
       dragged.current = false;
       drag = {id:e.pointerId, x:e.clientX, y:e.clientY, left:x, bottom:altitude};
-      button.setPointerCapture(e.pointerId);
+      mascot.setPointerCapture(e.pointerId);
     }
     function move(e: PointerEvent) {
       if (!drag || drag.id !== e.pointerId) return;
@@ -361,11 +267,11 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     }
     function scroll() {
       lastInput = performance.now();
-      if (!panel.current) perch = null;
+      perch = null;
     }
-    button.addEventListener("pointerdown", down);
-    button.addEventListener("pointermove", move);
-    button.addEventListener("lostpointercapture", release);
+    mascot.addEventListener("pointerdown", down);
+    mascot.addEventListener("pointermove", move);
+    mascot.addEventListener("lostpointercapture", release);
     window.addEventListener("pointermove", activity);
     window.addEventListener("pointerdown", activity);
     window.addEventListener("keydown", activity);
@@ -425,20 +331,13 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     document.addEventListener("visibilitychange", resetClock);
     place();
     greet.current = (text, reaction = "Home") => {
-      if (preview.current) {
-        pendingGreeting = { text, reaction };
-        return;
-      }
-      if (target.current && !reduced.matches && !pause.current && !panel.current && style.current.mode === "Playful") {
+      if (target.current && !reduced.matches && style.current.mode === "Playful") {
         visit(target.current, false, reaction === "Ceremony");
         target.current.animate([{backgroundColor:"#50dfc335"}, {backgroundColor:"transparent"}], {duration:2400});
       }
       target.current = null;
       if (perch) perch.peek = false;
       active = reaction;
-      const expression = reactions[reaction][2];
-      setMood(expression === "love" ? "Loved" : expression === "sad" ? "Determined" :
-        expression === "star" ? "Proud" : expression === "happy" ? "Happy" : "Curious");
       greeting = time;
       showing = true;
       setMessage(text);
@@ -465,36 +364,24 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         const dt = Math.min(delta / 1000, 0.08);
         time += dt;
         const calm = style.current.mode === "Calm";
-        if (!perch?.peek || panel.current) ctx!.canvas.style.clipPath = "";
+        if (!perch?.peek) ctx!.canvas.style.clipPath = "";
         if (drag && dragged.current) {
           draw(ctx!, paint({flight:1, wingBeat:time * 15}));
           return;
         }
-        if (preview.current) {
-          position();
-        if (showing) savedRoam = { x, direction, altitude, hover };
-          staticPose = -1;
-          draw(ctx!, paint(previewPose(preview.current.name, reduced.matches ? 0.65 : (now - preview.current.start) / 1000)));
-          greeting = -10;
-          return;
-        }
-        if (pendingGreeting) {
-          greet.current(pendingGreeting.text, pendingGreeting.reaction);
-          pendingGreeting = null;
-        }
-        if (pause.current || reduced.matches) {
+        if (reduced.matches) {
           if (!perch && !hover) altitude = footing(path, x).height;
           position();
         if (showing) savedRoam = { x, direction, altitude, hover };
-          const stand = Number(showing && !pause.current);
-          if (staticPose !== stand || showing || panel.current) draw(ctx!, paint(manualRest.current ? reactionPose("Sleeping",0) : stand ? reactionPose(active, 0.5) : {}));
+          const stand = Number(showing);
+          if (staticPose !== stand || showing) draw(ctx!, paint(stand ? reactionPose(active, 0.5) : {}));
           staticPose = stand;
           return;
         }
         staticPose = -1;
-        const playful = !calm && !panel.current && !showing && !perch && !drag && !hover;
+        const playful = !calm && !showing && !perch && !drag && !hover;
         const onFloor = footing(path, x).flight < 0.02;
-        const sleepy = manualRest.current || (playful && now - lastInput > 45000 && onFloor);
+        const sleepy = (playful && now - lastInput > 45000 && onFloor);
         if (sleepy) {
           sleeping = true;
           position();
@@ -524,9 +411,9 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         const age = time - greeting;
         const duration = active === "Ceremony" ? 6 : active === "Hammer" ? 4.4 : 3.15;
         const up = ease(age / 0.48) * ease((duration - age) / 0.54);
-        if (perch && !panel.current && time - perch.start > Math.max(3.4,duration)) perch = null;
+        if (perch && time - perch.start > Math.max(3.4,duration)) perch = null;
         const airborne = !onFloor || !!hover || (!!drag && altitude > footing(path, x).height + 6);
-        const idle = (calm && !airborne) || panel.current || perch || drag || hover || age < duration + 0.1 ||
+        const idle = (calm && !airborne) || perch || drag || hover || age < duration + 0.1 ||
           (!airborne && (hovered || el.querySelector(":focus-visible") || time < rest));
         let speed = 0;
         if (!idle) {
@@ -543,7 +430,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
             distance += travel / path.size;
           }
         }
-        if (active === "Hammer" && age < 1.35 && !panel.current && !perch && !drag && near < path.size * 2.5) {
+        if (active === "Hammer" && age < 1.35 && !perch && !drag && near < path.size * 2.5) {
           const deltaX = cursorX - x - path.size / 2;
           if (Math.abs(deltaX) > path.size * 0.35) {
             direction = Math.sign(deltaX);
@@ -568,8 +455,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
           altitude += Math.sign(correction) * Math.min(Math.abs(correction), dt * 340);
           flight = Math.max(surface.flight, ease(Math.abs(surface.height - altitude) / 26));
         }
-        ctx!.canvas.style.clipPath = !panel.current && perch?.peek && time - perch.start > 0.75 ? "inset(0 0 60% 0)" : "";
-        if (panel.current && !hover) flight = 0;
+        ctx!.canvas.style.clipPath = perch?.peek && time - perch.start > 0.75 ? "inset(0 0 60% 0)" : "";
         speed *= 1 - flight;
         turn += (direction - turn) * Math.min(1, dt * 7);
         position();
@@ -579,7 +465,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         const lift = Math.sin(step) * speed;
         const blink = Math.max(0, Math.sin(time * 1.67)) ** 200;
         const flap = 0.21 + 0.16 * Math.sin(time * 3);
-        const seated = !airborne && !panel.current && !perch && (x < 1 || x > path.end - 1) && time < rest;
+        const seated = !airborne && !perch && (x < 1 || x > path.end - 1) && time < rest;
         draw(ctx!, paint(up > 0 ? {...reactionPose(active, age, up), ...(flight > 0 ? {flight, wingBeat:time*15} : {})} : {
           flight, wingBeat: time * 15,
           crystal: 0.13 + flight * 0.72,
@@ -599,9 +485,9 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     }).catch(() => setReady(false));
     return () => {
       cancelled = true;
-      button.removeEventListener("pointerdown", down);
-      button.removeEventListener("pointermove", move);
-      button.removeEventListener("lostpointercapture", release);
+      mascot.removeEventListener("pointerdown", down);
+      mascot.removeEventListener("pointermove", move);
+      mascot.removeEventListener("lostpointercapture", release);
       window.removeEventListener("pointermove", activity);
       window.removeEventListener("pointerdown", activity);
       window.removeEventListener("keydown", activity);
@@ -615,78 +501,13 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     };
   }, []);
 
-  function interact(event: React.MouseEvent<HTMLButtonElement>) {
-    if (dragged.current && event.detail) { dragged.current = false; return; }
-    if (selected) return selectAnimation(null);
-    if (paused) {
-      pause.current = false;
-      setPaused(false);
-      return;
-    }
-    if (manualRest.current) {
-      manualRest.current = false;
-      greet.current("I’m awake!", "Stretch");
-      return;
-    }
-    if (open) {
-      const rect = event.currentTarget.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width;
-      const y = (event.clientY - rect.top) / rect.height;
-      if (event.detail && y < 0.5) return perform(x < 0.24 || x > 0.76 ? "Tickle" : y < 0.32 ? "Pet" : "Trunk toss");
-      return toggle(false);
-    }
-    toggle(true);
-    const reaction = !row ? "Home" : !points ? "First steps" : rank === 1 ? "First place" :
-      rank === 2 ? "Silver" : rank === 3 ? "Bronze" : gap <= 30 ? "So close" : "Results";
-    greet.current(status, reaction);
-  }
-
-  function perform(name: Reaction) {
-    if (name === "Sleeping") {
-      toggle(false);
-      manualRest.current = true;
-      greet.current("Tap me to wake up.", name);
-      return;
-    }
-    if (!demo) save({bond: Math.min(40, memory.bond + 1)});
-    greet.current(reactions[name][0], name);
-  }
-
   return createPortal(
     <div ref={host} className="fixed left-0 z-[70] w-20 sm:w-28 lg:w-32"
       style={{ bottom: 0, visibility: ready ? "visible" : "hidden" }}>
-      <button type="button" aria-label={selected ? "Close animation preview" : paused ? "Resume roaming" : "Greet Gaja"} className="relative block touch-none aspect-square w-full rounded-full"
-        onClick={interact}>
-        <canvas ref={canvas} width="576" height="288" className={"pointer-events-none absolute top-0 -left-1/2 h-full w-[200%] max-w-none " + (paused ? "origin-bottom scale-50 opacity-60" : "")} />
-        {paused && <span className="absolute bottom-0 right-2 rounded-full bg-slate-950 p-1 text-xs text-amber-100">▶</span>}
-      </button>
-      {selected ? <div data-lenis-prevent role="group" aria-label="Animation preview"
-        onKeyDown={event => { if (event.key === "Escape") selectAnimation(null); }}
-        className="absolute bottom-full left-1/2 w-72 max-w-[96vw] overflow-y-auto rounded-2xl border border-amber-200/40 bg-slate-950/95 p-3 text-xs text-amber-100 shadow-xl"
-        style={{ top:"var(--panel-top)", bottom:"var(--panel-bottom)", transform: "translateX(calc(-50% + var(--picker)))", maxHeight: "var(--menu-height)" }}>
-        <div className="flex items-center justify-between px-1 pb-1 font-bold">
-          Animation
-          <button type="button" className="p-2 text-cyan-200" onClick={() => playing ? setPlaying(false) : selectAnimation(playlist[0], true)}>
-            {playing ? "Stop" : "Play all " + playlist.length}
-          </button>
-          <button type="button" className="p-2 text-cyan-200" onClick={() => selectAnimation(null)}>Done</button>
-        </div>
-        <div className="mb-2 flex justify-between border-b border-white/15">
-          {Object.entries(groups).map(([label, names]) => <button key={label} type="button"
-            className="border-b-2 border-transparent px-1 py-2 text-slate-300 aria-pressed:border-cyan-300 aria-pressed:text-cyan-200"
-            aria-pressed={group?.[0] === label} onClick={() => selectAnimation(names[0])}>{label}</button>)}
-        </div>
-        <div className="my-2 text-center text-sm">{isReaction(selected) ? reactions[selected][1] + " " + reactions[selected][0] : selected}</div>
-        <div className="grid grid-cols-2 gap-1">
-          {group?.[1].map(name => <button type="button" key={name} aria-pressed={selected === name}
-            className="rounded-lg bg-white/5 py-2.5 hover:bg-white/10 aria-pressed:bg-cyan-200 aria-pressed:text-slate-950"
-            onClick={() => selectAnimation(name)}>{name}</button>)}
-        </div>
-      </div> : open ? <GajaPanel companion={companion} memory={memory} save={save} perform={perform}
-        stats={stats} realm={realm} ceremony={() => ceremony(true)}
-        close={() => toggle(false)} pause={() => {toggle(false); pause.current = true; setPaused(true);}}
-        preview={() => selectAnimation("Points gained")} message={message} status={status} mood={mood} demo={demo} />
-        : message && !paused && <div role="status" className="pointer-events-none absolute bottom-full left-1/2 w-48 rounded-2xl border border-amber-200/40 bg-slate-950/95 px-3 py-2 text-center text-xs text-amber-100"
+      <div role="img" aria-label="Gaja" className="relative block touch-none aspect-square w-full rounded-full">
+        <canvas ref={canvas} width="576" height="288" className="pointer-events-none absolute top-0 -left-1/2 h-full w-[200%] max-w-none" />
+      </div>
+      {message && <div role="status" className="pointer-events-none absolute bottom-full left-1/2 w-48 rounded-2xl border border-amber-200/40 bg-slate-950/95 px-3 py-2 text-center text-xs text-amber-100"
           style={{ transform: "translateX(calc(-50% + var(--bubble)))" }}>{message}</div>}
     </div>, document.body);
 }

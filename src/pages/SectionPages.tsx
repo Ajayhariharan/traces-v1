@@ -1464,7 +1464,7 @@ export function RegisterPage({
               grants access across all {eventsData.length} missions (subject to schedule &amp;
               rulebook eligibility). Complete the official Google Form before{" "}
               <strong className="text-white">{siteConfig.registrationDeadline.display}</strong>, then
-              sign in using your Participant ID and Date of Birth / Mobile Number.
+              sign in using your Participant ID and Date of Birth.
             </p>
             <ul className="space-y-2 text-sm text-[#CBD5E1]">
               <li>1. Click “Open Registration Form” below (opens in a new tab).</li>

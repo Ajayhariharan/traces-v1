@@ -212,32 +212,61 @@ export function Home({
     let active = true;
     const VISIT_FLAG = "traces_visitor_counted_v1";
     const CACHE_KEY = "traces_visitor_count_cache_v1";
-    const trackVisitor = async () => {
+
+    const commitCount = (count: number, countedNow: boolean) => {
       try {
-        const alreadyCounted = window.sessionStorage.getItem(VISIT_FLAG) === "1";
-        const endpoint = alreadyCounted
-          ? "https://api.counterapi.dev/v1/traces-27-tce/visitors/"
-          : "https://api.counterapi.dev/v1/traces-27-tce/visitors/up";
-        const res = await fetch(endpoint);
-        if (res.ok) {
-          const json = (await res.json().catch(() => ({}))) as { count?: number };
-          if (typeof json.count === "number") {
-            if (!alreadyCounted) window.sessionStorage.setItem(VISIT_FLAG, "1");
-            window.localStorage.setItem(CACHE_KEY, String(json.count));
-            if (active) setVisitorCount(json.count);
+        if (countedNow) window.sessionStorage.setItem(VISIT_FLAG, "1");
+        window.localStorage.setItem(CACHE_KEY, String(count));
+      } catch {
+        // Ignore storage errors
+      }
+      if (active) setVisitorCount(count);
+    };
+
+    const trackVisitor = async () => {
+      let alreadyCounted = false;
+      try {
+        alreadyCounted = window.sessionStorage.getItem(VISIT_FLAG) === "1";
+      } catch {
+        alreadyCounted = false;
+      }
+
+      // 1. Primary: Atomic Supabase RPC (works even with ad blockers & no 3rd-party API)
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        try {
+          const rpcName = alreadyCounted ? "get_visitor_count" : "increment_visitor_count";
+          const { data, error } = await supabase.rpc(rpcName);
+          const count = typeof data === "number" ? data : Number(data);
+          if (!error && Number.isFinite(count) && count >= 0) {
+            commitCount(count, !alreadyCounted);
             return;
           }
+        } catch {
+          // Fall through to Edge Function fallback
+        }
+      }
+
+      // 2. Fallback: traces-api Edge Function
+      try {
+        const res = await callBackendApi<{ count?: number }>("public_visitor_count", {
+          increment: !alreadyCounted,
+        });
+        const count = Number(res.data?.count);
+        if (res.ok && Number.isFinite(count) && count >= 0) {
+          commitCount(count, !alreadyCounted);
+          return;
         }
       } catch {
-        // Fallback to cached count
+        // Fall through to cached count
       }
+
+      // 3. Offline / unreachable fallback: show last known count (don't fake 1)
       try {
         const cached = Number(window.localStorage.getItem(CACHE_KEY) || "0");
-        const next = cached > 0 ? cached : 1;
-        window.localStorage.setItem(CACHE_KEY, String(next));
-        if (active) setVisitorCount(next);
+        if (cached > 0 && active) setVisitorCount(cached);
       } catch {
-        if (active) setVisitorCount(1);
+        // Leave as null ("—")
       }
     };
     void trackVisitor();

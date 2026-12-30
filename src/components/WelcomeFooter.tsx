@@ -20,7 +20,7 @@ export function WelcomeFooter({
         watermarkOnly
           ? "-mt-14 min-h-[150px] pt-2 pb-14 sm:-mt-16 sm:min-h-[180px] sm:pt-4 sm:pb-16"
           : transparentTop
-            ? "pt-6 pb-2 sm:pt-8 sm:pb-2.5"
+            ? "pt-6 pb-[calc(4rem+max(1rem,env(safe-area-inset-bottom)))] sm:pt-8 sm:pb-24 xl:pb-2.5"
             : "pt-12 pb-12 sm:pt-14 sm:pb-14"
       }`}
       style={{
@@ -75,7 +75,6 @@ export function WelcomeFooter({
           </a>
         </div>
 
-        {/* Credits Line: The Mortals Behind the Myth — AJAY × GOKUL */}
         <div className="mt-3 flex flex-col items-center">
           <div className="flex items-center gap-2">
             <span
@@ -83,7 +82,7 @@ export function WelcomeFooter({
               className="h-px w-5 bg-gradient-to-r from-transparent to-[#D4B074]/70 sm:w-8"
             />
             <p className="font-mono-hud text-[8.5px] font-semibold tracking-[0.28em] text-[#A9B8B1] uppercase sm:text-[9px]">
-              The Mortals Behind the Myth
+              Enquiry Desk
             </p>
             <span
               aria-hidden="true"
@@ -91,42 +90,12 @@ export function WelcomeFooter({
             />
           </div>
 
-          <p className="mt-1.5 flex items-center justify-center gap-2 font-display text-base font-black tracking-[0.18em] uppercase sm:gap-2.5 sm:text-lg md:text-xl">
-            <span
-              style={{
-                backgroundImage:
-                  "linear-gradient(180deg, #FFF7DC 0%, #E4C076 48%, #9B7436 100%)",
-                WebkitBackgroundClip: "text",
-                color: "transparent",
-                filter:
-                  "drop-shadow(0 4px 18px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 18px rgba(212, 176, 116, 0.36))",
-              }}
-            >
-              Ajay
-            </span>
-            <span
-              aria-hidden="true"
-              className="font-sans text-sm font-light text-[#6EE7B7] sm:text-base"
-              style={{
-                textShadow:
-                  "0 0 14px rgba(110, 231, 183, 0.85), 0 0 28px rgba(15, 107, 86, 0.55)",
-              }}
-            >
-              ×
-            </span>
-            <span
-              style={{
-                backgroundImage:
-                  "linear-gradient(180deg, #FFF7DC 0%, #E4C076 48%, #9B7436 100%)",
-                WebkitBackgroundClip: "text",
-                color: "transparent",
-                filter:
-                  "drop-shadow(0 4px 18px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 18px rgba(212, 176, 116, 0.36))",
-              }}
-            >
-              Gokul
-            </span>
-          </p>
+          <a
+            href={siteConfig.contact.enquiryPhone.tel}
+            className="mt-1.5 whitespace-nowrap font-display text-base font-bold tracking-widest text-[#F3CE87] transition-colors hover:text-[#6EE7B7] sm:text-lg md:text-xl"
+          >
+            {siteConfig.contact.enquiryPhone.display}
+          </a>
         </div>
       </div>
       )}

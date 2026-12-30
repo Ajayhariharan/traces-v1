@@ -524,6 +524,7 @@ export function TeamPage() {
                     },
                     {
                       id: "devs-gokul",
+                      src: "/assets/creators/gokul-card.png",
                       alt: "Gokul — Web Developer",
                       tag: "Web Developer",
                       title: "Gokul",

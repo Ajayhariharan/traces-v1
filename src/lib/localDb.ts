@@ -113,7 +113,7 @@ export async function upsertParticipantToSupabase(
       {
         participant_id: record.participantId.trim().toUpperCase(),
         full_name: record.fullName,
-        dob: record.dob ?? null,
+        ...(record.dob ? { dob: record.dob } : {}),
         mobile: record.maskedMobile,
         gender: record.gender ?? null,
         college_name: record.collegeName,

@@ -1,3 +1,4 @@
+import { loginParticipant } from "../participant-login.mjs";
 import crypto from "node:crypto";
 
 function normPhone(raw) {
@@ -178,6 +179,11 @@ export async function handler(event) {
   }
 
   try {
+    const body = JSON.parse(event.body || "{}");
+    if (!body.action || body.action === "participant_login") {
+      const login = await loginParticipant(body, process.env);
+      return { statusCode: login.status, headers: jsonHeaders, body: JSON.stringify(login.body) };
+    }
     const email = String(process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || "")
       .trim()
       .replace(/^["']|["']$/g, "");
@@ -199,7 +205,6 @@ export async function handler(event) {
       };
     }
 
-    const body = JSON.parse(event.body || "{}");
 
     if (body.action === "admin_list") {
       const adminId = String(body.adminId ?? "").trim().toLowerCase();
@@ -368,7 +373,7 @@ export async function handler(event) {
           participant_id: found.participantId,
           full_name: found.fullName,
           dob: found.dob || null,
-          mobile: found.phoneLast10 ? `+91 ••••••${found.phoneLast10.slice(-4)}` : "Not provided",
+          mobile: found.phoneLast10 ? `+91 ${found.phoneLast10}` : "Not provided",
           gender: found.gender || null,
           college_name: found.collegeName,
           department: found.department || null,
@@ -395,118 +400,7 @@ export async function handler(event) {
       };
     }
 
-    const pid = String(body.participantId ?? "").trim().toUpperCase();
-    const secret = String(body.secret ?? "").trim();
-    if (!pid || secret.length < 8) {
-      return {
-        statusCode: 401,
-        headers: jsonHeaders,
-        body: JSON.stringify({ error: "Details don't match" }),
-      };
-    }
-
-    const token = await getAccessToken(email, privateKey);
-    const url = new URL(
-      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}`
-    );
-    url.searchParams.set("valueRenderOption", "FORMATTED_VALUE");
-    const sRes = await fetch(url.toString(), {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!sRes.ok) {
-      return {
-        statusCode: 503,
-        headers: jsonHeaders,
-        body: JSON.stringify({ error: `Google Sheets API error (${sRes.status})` }),
-      };
-    }
-
-    const data = await sRes.json();
-    const participants = parseRows(data.values ?? []);
-    const found = participants.find((p) => p.participantId === pid);
-    if (!found) {
-      return {
-        statusCode: 401,
-        headers: jsonHeaders,
-        body: JSON.stringify({ error: "Details don't match" }),
-      };
-    }
-
-    const matched = found.dob
-      ? Boolean(normDob(secret) && safeEqual(normDob(secret), found.dob))
-      : Boolean(
-          normPhone(secret) &&
-            found.phoneLast10 &&
-            safeEqual(normPhone(secret), found.phoneLast10)
-        );
-
-    if (!matched) {
-      return {
-        statusCode: 401,
-        headers: jsonHeaders,
-        body: JSON.stringify({ error: "Details don't match" }),
-      };
-    }
-
-    const teamMembers = found.teamName
-      ? participants
-          .filter(
-            (p) =>
-              p.teamName &&
-              p.teamName.toLowerCase() === found.teamName.toLowerCase() &&
-              p.collegeName.toLowerCase() === found.collegeName.toLowerCase()
-          )
-          .map((p) => ({
-            participantId: p.participantId,
-            fullName: p.fullName,
-            department: p.department,
-            yearOfStudy: p.yearOfStudy,
-          }))
-      : [];
-
-    await upsertParticipantsToSupabase([
-      {
-        participant_id: found.participantId,
-        full_name: found.fullName,
-        dob: found.dob || null,
-        mobile: found.phoneLast10 ? `+91 ••••••${found.phoneLast10.slice(-4)}` : "Not provided",
-        gender: found.gender || null,
-        college_name: found.collegeName,
-        department: found.department || null,
-        year_of_study: found.yearOfStudy || null,
-        team_name: found.teamName || null,
-        team_members: teamMembers,
-        sheet_event_titles: found.eventTitles ?? [],
-        accommodation_required: found.accommodationRequired || null,
-        payment_status: found.paymentStatus || null,
-        updated_at: new Date().toISOString(),
-      },
-    ]);
-
-    return {
-      statusCode: 200,
-      headers: jsonHeaders,
-      body: JSON.stringify({
-        authenticated: true,
-        participant: {
-          participantId: found.participantId,
-          fullName: found.fullName,
-          gender: found.gender,
-          collegeName: found.collegeName,
-          department: found.department,
-          yearOfStudy: found.yearOfStudy,
-          maskedMobile: found.phoneLast10
-            ? `+91 ${found.phoneLast10}`
-            : "Not provided",
-          email: found.email || undefined,
-          eventTitles: found.eventTitles,
-          teamName: found.teamName || undefined,
-          teamMembers,
-          accommodationRequired: found.accommodationRequired,
-          paymentStatus: found.paymentStatus,
-        },
-      }),
-    };
+    return { statusCode: 400, headers: jsonHeaders, body: JSON.stringify({ error: "Unknown action" }) };
   } catch (err) {
     return {
       statusCode: 500,

@@ -1,3 +1,4 @@
+import { loginParticipant } from "./netlify/participant-login.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -167,16 +168,6 @@ export function tracesSheetsApiPlugin(): Plugin {
         }
         try {
           const env = readEnvLocal(server.config.root);
-          const email = env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-          const privateKey = env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY;
-          const sheetId = env.GOOGLE_SHEETS_SPREADSHEET_ID;
-          const range = env.GOOGLE_SHEETS_RANGE || "Form responses 1!A:Z";
-          if (!email || !privateKey || !sheetId) {
-            res.statusCode = 503;
-            res.end(JSON.stringify({ error: "Google Sheet service account not configured in .env.local." }));
-            return;
-          }
-
           const chunks: Buffer[] = [];
           for await (const chunk of req) chunks.push(chunk as Buffer);
           const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as {
@@ -186,7 +177,24 @@ export function tracesSheetsApiPlugin(): Plugin {
             participantId?: string;
             email?: string;
             secret?: string;
+            dob?: string;
           };
+
+          if (!body.action || body.action === "participant_login") {
+            const login = await loginParticipant(body, { ...process.env, ...env });
+            res.statusCode = login.status;
+            res.end(JSON.stringify(login.body));
+            return;
+          }
+          const email = env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
+          const privateKey = env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY;
+          const sheetId = env.GOOGLE_SHEETS_SPREADSHEET_ID;
+          const range = env.GOOGLE_SHEETS_RANGE || "Form responses 1!A:Z";
+          if (!email || !privateKey || !sheetId) {
+            res.statusCode = 503;
+            res.end(JSON.stringify({ error: "Google Sheet service account not configured in .env.local." }));
+            return;
+          }
 
           if (body.action === "admin_list") {
             const adminId = String(body.adminId ?? "").trim().toLowerCase();
@@ -318,81 +326,8 @@ export function tracesSheetsApiPlugin(): Plugin {
             return;
           }
 
-          const pid = String(body.participantId ?? "").trim().toUpperCase();
-          const secret = String(body.secret ?? "").trim();
-          if (!pid || secret.length < 8) {
-            res.statusCode = 401;
-            res.end(JSON.stringify({ error: "Details don't match" }));
-            return;
-          }
-
-          const token = await getAccessToken(email, privateKey);
-          const url = new URL(
-            `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}`
-          );
-          url.searchParams.set("valueRenderOption", "FORMATTED_VALUE");
-          const sRes = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
-          if (!sRes.ok) {
-            res.statusCode = 503;
-            res.end(JSON.stringify({ error: `Google Sheets API error (${sRes.status})` }));
-            return;
-          }
-          const data = (await sRes.json()) as { values?: unknown[][] };
-          const participants = parseRows(data.values ?? []);
-          const found = participants.find((p) => p.participantId === pid);
-          if (!found) {
-            res.statusCode = 401;
-            res.end(JSON.stringify({ error: "Details don't match" }));
-            return;
-          }
-
-          const matched = found.dob
-            ? Boolean(normDob(secret) && safeEqual(normDob(secret)!, found.dob))
-            : Boolean(normPhone(secret) && found.phoneLast10 && safeEqual(normPhone(secret)!, found.phoneLast10));
-
-          if (!matched) {
-            res.statusCode = 401;
-            res.end(JSON.stringify({ error: "Details don't match" }));
-            return;
-          }
-
-          const teamMembers = found.teamName
-            ? participants
-                .filter(
-                  (p) =>
-                    p.teamName &&
-                    p.teamName.toLowerCase() === found.teamName.toLowerCase() &&
-                    p.collegeName.toLowerCase() === found.collegeName.toLowerCase()
-                )
-                .map((p) => ({
-                  participantId: p.participantId,
-                  fullName: p.fullName,
-                  department: p.department,
-                  yearOfStudy: p.yearOfStudy,
-                }))
-            : [];
-
-          res.statusCode = 200;
-          res.end(
-            JSON.stringify({
-              authenticated: true,
-              participant: {
-                participantId: found.participantId,
-                fullName: found.fullName,
-                gender: found.gender,
-                collegeName: found.collegeName,
-                department: found.department,
-                yearOfStudy: found.yearOfStudy,
-                maskedMobile: found.phoneLast10 ? `+91 ${found.phoneLast10}` : "Not provided",
-                email: found.email || undefined,
-                eventTitles: found.eventTitles,
-                teamName: found.teamName || undefined,
-                teamMembers,
-                accommodationRequired: found.accommodationRequired,
-                paymentStatus: found.paymentStatus,
-              },
-            })
-          );
+          res.statusCode = 400;
+          res.end(JSON.stringify({ error: "Unknown action" }));
         } catch (err) {
           res.statusCode = 500;
           res.end(JSON.stringify({ error: err instanceof Error ? err.message : "Lookup error" }));

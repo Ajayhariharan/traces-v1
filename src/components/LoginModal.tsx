@@ -9,7 +9,7 @@ import {
   getCoordinatorAdminOptions,
   getFacultyAdminNames,
 } from "@/lib/scoresStore";
-import { callBackendApi, isProtectedBackendRequired, setApiToken } from "@/lib/backendApi";
+import { setApiToken } from "@/lib/backendApi";
 
 export interface TeamMemberSummary {
   participantId: string;
@@ -93,11 +93,13 @@ export function LoginModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           participantId: participantId.trim(),
-          secret: secret.trim(),
+          action: "participant_login",
+          dob: secret.trim(),
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         authenticated?: boolean;
+        token?: string;
         participant?: LoggedInParticipant;
         error?: string;
       };
@@ -105,15 +107,7 @@ export function LoginModal({
         setError(json.error || "Details don't match");
         return;
       }
-      if (isProtectedBackendRequired()) {
-        const backendLogin = await callBackendApi<{ token?: string }>("participant_login", {
-          participantId: participantId.trim(),
-          dob: secret.trim(),
-        });
-        if (backendLogin.ok && backendLogin.data?.token) {
-          setApiToken(backendLogin.data.token);
-        }
-      }
+      setApiToken(json.token ?? null);
       setParticipantId("");
       setSecret("");
       onAuthenticated(json.participant);
@@ -225,7 +219,7 @@ export function LoginModal({
                   htmlFor="asm-secret"
                   className="block text-[11.5px] font-semibold text-[#E2E8F0]"
                 >
-                  Date of Birth or Mobile Number
+                  Date of Birth
                 </label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#D4B074]" />
@@ -233,10 +227,10 @@ export function LoginModal({
                     id="asm-secret"
                     type="text"
                     required
-                    autoComplete="current-password"
+                    autoComplete="bday"
                     value={secret}
                     onChange={(e) => setSecret(e.target.value)}
-                    placeholder="YYYY-MM-DD / 10-digit Mobile"
+                    placeholder="YYYY-MM-DD or DD/MM/YYYY"
                     className="h-10 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-sm text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none"
                   />
                 </div>

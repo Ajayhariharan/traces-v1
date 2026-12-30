@@ -106,7 +106,7 @@ function buildChunks(): KnowledgeChunk[] {
       id: "core-id-format",
       title: "Participant / Registration ID Format",
       topic: "id_format",
-      text: `Confirmed ${BRAND.name} IDs use TB (Boy), TG (Girl), or TU (Prefer not to say) followed by 4 digits (e.g., TB5821), and Google Form IDs follow TRACES27... format. Log in using your Participant ID and Date of Birth (or registered 10-digit Mobile Number until DOB is collected in the form).`,
+      text: `Confirmed ${BRAND.name} IDs use TB (Boy), TG (Girl), or TU (Prefer not to say) followed by 4 digits (e.g., TB5821), and Google Form IDs follow TRACES27... format. Log in using your Participant ID and Date of Birth.`,
       keywords: ["id", "registration id", "participant id", "tb", "tg", "tu", "format", "login", "sign in", "dob", "phone", "mobile", "pass"],
       action: { type: "login", label: "Open Participant Login" },
     },
@@ -138,7 +138,7 @@ function buildChunks(): KnowledgeChunk[] {
       id: "core-acknowledgements",
       title: "Rulebooks & Acknowledgements",
       topic: "acknowledgements",
-      text: `Every competition includes an official downloadable Rulebook PDF inside its Event Briefing card. Registered participants can log in to view their personal pass and event list; Music & Dance acknowledgements are verified using Registration ID + DOB/Mobile.`,
+      text: `Every competition includes an official downloadable Rulebook PDF inside its Event Briefing card. Registered participants can log in to view their personal pass and event list; Music & Dance acknowledgements are verified using Registration ID + DOB.`,
       keywords: ["rulebook", "pdf", "acknowledgement", "acknowledgements", "download", "certificate", "rules", "music", "dance"],
       action: { type: "page", label: "Browse All Competitions", page: "events" },
     },
@@ -230,7 +230,7 @@ export function answerHelpDeskQuestion(rawQuery: string): HelpDeskAnswer {
 
   if (looksLikePiiRequest(query)) {
     return {
-      text: "I cannot reveal participant personal details (mobile, email, DOB, payment, or bank info). To view your own pass securely, sign in with your Participant ID and Date of Birth / Mobile Number.",
+      text: "I cannot reveal participant personal details (mobile, email, DOB, payment, or bank info). To view your own pass securely, sign in with your Participant ID and Date of Birth.",
       actions: [{ type: "login", label: "Open Participant Login" }],
       refusalOrFallback: false,
     };

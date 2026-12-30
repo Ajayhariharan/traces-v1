@@ -130,6 +130,14 @@ Deno.serve(async (req) => {
   }
 
   // --- Public Endpoints ---
+  if (action === "public_visitor_count") {
+    const increment = Boolean(payload.increment);
+    const rpcName = increment ? "increment_visitor_count" : "get_visitor_count";
+    const { data, error } = await db.rpc(rpcName);
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, count: Number(data ?? 0) });
+  }
+
   if (action === "public_participant_count") {
     const { count, error } = await db
       .from("participants")
@@ -198,22 +206,24 @@ Deno.serve(async (req) => {
     const pid = String(payload.participantId ?? "").trim().toUpperCase();
     const dob = String(payload.dob ?? "").trim();
     if (!pid || !dob) return json({ ok: false, error: "Participant ID and DOB required" }, 400);
-    const { data } = await db
+    const { data, error } = await db
       .from("participants")
       .select("*")
       .eq("participant_id", pid)
       .maybeSingle();
-    if (!data || (data.dob && String(data.dob).trim() !== dob)) {
+    if (error) return json({ ok: false, error: "Participant lookup failed." }, 503);
+    if (!data?.dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob) || String(data.dob).trim() !== dob) {
       return json({ ok: false, error: "Invalid Participant ID or Date of Birth." }, 401);
     }
     const newToken = crypto.randomUUID() + "-" + crypto.randomUUID();
-    await db.from("app_sessions").insert({
+    const { error: sessionError } = await db.from("app_sessions").insert({
       token: newToken,
       role: "Participant",
       actor_id: pid,
       actor_name: String(data.full_name ?? pid),
       assigned_events: [],
     });
+    if (sessionError) return json({ ok: false, error: "Session creation failed." }, 503);
     return json({ ok: true, token: newToken, participant: data });
   }
 
