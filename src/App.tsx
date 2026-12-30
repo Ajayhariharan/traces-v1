@@ -105,7 +105,7 @@ function shouldPlayInitialIntro(): boolean {
 export default function App() {
   const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlayInitialIntro());
   useAdaptiveQuality();
-  const [introExiting, setIntroExiting] = useState(false);
+
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginMode, setLoginMode] = useState<"participant" | "admin">("participant");
   const [resultsGajaData, setResultsGajaData] = useState<ResultsGajaData>({
@@ -149,13 +149,8 @@ export default function App() {
     };
   }, []);
 
-  const handleIntroExitStart = useCallback(() => {
-    setIntroExiting(true);
-  }, []);
-
   const handleIntroComplete = useCallback(() => {
     document.documentElement.removeAttribute("data-intro-active");
-    setIntroExiting(false);
     setShowIntro(false);
   }, []);
 
@@ -644,6 +639,7 @@ export default function App() {
       default:
         return (
           <Home
+            introActive={showIntro}
             participant={participant}
             onOpenLogin={handleOpenLoginOrDashboard}
             onNavigatePage={navigateTo}
@@ -656,7 +652,6 @@ export default function App() {
     <>
       {showIntro ? (
         <OdinforceIntro
-          onExitStart={handleIntroExitStart}
           onComplete={handleIntroComplete}
         />
       ) : null}
@@ -665,13 +660,7 @@ export default function App() {
         inert={showIntro || undefined}
         aria-hidden={showIntro || undefined}
         style={{ backgroundColor: "var(--bg-page)", color: "var(--text-primary)" }}
-        className={`relative min-h-screen w-full overflow-x-clip ${
-          showIntro
-            ? introExiting
-              ? "intro-app-shell intro-app-shell--revealing"
-              : "intro-app-shell intro-app-shell--hidden"
-            : ""
-        }`}
+        className="relative min-h-screen w-full overflow-x-clip"
       >
       {/* Fixed Header: Top-Left TRACES Triangle Logo + Page Title + Top-Right Runic Sidebar Button */}
       <Navbar
@@ -704,8 +693,8 @@ export default function App() {
         onSignOut={handleSignOut}
       />
 
-      {/* Shared atmospheric background across non-home/non-team routes (TeamPage uses its own pillar bg) */}
-      {!showIntro && page !== "home" && page !== "team" ? (
+      {/* Shared atmospheric background across non-home routes */}
+      {!showIntro && page !== "home" ? (
         visualConfig.livingBifrost && page !== "admin" ? (
           <div
             aria-hidden="true"
@@ -717,7 +706,7 @@ export default function App() {
                   ? 0.85
                   : page === "results"
                     ? 0.7
-                    : page === "events"
+                    : page === "events" || page === "team"
                       ? 0.55
                       : page === "dashboard"
                         ? 0.35

@@ -51,13 +51,6 @@ export function detectInitialQuality(): QualityLevel {
     return "REDUCED_MOTION";
   }
 
-  const isFineDesktop =
-    Boolean(window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) &&
-    window.innerWidth >= 1024;
-
-  // Preserve approved desktop visual quality by default
-  if (isFineDesktop) return "HIGH";
-
   const nav = navigator as Navigator & {
     deviceMemory?: number;
     hardwareConcurrency?: number;
@@ -65,10 +58,22 @@ export function detectInitialQuality(): QualityLevel {
   };
 
   if (nav.connection?.saveData) return "LITE";
-  if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 2) return "LITE";
+  if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4) return "LITE";
+  if (typeof nav.hardwareConcurrency === "number" && nav.hardwareConcurrency <= 2) {
+    return "LITE";
+  }
   if (typeof nav.hardwareConcurrency === "number" && nav.hardwareConcurrency <= 4) {
     return "BALANCED";
   }
+  if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 6) {
+    return "BALANCED";
+  }
+
+  const isFineDesktop =
+    Boolean(window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) &&
+    window.innerWidth >= 1024;
+
+  if (isFineDesktop) return "HIGH";
   return "BALANCED";
 }
 

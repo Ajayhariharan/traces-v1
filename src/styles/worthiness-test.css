@@ -311,17 +311,6 @@
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
 }
 
-/* Pure opaque blackout veil for seamless handoff to homepage black state */
-.worthiness-blackout {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background-color: #000000;
-  pointer-events: none;
-  opacity: 0;
-  will-change: opacity;
-}
-
 /* Subtle fingerprint idle breathe */
 .worthiness-fp-idle {
   animation: worthinessFpBreathe 2.8s ease-in-out infinite;

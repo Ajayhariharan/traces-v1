@@ -59,12 +59,18 @@ export function FloatingRunes() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const quality = document.documentElement.dataset.quality;
+    const isLite = quality === "LITE";
+    const isBalanced = quality === "BALANCED";
+    const dprMax = isLite ? 1 : isBalanced ? 1.15 : 1.25;
+
+    let dpr = Math.min(window.devicePixelRatio || 1, dprMax);
     let width = Math.max(1, window.innerWidth);
     let height = Math.max(1, window.innerHeight);
 
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const q = document.documentElement.dataset.quality;
+      dpr = Math.min(window.devicePixelRatio || 1, q === "LITE" ? 1 : q === "BALANCED" ? 1.15 : 1.25);
       width = Math.max(1, window.innerWidth);
       height = Math.max(1, window.innerHeight);
       canvas.width = Math.floor(width * dpr);
@@ -75,7 +81,7 @@ export function FloatingRunes() {
     };
     resize();
 
-    const count = width < 768 ? 34 : 56;
+    const count = isLite ? 16 : isBalanced ? 26 : width < 768 ? 24 : 38;
     const runes: FloatingRune[] = Array.from({ length: count }, (_, i) => ({
       glyph: RUNES[i % RUNES.length]!,
       x: Math.random() * width,
@@ -133,20 +139,20 @@ export function FloatingRunes() {
         ctx.scale(flutterX, 1);
 
         ctx.font = `700 ${r.size.toFixed(1)}px "Segoe UI Symbol", "Noto Sans Runic", serif`;
-        ctx.shadowBlur = 14 + blink * 14;
-        ctx.shadowColor = r.isGold
-          ? `rgba(255, 214, 112, ${(alpha * 1.2).toFixed(3)})`
-          : `rgba(110, 231, 183, ${(alpha * 1.3).toFixed(3)})`;
+
+        // Fast GPU-friendly halo without CPU shadowBlur Gaussian pass
+        ctx.fillStyle = r.isGold
+          ? `rgba(255, 214, 112, ${(alpha * 0.28).toFixed(3)})`
+          : `rgba(110, 231, 183, ${(alpha * 0.30).toFixed(3)})`;
+        ctx.save();
+        ctx.scale(1.24, 1.24);
+        ctx.fillText(r.glyph, 0, 0);
+        ctx.restore();
+
         ctx.fillStyle = r.isGold
           ? `rgba(255, 240, 198, ${alpha.toFixed(3)})`
           : `rgba(209, 255, 233, ${alpha.toFixed(3)})`;
-
         ctx.fillText(r.glyph, 0, 0);
-        // Second crisp core pass for bright blinking peak
-        if (blink > 0.65) {
-          ctx.shadowBlur = 6;
-          ctx.fillText(r.glyph, 0, 0);
-        }
         ctx.restore();
       }
 

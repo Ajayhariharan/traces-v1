@@ -121,7 +121,7 @@ export const YGGDRASIL_REALMS: RealmVisualConfig[] = [
     branchPath: "M 720 2960 L 720 2754",
     floatDurationSec: 8.2,
     floatDelaySec: -0.6,
-    atmosphereLabel: "Solo vocals, harmony & live instrumentals",
+    atmosphereLabel: "Solo vocals & harmony ensembles",
   },
   {
     id: "niflheim",

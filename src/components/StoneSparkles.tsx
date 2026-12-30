@@ -105,7 +105,8 @@ export function StoneSparkles() {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const q = document.documentElement.dataset.quality;
+      dpr = Math.min(window.devicePixelRatio || 1, q === "LITE" ? 1 : 1.25);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -115,7 +116,9 @@ export function StoneSparkles() {
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    const sparks: Spark[] = Array.from({ length: 62 }, () => spawnSpark(true));
+    const q = document.documentElement.dataset.quality;
+    const sparkCount = q === "LITE" ? 22 : q === "BALANCED" ? 36 : 52;
+    const sparks: Spark[] = Array.from({ length: sparkCount }, () => spawnSpark(true));
     const startTime = performance.now();
     let prevTime = startTime;
     let rafId = 0;

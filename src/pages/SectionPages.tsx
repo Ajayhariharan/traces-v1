@@ -77,7 +77,7 @@ const CLUB_META: Record<
   { tagline: string; icon: "music" | "dance" | "drama" | "palette" | "camera" | "quiz" | "book" | "tamil" | "art" }
 > = {
   Dance: { tagline: "Classical, folk & contemporary choreography", icon: "dance" },
-  Music: { tagline: "Solo vocals, harmony ensembles & live instrumentals", icon: "music" },
+  Music: { tagline: "Solo vocals & harmony ensembles", icon: "music" },
   Drama: { tagline: "Monoact, street play & non-verbal mime storytelling", icon: "drama" },
   "Fine Arts": { tagline: "Face painting, wall art, paper couture & visual craft", icon: "palette" },
   "Visual Arts": { tagline: "Mirror art, symmetry & cinematic visual narratives", icon: "art" },

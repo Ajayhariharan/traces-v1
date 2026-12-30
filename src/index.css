@@ -987,3 +987,22 @@ body::-webkit-scrollbar {
     box-shadow: 0 0 12px rgba(255, 255, 255, 0.7) !important;
   }
 }
+
+/* Adaptive quality fallbacks for low-end PCs and integrated GPUs */
+html[data-quality="LITE"] [class*="backdrop-blur"],
+html[data-quality="REDUCED_MOTION"] [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-quality="BALANCED"] [class*="backdrop-blur-md"],
+html[data-quality="BALANCED"] [class*="backdrop-blur-lg"],
+html[data-quality="BALANCED"] [class*="backdrop-blur-xl"],
+html[data-quality="BALANCED"] [class*="backdrop-blur-2xl"] {
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+}
+
+html[data-quality="LITE"] [class*="drop-shadow-"] {
+  filter: none !important;
+}

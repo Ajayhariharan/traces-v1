@@ -62,7 +62,6 @@ function buildLightningPoints(
 export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<SharedPointer> }) {
   const [enabled, setEnabled] = useState(false);
   const dotRef = useRef<HTMLDivElement | null>(null);
-  const dirRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -77,20 +76,25 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
   useEffect(() => {
     if (!enabled) return;
     const dot = dotRef.current;
-    const dirEl = dirRef.current;
     const canvas = canvasRef.current;
-    if (!dot || !dirEl || !canvas) return;
+    if (!dot || !canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(
+      window.devicePixelRatio || 1,
+      document.documentElement.dataset.quality === "LITE" ? 1 : 1.25
+    );
     let width = Math.max(1, window.innerWidth);
     let height = Math.max(1, window.innerHeight);
 
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(
+        window.devicePixelRatio || 1,
+        document.documentElement.dataset.quality === "LITE" ? 1 : 1.25
+      );
       width = Math.max(1, window.innerWidth);
       height = Math.max(1, window.innerHeight);
       canvas.width = Math.floor(width * dpr);
@@ -354,8 +358,6 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
       if (speed >= 3) {
         emitSparks(nextX, nextY, moveDx, moveDy, speed);
 
-        // Keep Mjölnir fixed facing top-left to bottom-right without movement-based rotation
-        dirEl.style.transform = "none";
 
         if (!isStriking && !isHovering) {
           setCursorStateClass("flying");
@@ -364,7 +366,6 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
         idleTimer = window.setTimeout(() => {
           if (!isStriking && !isHovering) {
             setCursorStateClass("idle");
-            dirEl.style.transform = "none";
           }
         }, 480);
 
@@ -530,11 +531,7 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
         className="pointer-events-none fixed inset-0 z-[2147483646]"
       />
       <div ref={dotRef} aria-hidden="true" className="thor-cursor-anchor thor-cursor-idle">
-        <div className="thor-cursor-icon">
-          <div ref={dirRef} className="thor-cursor-direction">
-            <ThorCharacter />
-          </div>
-        </div>
+        <ThorCharacter />
       </div>
     </>,
     document.body

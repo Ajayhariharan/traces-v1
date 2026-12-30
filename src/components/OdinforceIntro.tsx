@@ -8,7 +8,6 @@ import {
 import { WorthinessRuneCircle } from "@/components/worthiness/WorthinessRuneCircle";
 
 export interface OdinforceIntroProps {
-  onExitStart?: () => void;
   onComplete: () => void;
 }
 
@@ -16,7 +15,6 @@ type WorthinessState =
   | "INITIALISING"
   | "LOADING"
   | "LAUNCHING"
-  | "BLACKOUT"
   | "HOMEPAGE_ACTIVE";
 
 const MIN_LOAD_DISPLAY_MS = 1400;
@@ -48,20 +46,6 @@ const ALL_PRELOAD_ASSETS: { src: string; weight: number }[] = [
   { src: "/brand/mission-scroll.png", weight: 1 },
   { src: "/brand/dossier-scroll.png", weight: 1 },
   // Meet Our Team & Gaja assets
-  { src: "/brand/team-bg.jpg", weight: 6 },
-  { src: "/assets/team-convergence-v3/environment/dawn.png", weight: 6 },
-  { src: "/assets/team-convergence-v3/environment/dawn-portrait.png", weight: 4 },
-  { src: "/assets/team-convergence-v3/characters/walk.png", weight: 3 },
-  { src: "/assets/team-convergence-v3/characters/ajay/idle.webp", weight: 2 },
-  { src: "/assets/team-convergence-v3/characters/ajay/launch.webp", weight: 2 },
-  { src: "/assets/team-convergence-v3/characters/ajay/reach.webp", weight: 2 },
-  { src: "/assets/team-convergence-v3/characters/gokul/idle.webp", weight: 2 },
-  { src: "/assets/team-convergence-v3/characters/gokul/launch.webp", weight: 2 },
-  { src: "/assets/team-convergence-v3/characters/gokul/reach.webp", weight: 2 },
-  { src: "/assets/team-convergence-v3/hands/catch.png", weight: 3 },
-  { src: "/assets/team-convergence-v3/hands/lock.png", weight: 3 },
-  { src: "/assets/team-convergence-v3/portraits/ajay-portrait.webp", weight: 2 },
-  { src: "/assets/team-convergence-v3/portraits/gokul-portrait.webp", weight: 2 },
   { src: "/assets/creators/ajay-card.jpg", weight: 2 },
   { src: "/assets/team-convergence/scene-brotherhood.jpg", weight: 2 },
   { src: "/assets/team-convergence/valkyrie-deviga.jpg", weight: 2 },
@@ -73,10 +57,9 @@ const ALL_PRELOAD_ASSETS: { src: string; weight: number }[] = [
 /**
  * TRACES'27 — THE WORTHINESS TEST
  * Interactive cinematic loading screen & hold-to-summon entry gate.
- * Launches the exact same Mjölnir render off the top-right corner into a pure
- * #000000 blackout so the existing scroll-driven homepage waits cleanly at progress 0.
+ * The storm dissolves into the mountain scene as the hammer leaves the screen.
  */
-export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps) {
+export function OdinforceIntro({ onComplete }: OdinforceIntroProps) {
   const [machineState, setMachineState] = useState<WorthinessState>("INITIALISING");
   const [loadProgress, setLoadProgress] = useState(0);
   const [chargeProgress, setChargeProgress] = useState(0);
@@ -87,7 +70,7 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
   const hammerRef = useRef<HTMLDivElement | null>(null);
   const shadowRef = useRef<HTMLDivElement | null>(null);
   const uiRef = useRef<HTMLDivElement | null>(null);
-  const blackoutRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const fxRef = useRef<WorthinessFxController | null>(null);
 
   const stateRef = useRef<WorthinessState>("INITIALISING");
@@ -97,8 +80,6 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
   const doneRef = useRef(false);
   const launchStartedRef = useRef(false);
 
-  const onExitStartRef = useRef(onExitStart);
-  onExitStartRef.current = onExitStart;
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -156,7 +137,7 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
     const hammer = hammerRef.current;
     const shadow = shadowRef.current;
     const ui = uiRef.current;
-    const blackout = blackoutRef.current;
+    const root = rootRef.current;
     const reduced =
       document.documentElement.dataset.quality === "REDUCED_MOTION" ||
       Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
@@ -166,24 +147,13 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
       doneRef.current = true;
       setMachineState("HOMEPAGE_ACTIVE");
       fxRef.current?.stop();
-      // Ensure homepage starts strictly at scroll 0 before removing the black veil
       window.scrollTo(0, 0);
       document.documentElement.removeAttribute("data-intro-active");
-      onExitStartRef.current?.();
       onCompleteRef.current();
     };
 
-    if (reduced || !hammer || !blackout) {
-      if (blackout) {
-        gsap.to(blackout, {
-          opacity: 1,
-          duration: 0.35,
-          ease: "power2.inOut",
-          onComplete: finishToHomepage,
-        });
-      } else {
-        finishToHomepage();
-      }
+    if (reduced || !hammer || !root) {
+      finishToHomepage();
       return;
     }
 
@@ -243,17 +213,7 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
       0.3
     );
 
-    // Step 4: Pure #000000 blackout so existing homepage mounts invisibly at progress 0
-    tl.to(
-      blackout,
-      {
-        opacity: 1,
-        duration: 0.34,
-        ease: "power2.in",
-        onStart: () => setMachineState("BLACKOUT"),
-      },
-      0.66
-    );
+    tl.to(root, { opacity: 0, duration: 0.4, ease: "power1.inOut" }, 0.66);
   }, [stopChargeLoop]);
 
   // Preload all website assets while smoothly advancing 0 -> 100%, then auto-launch Mjölnir top-right
@@ -359,10 +319,11 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
     };
   }, [applyHammerIdleTransform, stopChargeLoop, triggerLaunch]);
 
-  const isLocked = machineState === "LAUNCHING" || machineState === "BLACKOUT";
+  const isLocked = machineState === "LAUNCHING";
 
   return (
     <div
+      ref={rootRef}
       role="region"
       aria-label="TRACES’27 — The Worthiness Test"
       className="worthiness-root"
@@ -450,8 +411,6 @@ export function OdinforceIntro({ onExitStart, onComplete }: OdinforceIntroProps)
         </div>
       </div>
 
-      {/* Pure #000000 blackout veil for seamless handoff to the homepage's black scroll start */}
-      <div ref={blackoutRef} className="worthiness-blackout" aria-hidden="true" />
     </div>
   );
 }

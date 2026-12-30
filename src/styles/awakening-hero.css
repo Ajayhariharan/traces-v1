@@ -1,27 +1,8 @@
 /* ==========================================================================
-   TRACES'27 — THE AWAKENING OF MJÖLNIR (100% Scroll-Driven Section 1 Reveal)
+   TRACES'27 — THE AWAKENING OF MJÖLNIR (Automatic opening reveal)
    Exact pedestal contact anchor measured from /brand/stone.png inside the
    shared 16:9 scene wrapper (width: max(100%, 177.7778dvh); height: max(100%, 56.25vw)).
    ========================================================================== */
-
-/* Pure black veil with expanding radial illumination centered on pedestal top slab */
-.awakening-dark-mask {
-  position: absolute;
-  inset: 0;
-  z-index: 29;
-  pointer-events: none;
-  --illu-r: 0%;
-  --illu-x: 49.6%;
-  --illu-y: 60.8%;
-  background: radial-gradient(
-    circle at var(--illu-x) var(--illu-y),
-    rgba(0, 0, 0, 0) 0%,
-    rgba(0, 0, 0, 0) calc(var(--illu-r) * 0.68),
-    rgba(0, 0, 0, 0.94) calc(var(--illu-r) * 1.04 + 0.1%),
-    #000000 calc(var(--illu-r) * 1.24 + 0.2%)
-  );
-  will-change: opacity;
-}
 
 /* Perspective elliptical shockwave originating from pedestal top slab */
 .awakening-shockwave {
@@ -89,37 +70,12 @@
   will-change: opacity;
 }
 
-/* Subtle scroll hint shown on the pitch-black opening screen before scrolling begins */
-.awakening-scroll-hint {
-  animation: awakeningHintPulse 2.8s ease-in-out infinite;
-}
-
-.awakening-scroll-hint-chevron {
-  animation: awakeningHintBob 1.9s ease-in-out infinite;
-}
-
-@keyframes awakeningHintPulse {
-  0%, 100% {
-    opacity: 0.62;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-@keyframes awakeningHintBob {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(6px);
-  }
+html.lenis.lenis-stopped {
+  overflow: clip;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .awakening-dark-mask,
-  .awakening-shockwave,
-  .awakening-scroll-hint {
+  .awakening-shockwave {
     display: none !important;
   }
 }

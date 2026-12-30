@@ -6,6 +6,7 @@ import { eventsData } from "@/data/events";
 import { teamData } from "@/data/team";
 import { CardSpread, type SpreadCardItem } from "@/components/team/CardSpread";
 import { CleanTeamCard, type TeamEntry } from "@/components/team/CleanTeamCard";
+import { TracesWordmark } from "@/components/brand/TracesWordmark";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -41,22 +42,22 @@ function TracesWatermark({
       style={{ opacity: 1 }}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-[5] flex items-end justify-center overflow-x-clip transition-opacity duration-300"
     >
-      <span className="translate-y-[10%] select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,10.5rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap uppercase bg-gradient-to-b from-white/[0.11] via-white/[0.05] to-white/[0.01] bg-clip-text text-transparent">
-        TRACES’27
-      </span>
+      <TracesWordmark className="w-[min(96vw,1080px)] translate-y-[10%]" />
     </div>
   );
 }
 
 export function TeamPage() {
   const mainRef = useRef<HTMLElement | null>(null);
-  const bgParallaxRef = useRef<HTMLDivElement | null>(null);
+  const leadershipStageRef = useRef<HTMLElement | null>(null);
+  const principalLayerRef = useRef<HTMLDivElement | null>(null);
+  const deansLayerRef = useRef<HTMLDivElement | null>(null);
+  const facultyLayerRef = useRef<HTMLDivElement | null>(null);
+  const studentLayerRef = useRef<HTMLDivElement | null>(null);
   const spreadSectionRef = useRef<HTMLElement | null>(null);
   const devsContainerRef = useRef<HTMLDivElement | null>(null);
   const valkyriesContainerRef = useRef<HTMLDivElement | null>(null);
-  const rosterStageRef = useRef<HTMLElement | null>(null);
-  const studentLayerRef = useRef<HTMLDivElement | null>(null);
-  const facultyLayerRef = useRef<HTMLDivElement | null>(null);
+  const eventsStageRef = useRef<HTMLElement | null>(null);
   const eventLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
   const watermarkRef = useRef<HTMLDivElement | null>(null);
 
@@ -81,25 +82,103 @@ export function TeamPage() {
     if (!mainRef.current) return;
 
     const ctx = gsap.context(() => {
-      // 1. Fixed temple pillars background slow depth drift
-      gsap.fromTo(
-        bgParallaxRef.current,
-        { yPercent: -2, scale: 1.12 },
-        {
-          yPercent: 2,
-          scale: 1.12,
-          ease: "none",
+      // 1. Pinned 3D Z-flythrough Stage 1: Principal -> Dean & Associate Dean -> Faculty Coordinators -> Student Coordinators
+      if (
+        leadershipStageRef.current &&
+        principalLayerRef.current &&
+        deansLayerRef.current &&
+        facultyLayerRef.current &&
+        studentLayerRef.current
+      ) {
+        gsap.set(principalLayerRef.current, {
+          y: "0vh",
+          scale: 1,
+          opacity: 1,
+          autoAlpha: 1,
+          force3D: true,
+        });
+        gsap.set([deansLayerRef.current, facultyLayerRef.current, studentLayerRef.current], {
+          scale: 0.15,
+          opacity: 0,
+          autoAlpha: 0,
+          force3D: true,
+        });
+
+        const leadTl = gsap.timeline({
           scrollTrigger: {
-            trigger: mainRef.current,
+            id: "gaja-leadership",
+            trigger: leadershipStageRef.current,
             start: "top top",
-            end: "bottom bottom",
-            scrub: 0.6,
+            end: () => "+=" + Math.round(window.innerHeight * 4.2),
+            pin: true,
+            pinSpacing: true,
+            scrub: true,
             refreshPriority: 0,
           },
-        }
-      );
+        });
 
-      // 2. Pinned Unified Web Devs -> Flip -> The Valkyries Card Spread
+        // Principal: hold -> move straight upwards (90°)
+        leadTl
+          .to({}, { duration: 0.5 }, 0)
+          .fromTo(
+            principalLayerRef.current,
+            { y: "0vh", opacity: 1, autoAlpha: 1 },
+            {
+              y: "-120vh",
+              opacity: 0,
+              duration: 1.25,
+              ease: "power2.in",
+              force3D: true,
+              immediateRender: false,
+            },
+            0.5
+          )
+          .set(principalLayerRef.current, { autoAlpha: 0 }, 1.77)
+
+          // Dean & Associate Dean: emerge -> hold -> zoom past viewer
+          .set(deansLayerRef.current, { autoAlpha: 1 }, 0.55)
+          .to(deansLayerRef.current, { opacity: 1, duration: 0.75, ease: "power1.inOut" }, 0.55)
+          .to(
+            deansLayerRef.current,
+            { scale: 1, duration: 1.4, ease: "power2.out", force3D: true },
+            0.55
+          )
+          .to({}, { duration: 0.55 }, 1.95)
+          .to(
+            deansLayerRef.current,
+            { scale: 12, duration: 1.25, ease: "power3.in", force3D: true },
+            2.5
+          )
+          .set(deansLayerRef.current, { autoAlpha: 0 }, 3.77)
+
+          // Faculty Coordinators: emerge -> hold -> zoom past viewer
+          .set(facultyLayerRef.current, { autoAlpha: 1 }, 2.55)
+          .to(facultyLayerRef.current, { opacity: 1, duration: 0.75, ease: "power1.inOut" }, 2.55)
+          .to(
+            facultyLayerRef.current,
+            { scale: 1, duration: 1.4, ease: "power2.out", force3D: true },
+            2.55
+          )
+          .to({}, { duration: 0.55 }, 3.95)
+          .to(
+            facultyLayerRef.current,
+            { scale: 12, duration: 1.25, ease: "power3.in", force3D: true },
+            4.5
+          )
+          .set(facultyLayerRef.current, { autoAlpha: 0 }, 5.77)
+
+          // Student Coordinators: emerge -> hold (then scroll continues into Web Devs)
+          .set(studentLayerRef.current, { autoAlpha: 1 }, 4.55)
+          .to(studentLayerRef.current, { opacity: 1, duration: 0.75, ease: "power1.inOut" }, 4.55)
+          .to(
+            studentLayerRef.current,
+            { scale: 1, duration: 1.4, ease: "power2.out", force3D: true },
+            4.55
+          )
+          .to({}, { duration: 0.65 }, 5.95);
+      }
+
+      // 3. Pinned Unified Web Devs -> Flip -> The Valkyries Card Spread
       //    0.00-0.06: hold collapsed | 0.06-0.20: Web Devs expand | 0.20-0.26: hold | 0.26-0.38: combine
       //    0.38-0.56: 3D flip center card to Valkyries
       //    0.56-0.72: Valkyries expand | 0.72-0.80: hold | 0.80-0.92: combine | 0.92-1.00: hold
@@ -139,37 +218,25 @@ export function TeamPage() {
         });
       }
 
-      // 3. Pinned 3D Z-flythrough stage: Student Coordinators -> Faculty Coordinators -> Event-wise Coordinators
+      // 4. Pinned 3D Z-flythrough Stage 2: Event-wise Crew Coordinators
       const eventEls = eventLayerRefs.current.slice(0, eventGroups.length).filter(Boolean) as HTMLDivElement[];
-      if (
-        rosterStageRef.current &&
-        studentLayerRef.current &&
-        facultyLayerRef.current &&
-        eventEls.length > 0
-      ) {
-        gsap.set(studentLayerRef.current, {
-          scale: 1,
-          opacity: 1,
-          force3D: true,
-        });
-        gsap.set(facultyLayerRef.current, {
-          scale: 0.15,
-          opacity: 0,
-          force3D: true,
-        });
-        gsap.set(eventEls, {
-          scale: 0.15,
-          opacity: 0,
-          autoAlpha: 0,
-          force3D: true,
-        });
+      if (eventsStageRef.current && eventEls.length > 0) {
+        gsap.set(eventEls[0], { scale: 1, opacity: 1, autoAlpha: 1, force3D: true });
+        if (eventEls.length > 1) {
+          gsap.set(eventEls.slice(1), {
+            scale: 0.15,
+            opacity: 0,
+            autoAlpha: 0,
+            force3D: true,
+          });
+        }
 
         const flyTl = gsap.timeline({
           scrollTrigger: {
             id: "gaja-crew",
-            trigger: rosterStageRef.current,
+            trigger: eventsStageRef.current,
             start: "top top",
-            end: () => "+=" + Math.round(window.innerHeight * (2.2 + eventEls.length * 0.9)),
+            end: () => "+=" + Math.round(window.innerHeight * Math.max(1.5, eventEls.length * 0.9)),
             pin: true,
             pinSpacing: true,
             scrub: true,
@@ -177,70 +244,27 @@ export function TeamPage() {
           },
         });
 
-        // Student Coordinators: hold -> side cards zoom straight forward while only center card crosses up over top
-        const studentCenterCard = studentLayerRef.current.querySelector<HTMLElement>("[data-student-center]");
-        flyTl
-          .to({}, { duration: 0.45 }, 0)
-          .to(
-            studentLayerRef.current,
-            {
-              scale: 12,
-              duration: 1.25,
-              ease: "power3.in",
-              force3D: true,
-            },
-            0.45
-          );
-        if (studentCenterCard) {
-          flyTl.to(
-            studentCenterCard,
-            {
-              y: "-120vh",
-              duration: 0.9,
-              ease: "power2.in",
-              force3D: true,
-            },
-            0.45
-          );
-        }
-        flyTl
-          .set(studentLayerRef.current, { autoAlpha: 0 }, 1.72)
-
-          // Faculty Coordinators: emerge smoothly from distance -> hold -> pure Z-zoom past viewer
-          .to(
-            facultyLayerRef.current,
-            { opacity: 1, duration: 0.75, ease: "power1.inOut" },
-            0.5
-          )
-          .to(
-            facultyLayerRef.current,
-            { scale: 1, duration: 1.4, ease: "power2.out", force3D: true },
-            0.5
-          )
-          .to({}, { duration: 0.55 }, 1.9)
-          .to(
-            facultyLayerRef.current,
-            { scale: 12, duration: 1.25, ease: "power3.in", force3D: true },
-            2.45
-          )
-          .set(facultyLayerRef.current, { autoAlpha: 0 }, 3.72);
-
         // Event-wise Coordinators: emerge from distance -> hold -> split out to both sides (last rests cleanly)
         eventEls.forEach((el, idx) => {
-          const start = 2.5 + idx * 2.0;
+          const isFirst = idx === 0;
           const isLast = idx === eventEls.length - 1;
           const cards = Array.from(el.querySelectorAll<HTMLElement>("[data-coord-card]"));
           const heading = el.querySelector<HTMLElement>("[data-team-heading]");
+          const start = isFirst ? 0 : idx * 2.0 - 0.8;
 
-          flyTl
-            .set(el, { autoAlpha: 1 }, start)
-            .to(el, { opacity: 1, duration: 0.75, ease: "power1.inOut" }, start)
-            .to(el, { scale: 1, duration: 1.4, ease: "power2.out", force3D: true }, start);
+          if (!isFirst) {
+            flyTl
+              .set(el, { autoAlpha: 1 }, start)
+              .to(el, { opacity: 1, duration: 0.75, ease: "power1.inOut" }, start)
+              .to(el, { scale: 1, duration: 1.4, ease: "power2.out", force3D: true }, start);
+          } else {
+            flyTl.to({}, { duration: 0.5 }, 0);
+          }
 
           if (!isLast) {
-            const exitAt = start + 1.95;
+            const exitAt = isFirst ? 0.55 : start + 1.95;
             const splitDist = typeof window !== "undefined" ? Math.max(420, window.innerWidth * 0.62) : 680;
-            flyTl.to({}, { duration: 0.55 }, start + 1.4);
+            if (!isFirst) flyTl.to({}, { duration: 0.55 }, start + 1.4);
 
             if (heading) {
               flyTl.to(
@@ -278,7 +302,7 @@ export function TeamPage() {
 
             flyTl.set(el, { autoAlpha: 0 }, exitAt + 1.18);
           } else {
-            flyTl.to({}, { duration: 0.4 }, start + 1.4);
+            flyTl.to({}, { duration: 0.4 }, isFirst ? 0.5 : start + 1.4);
           }
         });
       }
@@ -296,7 +320,27 @@ export function TeamPage() {
     };
   }, []);
 
-  const { studentCoords, facultyCoords, eventGroups } = useMemo(() => {
+  const { principalEntry, deanEntries, studentCoords, facultyCoords, eventGroups } = useMemo(() => {
+    const principal: TeamEntry[] = teamData
+      .filter((m) => m.group === "Principal")
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        role: m.role,
+        subtitle: "Thiagarajar College of Engineering",
+        photoUrl: m.photoUrl,
+      }));
+
+    const deans: TeamEntry[] = teamData
+      .filter((m) => m.group === "Deans")
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        role: m.role,
+        subtitle: "Thiagarajar College of Engineering",
+        photoUrl: m.photoUrl,
+      }));
+
     const students: TeamEntry[] = teamData
       .filter((m) => m.group === "Students in Charge")
       .map((m) => ({
@@ -313,7 +357,7 @@ export function TeamPage() {
         id: m.id,
         name: m.name,
         role: "Faculty Coordinator",
-        subtitle: BRAND.org,
+        subtitle: "Thiagarajar College of Engineering",
         photoUrl: m.photoUrl,
       }));
 
@@ -334,6 +378,8 @@ export function TeamPage() {
       }));
 
     return {
+      principalEntry: principal[0],
+      deanEntries: deans,
       studentCoords: students,
       facultyCoords: faculty,
       eventGroups: groups,
@@ -341,29 +387,7 @@ export function TeamPage() {
   }, []);
 
   return (
-    <main ref={mainRef} className="relative min-h-[100dvh] w-full overflow-x-clip">
-      {/* Fixed ancient temple pillars background with gentle scroll parallax */}
-      <div
-        ref={bgParallaxRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed -z-10 bg-cover bg-center bg-no-repeat will-change-transform"
-        style={{
-          backgroundImage: "url('/brand/team-bg.jpg')",
-          top: "-8vh",
-          bottom: "-8vh",
-          left: 0,
-          right: 0,
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10"
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 70% at 50% 40%, rgba(10,16,18,0.18) 0%, rgba(6,10,12,0.58) 100%)",
-        }}
-      />
-
+    <main ref={mainRef} className="relative min-h-[100dvh] w-full overflow-x-clip bg-transparent">
       {/* Fixed TRACES'27 watermark across Web Devs, Valkyries & Coordinators */}
       <TracesWatermark watermarkRef={watermarkRef} />
 
@@ -371,7 +395,80 @@ export function TeamPage() {
         id="team-roster"
         className="relative z-10 mx-auto flex w-full max-w-6xl scroll-mt-20 flex-col px-4 sm:px-8"
       >
-        {/* 0. Unified Card Spread: Web Devs (expand -> combine) -> Flip -> The Valkyries (expand -> combine) */}
+        {/* 1. Pinned 3D Z-Flythrough Stage: Principal -> Dean & Associate Dean -> Faculty Coordinators -> Student Coordinators */}
+        <section
+          ref={leadershipStageRef}
+          aria-label="Leadership & Coordinators"
+          className="relative ml-[calc(50%-50vw)] h-[100dvh] w-screen overflow-hidden motion-reduce:h-auto"
+        >
+          {/* Layer 1: Principal */}
+          <div
+            ref={principalLayerRef}
+            className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+          >
+            <SectionHeading title="Principal" />
+            <div className="mx-auto flex w-full max-w-md items-center justify-center">
+              {principalEntry ? <CleanTeamCard member={principalEntry} /> : null}
+            </div>
+          </div>
+
+          {/* Layer 2: Dean & Associate Dean (placeholders ready for photos) */}
+          <div
+            ref={deansLayerRef}
+            className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+          >
+            <SectionHeading title="Dean & Associate Dean" />
+            <div className="mx-auto grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 sm:gap-20">
+              {deanEntries.map((member) => (
+                <CleanTeamCard key={member.id} member={member} />
+              ))}
+            </div>
+          </div>
+
+          {/* Layer 3: Faculty Coordinators */}
+          <div
+            ref={facultyLayerRef}
+            data-tour-chapter="3"
+            className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+          >
+            <SectionHeading title="Faculty Coordinators" />
+            <div className="mx-auto grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 sm:gap-20">
+              {facultyCoords.map((member) => (
+                <CleanTeamCard key={member.id} member={member} />
+              ))}
+            </div>
+          </div>
+
+          {/* Layer 4: Student Coordinators */}
+          <div
+            ref={studentLayerRef}
+            data-tour-chapter="2"
+            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+          >
+            <SectionHeading title="Student Coordinators" subtitle="Students in Charge" />
+            <div className="mx-auto flex w-full max-w-6xl flex-nowrap items-start justify-center gap-2.5 sm:gap-6">
+              {studentCoords.map((member, idx) => (
+                <div
+                  key={member.id}
+                  data-student-center={
+                    studentCoords.length >= 3 && idx === Math.floor(studentCoords.length / 2)
+                      ? "true"
+                      : undefined
+                  }
+                  className={
+                    studentCoords.length >= 4
+                      ? "w-[calc((100%-2.25rem)/4)] min-w-0 max-w-[215px]"
+                      : "w-[calc((100%-1.5rem)/3)] min-w-0 max-w-[240px]"
+                  }
+                >
+                  <CleanTeamCard member={member} compact={studentCoords.length >= 3} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Unified Card Spread: Web Devs (expand -> combine) -> Flip -> The Valkyries (expand -> combine) */}
         <section
           ref={spreadSectionRef}
           aria-label="Web Devs & The Valkyries"
@@ -479,49 +576,13 @@ export function TeamPage() {
             </div>
           </div>
         </section>
-        {/* Pinned 3D Z-Flythrough Stage: Student -> Faculty -> Crew Coordinators */}
+
+        {/* 3. Pinned 3D Z-Flythrough Stage: Event-wise Crew Coordinators */}
         <section
-          ref={rosterStageRef}
-          aria-label="Coordinators Showcase"
+          ref={eventsStageRef}
+          aria-label="Event Coordinators Showcase"
           className="relative ml-[calc(50%-50vw)] h-[100dvh] w-screen overflow-hidden motion-reduce:h-auto"
         >
-          {/* Layer 1: Student Coordinators */}
-          <div
-            ref={studentLayerRef}
-            data-tour-chapter="2"
-            className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
-          >
-            <SectionHeading title="Student Coordinators" subtitle="Students in Charge" />
-            <div className="mx-auto flex w-full max-w-5xl flex-nowrap items-start justify-center gap-3 sm:gap-10">
-              {studentCoords.map((member, idx) => (
-                <div
-                  key={member.id}
-                  data-student-center={
-                    studentCoords.length >= 3 && idx === Math.floor(studentCoords.length / 2)
-                      ? "true"
-                      : undefined
-                  }
-                  className="w-[calc((100%-1.5rem)/3)] min-w-0 max-w-[240px]"
-                >
-                  <CleanTeamCard member={member} compact={studentCoords.length >= 3} />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Layer 2: Faculty Coordinators */}
-          <div
-            ref={facultyLayerRef}
-            data-tour-chapter="3"
-            className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
-          >
-            <SectionHeading title="Faculty Coordinators" subtitle={BRAND.org} />
-            <div className="mx-auto grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 sm:gap-20">
-              {facultyCoords.map((member) => (
-                <CleanTeamCard key={member.id} member={member} />
-              ))}
-            </div>
-          </div>
 
           {/* Layer 3+: Event-wise Crew Coordinators (single-row layout, split to both sides on exit) */}
           {eventGroups.map((group, idx) => {

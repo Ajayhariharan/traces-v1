@@ -1,4 +1,5 @@
 import { Instagram, Mail, MapPin, Phone } from "lucide-react";
+import { TracesWordmark } from "@/components/brand/TracesWordmark";
 import { siteConfig } from "@/config/site";
 import { visitData } from "@/data/visit";
 import type { PageRoute } from "@/types/navigation";
@@ -28,14 +29,12 @@ export function WelcomeFooter({
           : "linear-gradient(to bottom, #000000 0%, #060807 40%, #040606 100%)",
       }}
     >
-      {/* Giant subtle medieval serif watermark flush at bottom with smooth dark fade and no top cutoff */}
+      {/* Giant subtle geometric TRACES watermark flush at bottom */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-0 flex items-end justify-center overflow-x-clip pt-12"
       >
-        <span className="translate-y-[10%] select-none px-2 text-center font-display text-[clamp(2.25rem,13.5vw,10.5rem)] leading-none font-black tracking-[0.04em] whitespace-nowrap uppercase bg-gradient-to-b from-white/[0.11] via-white/[0.05] to-white/[0.01] bg-clip-text text-transparent">
-          TRACES’27
-        </span>
+        <TracesWordmark className="w-[min(96vw,1080px)] translate-y-[10%]" />
       </div>
 
       {watermarkOnly ? null : (

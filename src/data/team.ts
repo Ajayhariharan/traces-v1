@@ -2,7 +2,7 @@ export interface OrganiserMember {
   id: string;
   name: string;
   role: string;
-  group?: "Faculty Coordinators" | "Students in Charge";
+  group?: "Principal" | "Deans" | "Faculty Coordinators" | "Students in Charge";
   department?: string;
   photoUrl?: string;
   phone?: string;
@@ -47,6 +47,27 @@ export const DEFAULT_CLUB_REPRESENTATIVES: ClubRepresentative[] = CLUB_NAMES.map
 
 export const teamData: OrganiserMember[] = [
   {
+    id: "principal",
+    name: "Dr. L. Ashok Kumar",
+    role: "Principal",
+    group: "Principal",
+    photoUrl: "/coordinators/principal.jpg",
+  },
+  {
+    id: "dean",
+    name: "Dr. G. Kumaraguruparan",
+    role: "Dean",
+    group: "Deans",
+    photoUrl: "/coordinators/dean-kumaraguruparan.jpg",
+  },
+  {
+    id: "associate-dean",
+    name: "Dr. S. Prasanna",
+    role: "Associate Dean",
+    group: "Deans",
+    photoUrl: "/coordinators/associate-dean-prasanna.jpg",
+  },
+  {
     id: "faculty-pm-devie",
     name: "Dr. P. M. Devie",
     role: "Faculty Coordinator",
@@ -80,5 +101,11 @@ export const teamData: OrganiserMember[] = [
     role: "Student Coordinator",
     group: "Students in Charge",
     photoUrl: "/coordinators/prajin-s.webp",
+  },
+  {
+    id: "student-anushree-mohanram",
+    name: "Anushree Mohanram",
+    role: "Student Coordinator",
+    group: "Students in Charge",
   },
 ];

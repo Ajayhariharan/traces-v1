@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { ArrowRight, Calendar, ChevronDown, ExternalLink, LogIn, MapPin, Users } from "lucide-react";
+import { ArrowRight, Calendar, ChevronDown, ExternalLink, Eye, LogIn, MapPin, Users } from "lucide-react";
 import { Countdown } from "@/components/Countdown";
 import { WelcomeFooter } from "@/components/WelcomeFooter";
 import { BifrostCountdown } from "@/components/visual/BifrostCountdown";
@@ -122,10 +122,12 @@ function Sec2RuneTwinkle() {
 }
 
 export function Home({
+  introActive,
   participant,
   onOpenLogin,
   onNavigatePage,
 }: {
+  introActive: boolean;
   participant: LoggedInParticipant | null;
   onOpenLogin: () => void;
   onNavigatePage: (page: PageRoute) => void;
@@ -140,7 +142,7 @@ export function Home({
     typeof window !== "undefined" &&
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
   );
-  const [homeScrollReady, setHomeScrollReady] = useState(false);
+  const openingRef = useRef<gsap.core.Tween | null>(null);
 
   const pinStageRef = useRef<HTMLElement | null>(null);
   const skyParallaxRef = useRef<HTMLDivElement | null>(null);
@@ -150,17 +152,15 @@ export function Home({
   const sec1CueRef = useRef<HTMLButtonElement | null>(null);
   const sec1DateRef = useRef<HTMLDivElement | null>(null);
 
-  // Awakening of Mjölnir (100% scroll-driven intro before Section 1 dispersion)
-  const awakeningMaskRef = useRef<HTMLDivElement | null>(null);
   const awakeningShockwaveRef = useRef<HTMLDivElement | null>(null);
   const awakeningShadowRef = useRef<HTMLDivElement | null>(null);
   const awakeningMjolnirRef = useRef<HTMLDivElement | null>(null);
   const awakeningTitleRef = useRef<HTMLDivElement | null>(null);
-  const awakeningHintRef = useRef<HTMLDivElement | null>(null);
   const awakeningFxRef = useRef<FxController | null>(null);
   const awakeningImpactFiredRef = useRef(false);
 
   const sec2LayerRef = useRef<HTMLDivElement | null>(null);
+  const festivalContentRef = useRef<HTMLDivElement | null>(null);
   const sec2BgRef = useRef<HTMLDivElement | null>(null);
   const sec2CardRef = useRef<HTMLDivElement | null>(null);
   const sec2ActionsRef = useRef<HTMLDivElement | null>(null);
@@ -203,10 +203,48 @@ export function Home({
   });
   const asgardParticlesRef = useRef<AsgardParticlesController | null>(null);
 
-  const lenisRef = useRef<Lenis | null>(null);
-  const pinTriggerRef = useRef<ScrollTrigger | null>(null);
+  const enterTempleRef = useRef<(() => void) | null>(null);
   const INTRO_OFFSET = 18;
   const [registeredCount, setRegisteredCount] = useState<number | null>(null);
+  const [visitorCount, setVisitorCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const VISIT_FLAG = "traces_visitor_counted_v1";
+    const CACHE_KEY = "traces_visitor_count_cache_v1";
+    const trackVisitor = async () => {
+      try {
+        const alreadyCounted = window.sessionStorage.getItem(VISIT_FLAG) === "1";
+        const endpoint = alreadyCounted
+          ? "https://api.counterapi.dev/v1/traces-27-tce/visitors/"
+          : "https://api.counterapi.dev/v1/traces-27-tce/visitors/up";
+        const res = await fetch(endpoint);
+        if (res.ok) {
+          const json = (await res.json().catch(() => ({}))) as { count?: number };
+          if (typeof json.count === "number") {
+            if (!alreadyCounted) window.sessionStorage.setItem(VISIT_FLAG, "1");
+            window.localStorage.setItem(CACHE_KEY, String(json.count));
+            if (active) setVisitorCount(json.count);
+            return;
+          }
+        }
+      } catch {
+        // Fallback to cached count
+      }
+      try {
+        const cached = Number(window.localStorage.getItem(CACHE_KEY) || "0");
+        const next = cached > 0 ? cached : 1;
+        window.localStorage.setItem(CACHE_KEY, String(next));
+        if (active) setVisitorCount(next);
+      } catch {
+        if (active) setVisitorCount(1);
+      }
+    };
+    void trackVisitor();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -281,7 +319,7 @@ export function Home({
       infinite: false,
       syncTouch: false,
     });
-    lenisRef.current = lenis;
+    lenis.stop();
 
     const onLenisScroll = () => ScrollTrigger.update();
     lenis.on("scroll", onLenisScroll);
@@ -297,8 +335,6 @@ export function Home({
       const aPx = stage.querySelector(".hero-px-a");
       const cesPx = stage.querySelector(".hero-px-ces");
 
-      // ---- Initial state for Awakening of Mjölnir (100% pure black until user scrolls) ----
-      gsap.set(awakeningMaskRef.current, { opacity: 1, "--illu-r": "0%" });
       gsap.set(awakeningShockwaveRef.current, { opacity: 0, scale: 0.15 });
       gsap.set(awakeningShadowRef.current, { opacity: 0 });
       gsap.set(awakeningMjolnirRef.current, {
@@ -316,13 +352,13 @@ export function Home({
       if (sec1DateRef.current) {
         gsap.set(sec1DateRef.current, { opacity: 0, x: 24 });
       }
-      gsap.set(awakeningHintRef.current, { opacity: 1, y: 0 });
+      if (sec1CueRef.current) sec1CueRef.current.disabled = true;
 
       gsap.set(sec2BgRef.current, { opacity: 0, scale: 1.1 });
       gsap.set(sec2CardRef.current, { opacity: 0, y: 80, scale: 0.9 });
       gsap.set(sec2ActionsRef.current, { opacity: 0, y: 115, scale: 0.92 });
       gsap.set(sec2CountdownRef.current, { opacity: 0, y: 145, scale: 0.9 });
-      gsap.set(sec2FooterRef.current, { opacity: 0, y: 24 });
+      gsap.set(sec2FooterRef.current, { opacity: 0, y: 145 });
       // Init THE FORGING OF TCE (blueprint concealed, real building clipped hidden until Phase 06)
       // Full building reveal starts at natural brightness (all darkening overlays strictly at opacity 0)
       gsap.set(buildingBgRef.current, { opacity: 0, scale: 1 });
@@ -380,98 +416,71 @@ export function Home({
         opacity: 0,
       });
 
-      let tlRef: gsap.core.Timeline | null = null;
+      // One clock for the automatic opening and the subsequent scroll animation.
+      const tl = gsap.timeline({ paused: true });
+      tl.eventCallback("onUpdate", () => {
+        const t = tl.time();
+        const awakenP = gsap.utils.clamp(0, 1, t / INTRO_OFFSET);
 
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          id: "traces-home-cinematic",
-          trigger: stage,
-          start: "top top",
-          end: () =>
-            "+=" + Math.round(window.innerHeight * (window.innerWidth < 768 ? 7.2 : 8.6)),
-          pin: true,
-          scrub: true,
-          pinSpacing: true,
-          refreshPriority: 10,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const totalDur = tlRef?.duration() || INTRO_OFFSET + 25.1;
-            const t = self.progress * totalDur;
-            const awakenP = gsap.utils.clamp(0, 1, t / INTRO_OFFSET);
+        if (sec2LayerRef.current) {
+          sec2LayerRef.current.style.pointerEvents =
+            t > INTRO_OFFSET + 19.6 ? "auto" : "none";
+        }
+        if (sec1CueRef.current) {
+          sec1CueRef.current.style.pointerEvents =
+            t >= 16.56 && t < INTRO_OFFSET + 2.0 ? "auto" : "none";
+        }
 
-            if (sec2LayerRef.current) {
-              sec2LayerRef.current.style.pointerEvents =
-                t > INTRO_OFFSET + 19.6 ? "auto" : "none";
-            }
-            if (sec1CueRef.current) {
-              sec1CueRef.current.style.pointerEvents =
-                t >= 16.56 && t < INTRO_OFFSET + 2.0 ? "auto" : "none";
-            }
+        // Drive deterministic golden particles for THE FORGING OF TCE (t = 19.6 -> 27.2)
+        const forgingP = gsap.utils.clamp(0, 1, (t - (INTRO_OFFSET + 1.6)) / 7.6);
+        forgingParticlesRef.current?.setProgress(forgingP);
 
-            // Drive deterministic golden particles for THE FORGING OF TCE (t = 19.6 -> 27.2)
-            const forgingP = gsap.utils.clamp(0, 1, (t - (INTRO_OFFSET + 1.6)) / 7.6);
-            forgingParticlesRef.current?.setProgress(forgingP);
+        // Drive deterministic golden particles for THE ASCENSION OF ASGARD (t = 27.2 -> 34.2)
+        const asgardP = gsap.utils.clamp(0, 1, (t - (INTRO_OFFSET + 9.2)) / 7.0);
+        asgardParticlesRef.current?.setProgress(asgardP);
 
-            // Drive deterministic golden particles for THE ASCENSION OF ASGARD (t = 27.2 -> 34.2)
-            const asgardP = gsap.utils.clamp(0, 1, (t - (INTRO_OFFSET + 9.2)) / 7.0);
-            asgardParticlesRef.current?.setProgress(asgardP);
+        // Keep lightning in sync with the automatic hammer drop.
+        const fx = awakeningFxRef.current;
+        if (!fx) return;
 
-            // Drive procedural lightning canvas strictly from scroll progress
-            const fx = awakeningFxRef.current;
-            if (!fx) return;
-
-            if (awakenP <= 0.005) {
-              awakeningImpactFiredRef.current = false;
-              fx.setPhase("off");
-            } else if (awakenP < 0.05) {
-              awakeningImpactFiredRef.current = false;
-              fx.setPhase("charge");
-            } else if (awakenP < 0.28) {
-              awakeningImpactFiredRef.current = false;
-              const rect = awakeningMjolnirRef.current?.getBoundingClientRect();
-              if (rect) {
-                fx.setPhase(
-                  "flight",
-                  rect.left + rect.width * 0.46,
-                  rect.top + rect.height * 0.62
-                );
-              } else {
-                fx.setPhase("flight");
-              }
-            } else if (awakenP < 0.65) {
-              if (!awakeningImpactFiredRef.current) {
-                awakeningImpactFiredRef.current = true;
-                const rect = awakeningShadowRef.current?.getBoundingClientRect();
-                const ix = rect ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5;
-                const iy = rect ? rect.top + rect.height * 0.5 : window.innerHeight * 0.61;
-                fx.triggerImpact(ix, iy);
-              } else {
-                fx.setPhase("done");
-              }
-            } else {
-              fx.setPhase("done");
-            }
-          },
-        },
+        if (awakenP <= 0.005) {
+          awakeningImpactFiredRef.current = false;
+          fx.setPhase("off");
+        } else if (awakenP < 0.05) {
+          awakeningImpactFiredRef.current = false;
+          fx.setPhase("charge");
+        } else if (awakenP < 0.28) {
+          awakeningImpactFiredRef.current = false;
+          const rect = awakeningMjolnirRef.current?.getBoundingClientRect();
+          if (rect) {
+            fx.setPhase(
+              "flight",
+              rect.left + rect.width * 0.46,
+              rect.top + rect.height * 0.62
+            );
+          } else {
+            fx.setPhase("flight");
+          }
+        } else if (awakenP < 0.65) {
+          if (!awakeningImpactFiredRef.current) {
+            awakeningImpactFiredRef.current = true;
+            const rect = awakeningShadowRef.current?.getBoundingClientRect();
+            const ix = rect ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5;
+            const iy = rect ? rect.top + rect.height * 0.5 : window.innerHeight * 0.61;
+            fx.triggerImpact(ix, iy);
+          } else {
+            fx.setPhase("done");
+          }
+        } else {
+          fx.setPhase("done");
+        }
       });
 
-      tlRef = tl;
-      pinTriggerRef.current = tl.scrollTrigger ?? null;
-
-      // ================================================================
-      // PHASE 0 (t = 0 -> 18): THE AWAKENING OF MJÖLNIR (100% scroll-driven)
-      // ================================================================
       tl.to(
-        awakeningHintRef.current,
-        { opacity: 0, y: -16, duration: 0.85, ease: "none" },
-        0
+        awakeningMjolnirRef.current,
+        { autoAlpha: 1, duration: 0.36, ease: "none" },
+        0.9
       )
-        .to(
-          awakeningMjolnirRef.current,
-          { autoAlpha: 1, duration: 0.36, ease: "none" },
-          0.9
-        )
         .to(
           awakeningMjolnirRef.current,
           { x: 0, y: 0, scale: 1, rotation: 0, duration: 4.14, ease: "power1.in" },
@@ -493,40 +502,24 @@ export function Home({
           5.04
         )
         .to(
-          awakeningMaskRef.current,
-          { "--illu-r": "16%", duration: 0.72, ease: "none" },
-          5.04
-        )
-        .to({}, { duration: 1.08 }, 5.76)
-        .to(
-          awakeningMaskRef.current,
-          { "--illu-r": "135%", duration: 4.86, ease: "power1.inOut" },
-          6.84
-        )
-        .to(
           sec1DateRef.current,
           { opacity: 1, x: 0, duration: 0.9, ease: "power2.out" },
-          11.7
+          7.2
         )
         .to(
           fadeBottomRef.current,
           { opacity: 1, duration: 2.4, ease: "none" },
-          11.2
+          6.2
         )
         .to(
           awakeningTitleRef.current,
-          { yPercent: 0, opacity: 1, duration: 3.96, ease: "power2.out" },
-          12.6
-        )
-        .to(
-          awakeningMaskRef.current,
-          { opacity: 0, duration: 1.2, ease: "none" },
-          16.56
+          { yPercent: 0, opacity: 1, duration: 8.16, ease: "power2.out" },
+          8.4
         )
         .to(
           sec1CueRef.current,
           { opacity: 1, duration: 1.2, ease: "none" },
-          16.56
+          16.8
         );
 
       // Phase 1: Every layer in Section 1 moves in 3D parallax & disperses (shifted by +INTRO_OFFSET)
@@ -852,48 +845,79 @@ export function Home({
         )
         .to(
           sec2FooterRef.current,
-          { y: 0, opacity: 1, duration: 3.6, ease: "power2.out" },
-          INTRO_OFFSET + 18.8
+          { y: 0, opacity: 1, duration: 4.1, ease: "power2.out" },
+          "<"
         );
+
+      // Scroll zero is the settled title. Keep the original distance per timeline unit.
+      const scrollDuration = tl.duration() - INTRO_OFFSET;
+      const trigger = ScrollTrigger.create({
+        id: "traces-home-cinematic",
+        trigger: stage,
+        start: "top top",
+        end: () => {
+          const screens = window.innerWidth < 768 ? 7.2 : 8.6;
+          return "+=" + Math.round(window.innerHeight * screens * scrollDuration / tl.duration());
+        },
+        pin: true,
+        pinSpacing: true,
+        refreshPriority: 10,
+        anticipatePin: 1,
+        onUpdate: (self) => {
+          if (!lenis.isStopped) tl.time(INTRO_OFFSET + self.progress * scrollDuration);
+        },
+      });
+      enterTempleRef.current = () => {
+        const target = trigger.start + (trigger.end - trigger.start) * (6.8 / scrollDuration);
+        lenis.scrollTo(target, { duration: 1.35 });
+      };
+      openingRef.current = tl.tweenTo(INTRO_OFFSET, {
+        paused: true,
+        duration: 3,
+        ease: "none",
+        onComplete: () => {
+          if (sec1CueRef.current) sec1CueRef.current.disabled = false;
+          lenis.start();
+        },
+      });
     }, pinStageRef);
 
+    // Fit the pinned content between the header and footer, even when counts wrap.
+    const content = festivalContentRef.current;
+    const slot = content?.parentElement;
+    const fitFestival = new ResizeObserver(() => {
+      if (!content || !slot || !content.offsetHeight) return;
+      const scale = Math.min(1, slot.clientHeight / content.offsetHeight);
+      content.style.transform = scale < 1 ? `scale(${scale})` : "";
+    });
+    if (content && slot) {
+      fitFestival.observe(content);
+      fitFestival.observe(slot);
+    }
     ScrollTrigger.sort();
     ScrollTrigger.refresh();
-    setHomeScrollReady(true);
 
     return () => {
-      setHomeScrollReady(false);
-      pinTriggerRef.current = null;
+      fitFestival.disconnect();
+      openingRef.current = null;
+      enterTempleRef.current = null;
       awakeningImpactFiredRef.current = false;
       awakeningFxRef.current?.clear();
       ctx.revert();
       gsap.ticker.remove(tickerFn);
       lenis.off("scroll", onLenisScroll);
       lenis.destroy();
-      lenisRef.current = null;
     };
   }, [reducedMotion]);
 
-  const handleEnterSecondSection = () => {
-    const trig = pinTriggerRef.current;
-    if (trig) {
-      const totalDur = INTRO_OFFSET + 25.1;
-      const templeGateP = (INTRO_OFFSET + 6.8) / totalDur;
-      const targetY = trig.start + (trig.end - trig.start) * templeGateP;
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(targetY, { duration: 1.35 });
-      } else {
-        window.scrollTo({ top: targetY, behavior: "smooth" });
-      }
-      return;
-    }
-    document.getElementById("welcome-details-section")?.scrollIntoView({ behavior: "smooth" });
-  };
+  useEffect(() => {
+    if (!introActive && !reducedMotion) openingRef.current?.play();
+  }, [introActive, reducedMotion]);
 
   const useBifrost = visualConfig.livingBifrost;
 
   const secondSectionInner = (
-    <div className="mx-auto flex w-full max-w-6xl flex-col items-center text-center">
+    <div ref={festivalContentRef} className="mx-auto flex w-full max-w-6xl shrink-0 flex-col items-center text-center">
       {useBifrost ? (
         /* THE LIVING BIFROST (Phase 1) — Replaces image-based runestone frame */
         <div
@@ -1042,8 +1066,46 @@ export function Home({
         </button>
       </div>
 
-      {/* Monumental Live Countdown */}
-      <div ref={sec2CountdownRef} className="mt-6 flex flex-col items-center gap-3 will-change-transform sm:mt-8 sm:gap-4">
+      <div
+        ref={sec2CountdownRef}
+        className={`mt-5 flex flex-col items-center gap-3 will-change-transform sm:mt-6 sm:gap-4 ${reducedMotion ? "" : "opacity-0"}`}
+      >
+        {/* Live Visitors & Registrations Stats */}
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
+          <div
+            className={
+              useBifrost
+                ? "inline-flex items-center gap-1.5 sm:gap-2.5 rounded-full border border-[#39FFD1]/30 bg-[#071217]/75 px-2 py-1.5 sm:px-4 text-xs shadow-[0_6px_20px_rgba(0,0,0,0.45)] sm:text-sm"
+                : "inline-flex items-center gap-1.5 sm:gap-2.5 rounded-full border border-[#6EE7B7]/35 bg-[#101E20]/82 px-2 py-1.5 sm:px-4 text-xs sm:text-sm"
+            }
+          >
+            <Eye className="h-3.5 w-3.5 text-[#39FFD1]" aria-hidden="true" />
+            <span className="font-mono-hud text-[10px] tracking-[0.16em] text-[#A1B4C5] uppercase">
+              Visitors
+            </span>
+            <span className="font-mono-hud font-bold text-[#EAFBFF] tabular-nums">
+              {visitorCount !== null ? visitorCount.toLocaleString("en-IN") : "—"}
+            </span>
+          </div>
+
+          <div
+            className={
+              useBifrost
+                ? "inline-flex items-center gap-1.5 sm:gap-2.5 rounded-full border border-[#D4B074]/35 bg-[#071217]/75 px-2 py-1.5 sm:px-4 text-xs shadow-[0_6px_20px_rgba(0,0,0,0.45)] sm:text-sm"
+                : "inline-flex items-center gap-1.5 sm:gap-2.5 rounded-full border border-[#D4B074]/40 bg-[#101E20]/82 px-2 py-1.5 sm:px-4 text-xs sm:text-sm"
+            }
+          >
+            <Users className="h-3.5 w-3.5 text-[#D4B074]" aria-hidden="true" />
+            <span className="font-mono-hud text-[10px] tracking-[0.16em] text-[#A1B4C5] uppercase">
+              Registrations
+            </span>
+            <span className="font-mono-hud font-bold text-[#FDE68A] tabular-nums">
+              {registeredCount !== null ? registeredCount.toLocaleString("en-IN") : "—"}
+            </span>
+          </div>
+        </div>
+
+        {/* Monumental Live Countdown */}
         <p
           className={`font-mono-hud text-xs font-semibold tracking-[0.28em] uppercase ${
             useBifrost ? "text-[#39FFD1]" : "text-[#6EE7B7]"
@@ -1158,15 +1220,6 @@ export function Home({
             className="awakening-shockwave"
           />
 
-          {/* Scroll-controlled pure black veil with radial illumination expanding from pedestal */}
-          {!reducedMotion ? (
-            <div
-              ref={awakeningMaskRef}
-              aria-hidden="true"
-              className="awakening-dark-mask"
-            />
-          ) : null}
-
           {/* Photorealistic Mjölnir resting flush on the upper slab of /brand/stone.png */}
           <div
             ref={awakeningMjolnirRef}
@@ -1193,35 +1246,12 @@ export function Home({
           className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-28"
         />
 
-        {/* Subtle Scroll Cue shown on the initial black screen before scrolling begins */}
-        {!reducedMotion ? (
-          <div
-            ref={awakeningHintRef}
-            aria-live="polite"
-            className="pointer-events-none absolute inset-x-0 top-1/2 z-[34] flex -translate-y-1/2 flex-col items-center justify-center px-6 text-center select-none will-change-transform"
-          >
-            <div className="awakening-scroll-hint flex flex-col items-center gap-3">
-              <p className="font-mono-hud text-[11px] font-medium tracking-[0.34em] text-[#9BE8FF] uppercase drop-shadow-[0_0_16px_rgba(0,191,255,0.55)] sm:text-xs">
-                Scroll down
-              </p>
-              <span
-                aria-hidden="true"
-                className="h-px w-20 bg-gradient-to-r from-transparent via-[#7DEBFF]/70 to-transparent"
-              />
-              <ChevronDown
-                className="awakening-scroll-hint-chevron h-5 w-5 text-[#7DEBFF]/90 drop-shadow-[0_0_10px_rgba(0,191,255,0.75)]"
-                aria-hidden="true"
-              />
-            </div>
-          </div>
-        ) : null}
-
         {/* Subtle Scroll Cue on Section 1 */}
         {!reducedMotion ? (
           <button
             ref={sec1CueRef}
             type="button"
-            onClick={handleEnterSecondSection}
+            onClick={() => enterTempleRef.current?.()}
             aria-label="Scroll to enter the temple gate"
             className="absolute bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] left-1/2 z-30 inline-flex -translate-x-1/2 cursor-pointer flex-col items-center gap-0.5 text-[11px] font-medium tracking-[0.22em] text-[#CBD5E1]/80 uppercase transition-colors hover:text-[#67E8F9] sm:bottom-6"
           >
@@ -1316,7 +1346,7 @@ export function Home({
                 </>
               )}
             </div>
-            <div className="flex w-full flex-1 flex-col items-center justify-center">
+            <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center">
               {secondSectionInner}
             </div>
             <div

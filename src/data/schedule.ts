@@ -189,18 +189,6 @@ export const scheduleData: ScheduleSlot[] = [
 
   /* ---------- DAY 2 · Sunday, 24 January 2027 ---------- */
   {
-    id: "d2-instrumentals",
-    day: 2,
-    startIso: "2027-01-24T09:00:00+05:30",
-    endIso: "2027-01-24T11:30:00+05:30",
-    timeDisplay: "9:00 AM",
-    title: "Instrumentals",
-    club: "Music",
-    categorySlug: "music-and-dance",
-    venue: "Open Auditorium",
-    eventSlug: "instrumentals",
-  },
-  {
     id: "d2-word-rush",
     day: 2,
     startIso: "2027-01-24T10:00:00+05:30",
