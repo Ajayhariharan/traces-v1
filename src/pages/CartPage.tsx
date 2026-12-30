@@ -153,7 +153,7 @@ export function CartPage({
       );
     } catch {
       setConfirmMode(null);
-      setLockNotice("Could not confirm team missions in Supabase.");
+      setLockNotice("Could not confirm team missions. Please try again.");
     } finally {
       setTeamLockBusy(false);
     }

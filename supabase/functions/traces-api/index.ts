@@ -28,6 +28,8 @@ const COORD_PASSCODE = Deno.env.get("ADMIN_COORD_PASSCODE") ?? "";
 
 // Canonical coordinator name (lowercased) -> assigned event slugs
 const COORDINATOR_EVENTS: Record<string, string[]> = {
+  "janice ann amal sherin v": ["solo-singing"],
+  "saranya s": ["group-singing"],
   "madhumithaa p": ["dynamix"],
   "jifan jinersha j c": ["dynamix"],
   "valliyammai pl": ["dynamix"],
@@ -711,6 +713,64 @@ Deno.serve(async (req) => {
       .single();
     if (error) return json({ ok: false, error: error.message }, 500);
     return json({ ok: true, participant: data });
+  }
+
+  if (action === "admin_delete_participant") {
+    const session = await requireSession(["Admin"]);
+    if (!session) return json({ ok: false, error: "Master Admin access required" }, 403);
+    const pid = String(payload.participantId ?? "").trim().toUpperCase();
+    if (!pid) return json({ ok: false, error: "participantId required" }, 400);
+
+    // 1. Revoke any active participant login sessions
+    await db.from("app_sessions").delete().eq("role", "Participant").eq("actor_id", pid);
+
+    // 2. Disband any teams led by this participant and detach their teammates
+    const { data: ledTeams } = await db
+      .from("teams")
+      .select("id")
+      .eq("leader_id", pid);
+    const ledTeamIds = (ledTeams ?? []).map((t) => String((t as { id: string }).id));
+    for (const teamId of ledTeamIds) {
+      await db
+        .from("participants")
+        .update({ team_id: null, team_role: null, team_name: null, team_members: [] })
+        .eq("team_id", teamId);
+      await db.from("team_members").delete().eq("team_id", teamId);
+      await db.from("teams").delete().eq("id", teamId);
+    }
+
+    // 3. Remove from any teams where this participant was a member and refresh teammates
+    const { data: memberships } = await db
+      .from("team_members")
+      .select("team_id")
+      .eq("participant_id", pid);
+    for (const mem of memberships ?? []) {
+      const teamId = String((mem as { team_id: string }).team_id);
+      if (ledTeamIds.includes(teamId)) continue;
+      await db.from("team_members").delete().eq("team_id", teamId).eq("participant_id", pid);
+      const { data: team } = await db
+        .from("teams")
+        .select("team_name")
+        .eq("id", teamId)
+        .maybeSingle();
+      const { data: remaining } = await db
+        .from("team_members")
+        .select("participant_id,full_name,department,year_of_study,role")
+        .eq("team_id", teamId);
+      if (team && Array.isArray(remaining)) {
+        await syncTeamMembersOnParticipants(
+          teamId,
+          String(team.team_name ?? ""),
+          remaining as Array<{ participant_id: string; full_name: string; department?: string | null; year_of_study?: string | null; role: string }>,
+          pid
+        );
+      }
+    }
+
+    // 4. Delete the participant row itself
+    const { error } = await db.from("participants").delete().eq("participant_id", pid);
+    if (error) return json({ ok: false, error: error.message }, 500);
+    return json({ ok: true, deletedId: pid, deletedTeams: ledTeamIds.length });
   }
 
   if (action === "admin_unlock_team") {

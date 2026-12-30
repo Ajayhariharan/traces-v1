@@ -1111,7 +1111,7 @@ export function EventsPage({
         onClick={() => setCoordinatorsDialogEvent(null)}
       >
         <div
-          className="relative max-h-[88vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#D4B074]/30 bg-[#0b1316]/95 p-6 shadow-[0_28px_80px_rgba(0,0,0,0.9)] sm:p-8"
+          className="relative max-h-[88vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-[#D4B074]/30 bg-[#0b1316]/95 p-6 shadow-[0_28px_80px_rgba(0,0,0,0.9)] sm:p-8"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
@@ -1136,20 +1136,24 @@ export function EventsPage({
             </button>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 flex flex-nowrap items-stretch justify-center gap-3 sm:gap-4">
             {coordinatorsDialogEvent.coordinators.map((coord, idx) => (
-              <CleanTeamCard
+              <div
                 key={`${coordinatorsDialogEvent.slug}-${coord.name}-${idx}`}
-                compact
-                member={{
-                  id: `mission-coord-${coordinatorsDialogEvent.slug}-${idx}`,
-                  name: coord.name,
-                  role: coord.role ?? "Event Coordinator",
-                  subtitle: coordinatorsDialogEvent.title,
-                  photoUrl: coord.photoUrl,
-                  phone: coord.phone,
-                }}
-              />
+                className="min-w-0 max-w-[230px] flex-1"
+              >
+                <CleanTeamCard
+                  compact
+                  member={{
+                    id: `mission-coord-${coordinatorsDialogEvent.slug}-${idx}`,
+                    name: coord.name,
+                    role: coord.role ?? "Event Coordinator",
+                    subtitle: coordinatorsDialogEvent.title,
+                    photoUrl: coord.photoUrl,
+                    phone: coord.phone,
+                  }}
+                />
+              </div>
             ))}
           </div>
         </div>

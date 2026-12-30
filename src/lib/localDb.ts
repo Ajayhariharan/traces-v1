@@ -95,7 +95,7 @@ export async function syncParticipantsFromSupabase(): Promise<SupabaseParticipan
   }
   if (getApiToken() || isProtectedBackendRequired()) throw new Error("Participants unavailable");
   const supabase = getSupabaseClient();
-  if (!supabase) throw new Error("Supabase unavailable");
+  if (!supabase) throw new Error("Database unavailable.");
   const { data, error } = await supabase.from("participants").select("*").order("college_name", { ascending: true });
   if (error || !Array.isArray(data)) throw new Error("Could not load participants.");
   return data;
@@ -126,6 +126,49 @@ export async function adminSaveParticipantRecord(record: LockedParticipantRecord
 
 export async function adminUnlockParticipantRecord(id: string) {
   await updateParticipant(id, { is_locked: false, locked_at: null, updated_at: new Date().toISOString() });
+}
+
+export async function adminDeleteParticipantRecord(id: string): Promise<{ deletedTeams: number }> {
+  const cleanId = id.trim().toUpperCase();
+  if (!cleanId) throw new Error("Participant ID is required.");
+
+  if (getApiToken()) {
+    const res = await callBackendApi<{ deletedTeams?: number }>("admin_delete_participant", {
+      participantId: cleanId,
+    });
+    if (res.ok) return { deletedTeams: Number(res.data?.deletedTeams ?? 0) };
+    throw new Error(res.error || "Could not delete participant.");
+  }
+
+  if (isProtectedBackendRequired()) {
+    throw new Error("Master Admin session required to delete participants.");
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("Database unavailable.");
+
+  // Disband any teams led by this participant and detach teammates
+  const { data: ledTeams } = await supabase
+    .from("teams")
+    .select("id")
+    .eq("leader_id", cleanId);
+  const ledTeamIds = (ledTeams ?? []).map((t) => String((t as { id: string }).id));
+  for (const teamId of ledTeamIds) {
+    await supabase
+      .from("participants")
+      .update({ team_id: null, team_role: null, team_name: null, team_members: [] })
+      .eq("team_id", teamId);
+    await supabase.from("team_members").delete().eq("team_id", teamId);
+    await supabase.from("teams").delete().eq("id", teamId);
+  }
+
+  // Remove any remaining team memberships for this participant
+  await supabase.from("team_members").delete().eq("participant_id", cleanId);
+
+  // Delete the participant record itself
+  const { error } = await supabase.from("participants").delete().eq("participant_id", cleanId);
+  if (error) throw new Error(error.message || "Could not delete participant.");
+  return { deletedTeams: ledTeamIds.length };
 }
 
 export interface CollegeTeamGroup {

@@ -40,6 +40,7 @@ import {
   type AuditLogEntry,
 } from "@/lib/auditLog";
 import {
+  adminDeleteParticipantRecord,
   adminSaveParticipantRecord,
   adminUnlockParticipantRecord,
   getLockedPerformersForEvent,
@@ -124,8 +125,89 @@ const TAMILODU_RUBRICS = [
   { label: "நிலை 2 – சொல்லைக் கண்டுபிடி (8 சொற்கள் × 5) (40)", max: 40 },
 ] as const;
 
-function normalizeRubrics(rubrics?: number[]): number[] {
-  return Array.from({ length: RUBRIC_COUNT }, (_, idx) => {
+const SYMMETRY_RUBRICS = [
+  { label: "Use of Symmetry (4)", max: 4 },
+  { label: "Composition & Balance (4)", max: 4 },
+  { label: "Creativity & Originality (4)", max: 4 },
+  { label: "Technical Quality (4)", max: 4 },
+] as const;
+
+const PAPER_DRESSING_RUBRICS = [
+  { label: "Creativity & Originality (20)", max: 20 },
+  { label: "Adherence to Theme (15)", max: 15 },
+  { label: "Design & Craftsmanship (10)", max: 10 },
+  { label: "Presentation (5)", max: 5 },
+] as const;
+
+const FACE_PAINTING_RUBRICS = [
+  { label: "Theme Adherence (20)", max: 20 },
+  { label: "Creativity & Originality (25)", max: 25 },
+  { label: "Artistic Skill & Technique (20)", max: 20 },
+  { label: "Colour Combination (15)", max: 15 },
+  { label: "Neatness & Finishing (10)", max: 10 },
+  { label: "Overall Presentation (10)", max: 10 },
+] as const;
+
+const THREE_PIC_STORY_RUBRICS = [
+  { label: "Creativity (4)", max: 4 },
+  { label: "Photography Skills (4)", max: 4 },
+  { label: "Relevance to Phrase (4)", max: 4 },
+] as const;
+
+const SOLO_SINGING_RUBRICS = [
+  { label: "Voice (10)", max: 10 },
+  { label: "Scale and pitch (25)", max: 25 },
+  { label: "Tone (10)", max: 10 },
+  { label: "Level of Difficulty (5)", max: 5 },
+] as const;
+
+const GROUP_SINGING_RUBRICS = [
+  { label: "Tempo (10)", max: 10 },
+  { label: "Scale and pitch (25)", max: 25 },
+  { label: "Tone (10)", max: 10 },
+  { label: "Level of Difficulty (5)", max: 5 },
+] as const;
+
+const INSTRUMENTALS_RUBRICS = [
+  { label: "Presentation (10)", max: 10 },
+  { label: "Level of Difficulty (10)", max: 10 },
+  { label: "Sound Quality (10)", max: 10 },
+  { label: "Rhythm and timing (20)", max: 20 },
+] as const;
+
+const MOVIE_VERSE_RUBRICS = [
+  { label: "Accuracy of Answers (20)", max: 20 },
+  { label: "Team Coordination (20)", max: 20 },
+  { label: "Speed & Time Management (10)", max: 10 },
+] as const;
+
+const FRAME_BY_FRAME_RUBRICS = [
+  { label: "Creativity (10)", max: 10 },
+  { label: "Theme Relevance (10)", max: 10 },
+  { label: "Story-telling (10)", max: 10 },
+  { label: "Originality (10)", max: 10 },
+  { label: "Editing (10)", max: 10 },
+] as const;
+
+const WALL_PAINTING_R1_RUBRICS = [
+  { label: "Creativity & Originality (20)", max: 20, rIdx: 0 },
+  { label: "Adherence to Theme (15)", max: 15, rIdx: 1 },
+  { label: "Design & Composition (10)", max: 10, rIdx: 2 },
+  { label: "Feasibility of Execution (5)", max: 5, rIdx: 3 },
+] as const;
+
+const WALL_PAINTING_R2_RUBRICS = [
+  { label: "Creativity & Originality (15)", max: 15, rIdx: 4 },
+  { label: "Visual Appeal (15)", max: 15, rIdx: 5 },
+  { label: "Technical Execution & Neatness (10)", max: 10, rIdx: 6 },
+  { label: "Adherence to Theme (5)", max: 5, rIdx: 7 },
+  { label: "Overall Impression (5)", max: 5, rIdx: 8 },
+] as const;
+
+const WALL_PAINTING_R1_QUALIFY_MIN = 25;
+
+function normalizeRubrics(rubrics?: number[], count = RUBRIC_COUNT): number[] {
+  return Array.from({ length: count }, (_, idx) => {
     const val = Number(rubrics?.[idx]);
     return Number.isFinite(val) && val >= 0 ? val : 0;
   });
@@ -176,6 +258,7 @@ export function AdminPage({
     admin.role === "Coordinator" && hasVisibleTeamEvents && !hasVisibleSoloEvents;
 
   const [store, setStore] = useState<ScoreStoreMap>({});
+  const [wallPaintingRound, setWallPaintingRound] = useState<1 | 2>(1);
   const [selectedSlug, setSelectedSlug] = useState<string>(
     () => getEventsForAdmin(admin)[0]?.slug ?? eventsData[0]?.slug ?? ""
   );
@@ -577,7 +660,14 @@ export function AdminPage({
     if (existing.length > 0) {
       const base = existing.map((e) => ({
         ...e,
-        rubrics: normalizeRubrics(e.rubrics),
+        rubrics: normalizeRubrics(
+          e.rubrics,
+          activeEvent.slug === "the-word-rush"
+            ? 7
+            : activeEvent.slug === "wall-painting"
+              ? 9
+              : RUBRIC_COUNT
+        ),
       }));
       if (!sheet?.published && lockedPerformers.length > 0) {
         const existingKeys = new Set(base.map((e) => e.teamName.trim().toLowerCase()));
@@ -793,6 +883,42 @@ export function AdminPage({
     });
   };
 
+  const handleDeleteParticipant = (target: {
+    participantId: string;
+    fullName: string;
+    collegeName?: string;
+    teamName?: string;
+  }) => {
+    const pid = target.participantId.trim().toUpperCase();
+    requestConfirmation({
+      title: "Delete Participant Permanently",
+      message: `Permanently delete ${target.fullName} (${pid}) and all their details from the database? This will remove their profile, selected events, active session, and any team membership (teams they lead will be disbanded). This cannot be undone.`,
+      confirmLabel: "Delete Permanently",
+      tone: "rose",
+      onConfirm: async () => {
+        const result = await adminDeleteParticipantRecord(pid);
+        await syncAllFromSupabase();
+        void recordAuditLog({
+          actorName: admin.name,
+          actorRole: admin.role,
+          action: "PARTICIPANT_DELETED",
+          category: "participant",
+          targetLabel: `${target.fullName} (${pid})`,
+          details: `Master Admin permanently deleted participant ${target.fullName} (${pid}) from DB (College: ${target.collegeName || "N/A"}, Team: ${target.teamName || "Solo"}, Teams disbanded: ${result.deletedTeams}).`,
+          metadata: { participantId: pid, deletedTeams: result.deletedTeams },
+        });
+        setStatusNotice(
+          `Deleted ${target.fullName} (${pid}) and all associated details from the database.`
+        );
+        if (editingParticipant?.participantId.trim().toUpperCase() === pid) {
+          setEditingParticipant(null);
+          setEditForm(null);
+          setEditClashError(null);
+        }
+      },
+    });
+  };
+
   const stats = useMemo(() => {
     let publishedCount = 0;
     let draftCount = 0;
@@ -821,10 +947,22 @@ export function AdminPage({
   const overallLeaderboard = useMemo(() => getCollegeLeaderboard(store), [store]);
 
   const isEscapeRoom = activeEvent.slug === "the-literary-escape-room";
+  const isWordRush = activeEvent.slug === "the-word-rush";
   const isSorpor = activeEvent.slug === "சொற்போர்";
   const isKavipoma = activeEvent.slug === "கவிப்போமா";
   const isTamilodu = activeEvent.slug === "தமிழோடு விளையாடு";
-  const isTamil50Event = isSorpor || isKavipoma;
+  const isSymmetry = activeEvent.slug === "symmetry";
+  const isPaperDressing = activeEvent.slug === "paper-dressing";
+  const isFacePainting = activeEvent.slug === "face-painting";
+  const isThreePicStory = activeEvent.slug === "3-pic-story";
+  const isSoloSinging = activeEvent.slug === "solo-singing";
+  const isGroupSinging = activeEvent.slug === "group-singing";
+  const isInstrumentals = activeEvent.slug === "instrumentals";
+  const isMovieVerse = activeEvent.slug === "movie-verse";
+  const isFrameByFrame = activeEvent.slug === "frame-by-frame";
+  const isWallPainting = activeEvent.slug === "wall-painting";
+  const rubricCount = isWordRush ? 7 : isWallPainting ? 9 : RUBRIC_COUNT;
+  const isTamil50Event = isSorpor || isKavipoma || isPaperDressing || isSoloSinging || isGroupSinging || isInstrumentals || isMovieVerse || isFrameByFrame || isWallPainting;
   const activeRubrics = useMemo(
     () =>
       isSorpor
@@ -833,8 +971,31 @@ export function AdminPage({
           ? KAVIPOMA_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
           : isTamilodu
             ? TAMILODU_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
-            : RUBRIC_LABELS.map((label) => ({ label, max: undefined as number | undefined })),
-    [isSorpor, isKavipoma, isTamilodu]
+            : isSymmetry
+              ? SYMMETRY_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+              : isPaperDressing
+                ? PAPER_DRESSING_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                : isFacePainting
+                  ? FACE_PAINTING_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                  : isThreePicStory
+                    ? THREE_PIC_STORY_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                    : isSoloSinging
+                      ? SOLO_SINGING_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                      : isGroupSinging
+                        ? GROUP_SINGING_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                        : isInstrumentals
+                          ? INSTRUMENTALS_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                          : isMovieVerse
+                            ? MOVIE_VERSE_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                            : isFrameByFrame
+                              ? FRAME_BY_FRAME_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                              : isWallPainting
+                                ? (wallPaintingRound === 1
+                                    ? WALL_PAINTING_R1_RUBRICS
+                                    : WALL_PAINTING_R2_RUBRICS
+                                  ).map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                                : RUBRIC_LABELS.map((label) => ({ label, max: undefined as number | undefined })),
+    [isSorpor, isKavipoma, isTamilodu, isSymmetry, isPaperDressing, isFacePainting, isThreePicStory, isSoloSinging, isGroupSinging, isInstrumentals, isMovieVerse, isFrameByFrame, isWallPainting, wallPaintingRound]
   );
 
   const liveRankMap = useMemo(() => {
@@ -861,18 +1022,32 @@ export function AdminPage({
   };
 
   const updateRubric = (id: string, rubricIdx: number, rawValue: string) => {
-    const maxVal = activeRubrics[rubricIdx]?.max;
+    const wpMeta = isWallPainting
+      ? (wallPaintingRound === 1 ? WALL_PAINTING_R1_RUBRICS : WALL_PAINTING_R2_RUBRICS).find(
+          (r) => r.rIdx === rubricIdx
+        )
+      : undefined;
+    const maxVal = wpMeta ? wpMeta.max : activeRubrics[rubricIdx]?.max;
     const rawParsed = rawValue === "" ? 0 : Math.max(0, Number(rawValue) || 0);
     const parsed = maxVal !== undefined ? Math.min(maxVal, rawParsed) : rawParsed;
     setDraftEntries((prev) =>
       prev.map((row) => {
         if (row.id !== id) return row;
-        const nextRubrics = normalizeRubrics(row.rubrics);
+        const nextRubrics = normalizeRubrics(row.rubrics, rubricCount);
         nextRubrics[rubricIdx] = parsed;
+        const nextScore = isEscapeRoom
+          ? nextRubrics[0] ?? 0
+          : isWordRush
+            ? sumRubrics(nextRubrics.slice(0, 5))
+            : isWallPainting
+              ? sumRubrics(nextRubrics.slice(4, 9)) > 0
+                ? sumRubrics(nextRubrics.slice(4, 9))
+                : sumRubrics(nextRubrics.slice(0, 4))
+              : sumRubrics(nextRubrics);
         return {
           ...row,
           rubrics: nextRubrics,
-          score: isEscapeRoom ? nextRubrics[0] ?? 0 : sumRubrics(nextRubrics),
+          score: nextScore,
         };
       })
     );
@@ -895,16 +1070,22 @@ export function AdminPage({
     const nextEntries = draftEntries.map((row) => {
       if (row.id !== rowId) return row;
       toggledToLocked = !row.locked;
-      const rubrics = normalizeRubrics(row.rubrics);
+      const rubrics = normalizeRubrics(row.rubrics, rubricCount);
       const hasRubricScores = rubrics.some((v) => v > 0);
       return {
         ...row,
         rubrics,
         score: isEscapeRoom
           ? Number(rubrics[0] ?? 0)
-          : hasRubricScores
-            ? sumRubrics(rubrics)
-            : row.score,
+          : isWordRush
+            ? sumRubrics(rubrics.slice(0, 5))
+            : isWallPainting
+              ? sumRubrics(rubrics.slice(4, 9)) > 0
+                ? sumRubrics(rubrics.slice(4, 9))
+                : sumRubrics(rubrics.slice(0, 4))
+              : hasRubricScores
+                ? sumRubrics(rubrics)
+                : row.score,
         locked: toggledToLocked,
       };
     });
@@ -913,7 +1094,7 @@ export function AdminPage({
     const cleaned = autoRankEntries(
       nextEntries
         .map((e) => {
-          const rubrics = normalizeRubrics(e.rubrics);
+          const rubrics = normalizeRubrics(e.rubrics, rubricCount);
           const hasRubricScores = rubrics.some((v) => v > 0);
           return {
             ...e,
@@ -922,11 +1103,17 @@ export function AdminPage({
             rubrics,
             score: isEscapeRoom
               ? Number(rubrics[0] ?? 0)
-              : hasRubricScores
-                ? sumRubrics(rubrics)
-                : Number.isFinite(Number(e.score))
-                  ? Number(e.score)
-                  : 0,
+              : isWordRush
+                ? sumRubrics(rubrics.slice(0, 5))
+                : isWallPainting
+                  ? sumRubrics(rubrics.slice(4, 9)) > 0
+                    ? sumRubrics(rubrics.slice(4, 9))
+                    : sumRubrics(rubrics.slice(0, 4))
+                  : hasRubricScores
+                    ? sumRubrics(rubrics)
+                    : Number.isFinite(Number(e.score))
+                      ? Number(e.score)
+                      : 0,
             locked: Boolean(e.locked),
             escapeStatus: e.escapeStatus?.trim() || "",
             remarks: e.remarks?.trim() || "",
@@ -973,17 +1160,47 @@ export function AdminPage({
           "Rank",
           "Remarks",
         ]
+      : isWordRush
+        ? [
+            "Index",
+            "Team Name",
+            "College",
+            "Stn 1",
+            "Stn 2",
+            "Stn 3",
+            "Stn 4",
+            "Stn 5",
+            "Time Taken (m)",
+            "Penalty Time (m)",
+            "Final Time (m)",
+            "Status",
+            "Rank",
+            "Remarks",
+          ]
+      : isWallPainting
+        ? [
+            "Index",
+            "Team Name",
+            "College",
+            ...WALL_PAINTING_R1_RUBRICS.map((r) => `R1: ${r.label}`),
+            "R1 Total (50)",
+            "R2 Qualified",
+            ...WALL_PAINTING_R2_RUBRICS.map((r) => `R2: ${r.label}`),
+            "R2 Total (50)",
+            "Rank",
+          ]
       : [
           "Index",
           activeEvent.mode === "solo" ? "Participant Name" : "Team Name",
           "College",
+          ...(isInstrumentals ? ["Instrument(s) Name"] : []),
           ...activeRubrics.map((r) => r.label),
-          isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : "Total Pts",
-          isTamil50Event || isTamilodu ? "Rank" : "Auto Place",
+          isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : isSymmetry ? "Total (16)" : isFacePainting ? "Total (100)" : isThreePicStory ? "Total (12)" : "Total Pts",
+          isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isThreePicStory ? "Rank" : "Auto Place",
         ];
     const escapeCsv = (v: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = draftEntries.map((row, idx) => {
-      const rubrics = normalizeRubrics(row.rubrics);
+      const rubrics = normalizeRubrics(row.rubrics, rubricCount);
       const rank = liveRankMap.get(row.id);
       const placeLabel =
         rank === 1 ? "1st (+30)" : rank === 2 ? "2nd (+20)" : rank === 3 ? "3rd (+10)" : "";
@@ -1005,10 +1222,57 @@ export function AdminPage({
           .map(escapeCsv)
           .join(",");
       }
+      if (isWordRush) {
+        const finalTime = Number(rubrics[5] ?? 0) + Number(rubrics[6] ?? 0);
+        return [
+          `#${String(idx + 1).padStart(2, "0")}`,
+          row.teamName,
+          row.collegeName,
+          rubrics[0] ?? 0,
+          rubrics[1] ?? 0,
+          rubrics[2] ?? 0,
+          rubrics[3] ?? 0,
+          rubrics[4] ?? 0,
+          rubrics[5] ?? 0,
+          rubrics[6] ?? 0,
+          finalTime,
+          row.escapeStatus ?? "",
+          placeLabel,
+          row.remarks ?? "",
+        ]
+          .map(escapeCsv)
+          .join(",");
+      }
+      if (isWallPainting) {
+        const r1Total = sumRubrics(rubrics.slice(0, 4));
+        const r2Total = sumRubrics(rubrics.slice(4, 9));
+        const qualified = r1Total > WALL_PAINTING_R1_QUALIFY_MIN ? "Yes" : "No";
+        return [
+          `#${String(idx + 1).padStart(2, "0")}`,
+          row.teamName,
+          row.collegeName,
+          rubrics[0] ?? 0,
+          rubrics[1] ?? 0,
+          rubrics[2] ?? 0,
+          rubrics[3] ?? 0,
+          r1Total,
+          qualified,
+          rubrics[4] ?? 0,
+          rubrics[5] ?? 0,
+          rubrics[6] ?? 0,
+          rubrics[7] ?? 0,
+          rubrics[8] ?? 0,
+          r2Total,
+          placeLabel,
+        ]
+          .map(escapeCsv)
+          .join(",");
+      }
       return [
         `#${String(idx + 1).padStart(2, "0")}`,
         row.teamName,
         row.collegeName,
+        ...(isInstrumentals ? [row.remarks ?? ""] : []),
         ...rubrics.slice(0, activeRubrics.length),
         row.score,
         placeLabel,
@@ -1090,7 +1354,7 @@ export function AdminPage({
     const cleaned = autoRankEntries(
       draftEntries
         .map((e) => {
-          const rubrics = normalizeRubrics(e.rubrics);
+          const rubrics = normalizeRubrics(e.rubrics, rubricCount);
           const hasRubricScores = rubrics.some((v) => v > 0);
           return {
             ...e,
@@ -1099,11 +1363,17 @@ export function AdminPage({
             rubrics,
             score: isEscapeRoom
               ? Number(rubrics[0] ?? 0)
-              : hasRubricScores
-                ? sumRubrics(rubrics)
-                : Number.isFinite(Number(e.score))
-                  ? Number(e.score)
-                  : 0,
+              : isWordRush
+                ? sumRubrics(rubrics.slice(0, 5))
+                : isWallPainting
+                  ? sumRubrics(rubrics.slice(4, 9)) > 0
+                    ? sumRubrics(rubrics.slice(4, 9))
+                    : sumRubrics(rubrics.slice(0, 4))
+                  : hasRubricScores
+                    ? sumRubrics(rubrics)
+                    : Number.isFinite(Number(e.score))
+                      ? Number(e.score)
+                      : 0,
             escapeStatus: e.escapeStatus?.trim() || "",
             remarks: e.remarks?.trim() || "",
           };
@@ -1549,7 +1819,7 @@ export function AdminPage({
         {dataError}
         <button className="ml-3 underline" onClick={() => { void syncAllFromSupabase(); if (isMasterAdmin) void refreshLogs(); }}>Refresh</button>
       </div>}
-      {dataLoading && <p role="status">Loading Supabase data...</p>}
+      {dataLoading && <p role="status">Loading...</p>}
       {!visibleEvents.length && <p role="status">No events assigned to this account.</p>}
       <div className="w-full space-y-3" hidden={loadFailed || dataLoading || !visibleEvents.length}>
         {/* Dark SaaS Top Bar (hidden in Master Control & Coordinator — Coordinator header is inside table toolbar) */}
@@ -1581,7 +1851,7 @@ export function AdminPage({
                         : "bg-slate-800 text-slate-400 ring-slate-700"
                     }`}
                   >
-                    {isSupabaseConfigured() ? "Supabase Connected" : "Supabase unavailable"}
+                    {isSupabaseConfigured() ? "Connected" : "Offline"}
                   </span>
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
@@ -2072,14 +2342,34 @@ export function AdminPage({
                           </td>
                           {admin.role !== "Coordinator" ? (
                             <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => openParticipantEditor(row)}
-                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
-                              >
-                                <Edit3 className="h-3.5 w-3.5" />
-                                <span>{isMasterAdmin ? "View / Edit" : "View"}</span>
-                              </button>
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openParticipantEditor(row)}
+                                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                  <span>{isMasterAdmin ? "View / Edit" : "View"}</span>
+                                </button>
+                                {isMasterAdmin ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleDeleteParticipant({
+                                        participantId: row.participantId,
+                                        fullName: row.fullName,
+                                        collegeName: row.collegeName,
+                                        teamName: row.teamName,
+                                      })
+                                    }
+                                    title={`Delete ${row.fullName} (${row.participantId})`}
+                                    aria-label={`Delete ${row.fullName} (${row.participantId})`}
+                                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-300 transition hover:bg-rose-500/25 hover:text-rose-200"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                ) : null}
+                              </div>
                             </td>
                           ) : null}
                         </tr>
@@ -2248,30 +2538,12 @@ export function AdminPage({
                     </h2>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                    <button
-                      type="button"
-                      disabled={isCoordinatorPublishedLocked}
-                      onClick={handleSyncLockedPerformers}
-                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
-                    >
-                      <UserCheck className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">Locked ({lockedPerformers.length})</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isCoordinatorPublishedLocked}
-                      onClick={handleAutoRankAndPreview}
-                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
-                    >
-                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">Auto-Rank</span>
-                    </button>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={isCoordinatorPublishedLocked}
                       onClick={handleAddRow}
-                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3"
+                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <Plus className="h-3.5 w-3.5 shrink-0" />
                       <span>Add Row</span>
@@ -2298,13 +2570,20 @@ export function AdminPage({
               {/* Excel-like Jury Entry Data Table */}
               {(() => {
                 const q = tableSearch.trim().toLowerCase();
+                const baseRows =
+                  isWallPainting && wallPaintingRound === 2
+                    ? draftEntries.filter((r) => {
+                        const wpRubrics = normalizeRubrics(r.rubrics, 9);
+                        return sumRubrics(wpRubrics.slice(0, 4)) > WALL_PAINTING_R1_QUALIFY_MIN;
+                      })
+                    : draftEntries;
                 const visibleRows = q
-                  ? draftEntries.filter(
+                  ? baseRows.filter(
                       (r) =>
                         r.teamName.toLowerCase().includes(q) ||
                         r.collegeName.toLowerCase().includes(q)
                     )
-                  : draftEntries;
+                  : baseRows;
                 return (
                   <div className="overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/90 text-slate-100 shadow-inner">
                     {/* Top Data-Table Toolbar */}
@@ -2353,6 +2632,28 @@ export function AdminPage({
                         <span className="rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
                           Total Records: {visibleRows.length}
                         </span>
+                        {isWallPainting ? (
+                          <div
+                            role="group"
+                            aria-label="Wall Painting round selector"
+                            className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5"
+                          >
+                            {([1, 2] as const).map((r) => (
+                              <button
+                                key={r}
+                                type="button"
+                                onClick={() => setWallPaintingRound(r)}
+                                className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                                  wallPaintingRound === r
+                                    ? "bg-indigo-600 text-white shadow-sm"
+                                    : "text-slate-400 hover:text-slate-200"
+                                }`}
+                              >
+                                Round {r}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <div className="relative">
@@ -2488,8 +2789,42 @@ export function AdminPage({
                                   Remarks
                                 </th>
                               </>
+                            ) : isWordRush ? (
+                              <>
+                                {["Stn 1", "Stn 2", "Stn 3", "Stn 4", "Stn 5"].map((lbl) => (
+                                  <th
+                                    key={lbl}
+                                    className="w-16 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300"
+                                  >
+                                    {lbl}
+                                  </th>
+                                ))}
+                                <th className="w-24 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300">
+                                  Time Taken
+                                </th>
+                                <th className="w-24 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300">
+                                  Penalty Time
+                                </th>
+                                <th className="w-24 border-r border-slate-800 bg-amber-500/10 px-2.5 py-2.5 text-center font-bold text-amber-300">
+                                  Final Time
+                                </th>
+                                <th className="w-28 border-r border-slate-800 px-2 py-2.5 text-center">
+                                  Status
+                                </th>
+                                <th className="w-24 border-r border-slate-800 px-2.5 py-2.5 text-center">
+                                  Rank
+                                </th>
+                                <th className="min-w-[140px] border-r border-slate-800 px-2.5 py-2.5 text-center">
+                                  Remarks
+                                </th>
+                              </>
                             ) : (
                               <>
+                                {isInstrumentals ? (
+                                  <th className="min-w-[140px] border-r border-slate-800 bg-slate-900 px-2.5 py-2.5 text-center text-[10.5px] font-bold text-sky-300">
+                                    Instrument(s) Name
+                                  </th>
+                                ) : null}
                                 {activeRubrics.map((col) => (
                                   <th
                                     key={col.label}
@@ -2499,10 +2834,10 @@ export function AdminPage({
                                   </th>
                                 ))}
                                 <th className="w-24 border-r border-slate-800 bg-amber-500/10 px-2.5 py-2.5 text-center font-bold text-amber-300">
-                                  {isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : "Total Pts"}
+                                  {isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : isSymmetry ? "Total (16)" : isFacePainting ? "Total (100)" : isThreePicStory ? "Total (12)" : "Total Pts"}
                                 </th>
                                 <th className="w-24 border-r border-slate-800 px-2.5 py-2.5 text-center">
-                                  {isTamil50Event || isTamilodu ? "Rank" : "Position"}
+                                  {isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isThreePicStory ? "Rank" : "Position"}
                                 </th>
                               </>
                             )}
@@ -2522,21 +2857,48 @@ export function AdminPage({
                                   `${lp.participantNames[0]} (${lp.participantIds[0]})`.toLowerCase() ===
                                     cleanName)
                             );
-                            const rowMembers: Array<{ name: string; collegeName: string }> =
-                              matchedTeam
-                                ? matchedTeam.members.map((m) => ({
+                            const rowMembers: Array<{
+                              participantId: string;
+                              name: string;
+                              role: "leader" | "member";
+                              collegeName: string;
+                              department: string;
+                              yearOfStudy: string;
+                              mobile: string;
+                            }> = matchedTeam
+                              ? [...matchedTeam.members]
+                                  .sort((a, b) =>
+                                    a.role === "leader" ? -1 : b.role === "leader" ? 1 : 0
+                                  )
+                                  .map((m) => {
+                                    const pid = m.participantId.trim().toUpperCase();
+                                    const info = participantById.get(pid);
+                                    return {
+                                      participantId: pid,
+                                      name: m.fullName,
+                                      role: m.role === "leader" ? "leader" : "member",
+                                      collegeName: info?.collegeName ?? matchedTeam.collegeName,
+                                      department: info?.department ?? m.department ?? "",
+                                      yearOfStudy: info?.yearOfStudy ?? m.yearOfStudy ?? "",
+                                      mobile: info?.maskedMobile ?? "",
+                                    };
+                                  })
+                              : (matchedPerformer?.members ?? []).map((m, idx) => {
+                                  const pid = m.participantId.trim().toUpperCase();
+                                  const info = participantById.get(pid);
+                                  return {
+                                    participantId: pid,
                                     name: m.fullName,
-                                    collegeName:
-                                      participantById.get(m.participantId.trim().toUpperCase())
-                                        ?.collegeName ?? matchedTeam.collegeName,
-                                  }))
-                                : (matchedPerformer?.members ?? []).map((m) => ({
-                                    name: m.fullName,
-                                    collegeName: m.collegeName,
-                                  }));
+                                    role: idx === 0 ? "leader" : "member",
+                                    collegeName: info?.collegeName ?? m.collegeName,
+                                    department: info?.department ?? "",
+                                    yearOfStudy: info?.yearOfStudy ?? "",
+                                    mobile: info?.maskedMobile ?? "",
+                                  };
+                                });
                             const isExpanded = expandedScoreEntryId === row.id;
                             const autoRank = liveRankMap.get(row.id) ?? null;
-                            const rubrics = normalizeRubrics(row.rubrics);
+                            const rubrics = normalizeRubrics(row.rubrics, rubricCount);
                             const pill =
                               autoRank === 1
                                 ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
@@ -2709,46 +3071,58 @@ export function AdminPage({
                                         />
                                       </td>
                                     </>
-                                  ) : (
+                                  ) : isWordRush ? (
                                     <>
-                                      {activeRubrics.map((col, rIdx) => {
-                                        const val = rubrics[rIdx] ?? 0;
-                                        return (
-                                          <td key={col.label} className="border-r border-slate-800 p-0">
-                                            <input
-                                              type="number"
-                                              min={0}
-                                              max={col.max}
-                                              step={0.5}
-                                              data-rubric-cell={`${idx}-${rIdx}`}
-                                              disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
-                                              value={val === 0 ? "" : val}
-                                              placeholder="0"
-                                              onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
-                                              onKeyDown={(e) => {
-                                                if (e.key === "Enter" || e.key === "ArrowDown") {
-                                                  e.preventDefault();
-                                                  document
-                                                    .querySelector<HTMLInputElement>(
-                                                      `[data-rubric-cell="${idx + 1}-${rIdx}"]`
-                                                    )
-                                                    ?.focus();
-                                                } else if (e.key === "ArrowUp") {
-                                                  e.preventDefault();
-                                                  document
-                                                    .querySelector<HTMLInputElement>(
-                                                      `[data-rubric-cell="${idx - 1}-${rIdx}"]`
-                                                    )
-                                                    ?.focus();
-                                                }
-                                              }}
-                                              className="h-9 w-full bg-transparent px-1.5 text-center font-mono text-xs text-white tabular-nums placeholder:text-slate-600 focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
-                                            />
-                                          </td>
-                                        );
-                                      })}
+                                      {[0, 1, 2, 3, 4, 5, 6].map((rIdx) => (
+                                        <td key={rIdx} className="border-r border-slate-800 p-0">
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            step={rIdx >= 5 ? 0.5 : 1}
+                                            data-rubric-cell={`${idx}-${rIdx}`}
+                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                            value={(rubrics[rIdx] ?? 0) === 0 ? "" : rubrics[rIdx]}
+                                            placeholder="0"
+                                            onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
+                                            onKeyDown={(e) => {
+                                              if (e.key === "Enter" || e.key === "ArrowDown") {
+                                                e.preventDefault();
+                                                document
+                                                  .querySelector<HTMLInputElement>(
+                                                    `[data-rubric-cell="${idx + 1}-${rIdx}"]`
+                                                  )
+                                                  ?.focus();
+                                              } else if (e.key === "ArrowUp") {
+                                                e.preventDefault();
+                                                document
+                                                  .querySelector<HTMLInputElement>(
+                                                    `[data-rubric-cell="${idx - 1}-${rIdx}"]`
+                                                  )
+                                                  ?.focus();
+                                              }
+                                            }}
+                                            className="h-9 w-full bg-transparent px-1.5 text-center font-mono text-xs text-white tabular-nums placeholder:text-slate-600 focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                          />
+                                        </td>
+                                      ))}
                                       <td className="border-r border-slate-800 bg-amber-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-amber-300 tabular-nums">
-                                        {row.score}
+                                        {Number(rubrics[5] ?? 0) + Number(rubrics[6] ?? 0)} min
+                                      </td>
+                                      <td className="border-r border-slate-800 p-0">
+                                        <select
+                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                          value={row.escapeStatus ?? ""}
+                                          onChange={(e) =>
+                                            updateEntry(row.id, "escapeStatus", e.target.value)
+                                          }
+                                          style={{ colorScheme: "dark" }}
+                                          className="h-9 w-full bg-slate-950 px-2 text-center text-xs text-white focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                        >
+                                          <option value="" className="bg-slate-900 text-white">—</option>
+                                          <option value="Completed" className="bg-slate-900 text-emerald-300">Completed</option>
+                                          <option value="Time Up" className="bg-slate-900 text-amber-300">Time Up</option>
+                                          <option value="Disqualified" className="bg-slate-900 text-rose-300">Disqualified</option>
+                                        </select>
                                       </td>
                                       <td className="border-r border-slate-800 px-2 py-1.5 text-center">
                                         <div
@@ -2762,6 +3136,121 @@ export function AdminPage({
                                                 ? "3rd (+10)"
                                                 : "—"}
                                         </div>
+                                      </td>
+                                      <td className="border-r border-slate-800 p-0">
+                                        <input
+                                          type="text"
+                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                          value={row.remarks ?? ""}
+                                          placeholder="Remarks"
+                                          onChange={(e) =>
+                                            updateEntry(row.id, "remarks", e.target.value)
+                                          }
+                                          className="h-9 w-full bg-transparent px-2.5 text-xs text-slate-200 placeholder:text-slate-600 focus:bg-indigo-500/10 focus:ring-1 focus:ring-indigo-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                        />
+                                      </td>
+                                    </>
+                                  ) : (
+                                    <>
+                                      {isInstrumentals ? (
+                                        <td className="border-r border-slate-800 p-0">
+                                          <input
+                                            type="text"
+                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                            value={row.remarks ?? ""}
+                                            placeholder="e.g. Guitar, Flute"
+                                            onChange={(e) =>
+                                              updateEntry(row.id, "remarks", e.target.value)
+                                            }
+                                            className="h-9 w-full bg-transparent px-2.5 text-xs text-slate-200 placeholder:text-slate-600 focus:bg-indigo-500/10 focus:ring-1 focus:ring-indigo-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                          />
+                                        </td>
+                                      ) : null}
+                                      {activeRubrics.map((col, rIdx) => {
+                                        const targetIdx = isWallPainting
+                                          ? wallPaintingRound === 1
+                                            ? rIdx
+                                            : rIdx + 4
+                                          : rIdx;
+                                        const val = rubrics[targetIdx] ?? 0;
+                                        return (
+                                          <td key={col.label} className="border-r border-slate-800 p-0">
+                                            <input
+                                              type="number"
+                                              min={0}
+                                              max={col.max}
+                                              step={0.5}
+                                              data-rubric-cell={`${idx}-${targetIdx}`}
+                                              disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                              value={val === 0 ? "" : val}
+                                              placeholder="0"
+                                              onChange={(e) => updateRubric(row.id, targetIdx, e.target.value)}
+                                              onKeyDown={(e) => {
+                                                if (e.key === "Enter" || e.key === "ArrowDown") {
+                                                  e.preventDefault();
+                                                  document
+                                                    .querySelector<HTMLInputElement>(
+                                                      `[data-rubric-cell="${idx + 1}-${targetIdx}"]`
+                                                    )
+                                                    ?.focus();
+                                                } else if (e.key === "ArrowUp") {
+                                                  e.preventDefault();
+                                                  document
+                                                    .querySelector<HTMLInputElement>(
+                                                      `[data-rubric-cell="${idx - 1}-${targetIdx}"]`
+                                                    )
+                                                    ?.focus();
+                                                }
+                                              }}
+                                              className="h-9 w-full bg-transparent px-1.5 text-center font-mono text-xs text-white tabular-nums placeholder:text-slate-600 focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                            />
+                                          </td>
+                                        );
+                                      })}
+                                      <td className="border-r border-slate-800 bg-amber-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-amber-300 tabular-nums">
+                                        {isWallPainting
+                                          ? wallPaintingRound === 1
+                                            ? sumRubrics(rubrics.slice(0, 4))
+                                            : sumRubrics(rubrics.slice(4, 9))
+                                          : row.score}
+                                      </td>
+                                      <td className="border-r border-slate-800 px-2 py-1.5 text-center">
+                                        {isWallPainting && wallPaintingRound === 1 ? (
+                                          (() => {
+                                            const r1Total = sumRubrics(rubrics.slice(0, 4));
+                                            if (r1Total > WALL_PAINTING_R1_QUALIFY_MIN) {
+                                              return (
+                                                <div className="inline-flex h-6 min-w-[78px] items-center justify-center rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 text-[10.5px] font-semibold text-emerald-300">
+                                                  R2 Qualified
+                                                </div>
+                                              );
+                                            }
+                                            if (r1Total > 0) {
+                                              return (
+                                                <div className="inline-flex h-6 min-w-[78px] items-center justify-center rounded border border-rose-500/35 bg-rose-500/10 px-1.5 text-[10.5px] font-semibold text-rose-300">
+                                                  Not Qualified
+                                                </div>
+                                              );
+                                            }
+                                            return (
+                                              <div className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}>
+                                                —
+                                              </div>
+                                            );
+                                          })()
+                                        ) : (
+                                          <div
+                                            className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
+                                          >
+                                            {autoRank === 1
+                                              ? "1st (+30)"
+                                              : autoRank === 2
+                                                ? "2nd (+20)"
+                                                : autoRank === 3
+                                                  ? "3rd (+10)"
+                                                  : "—"}
+                                          </div>
+                                        )}
                                       </td>
                                     </>
                                   )}
@@ -2835,20 +3324,70 @@ export function AdminPage({
                                 </tr>
 
                                 {isExpanded && rowMembers.length > 0 ? (
-                                  <tr className="bg-slate-900/70">
+                                  <tr className="bg-slate-900/75">
                                     <td
-                                      colSpan={activeEvent.mode !== "solo" ? 13 : 12}
-                                      className="border-b border-slate-800 px-4 py-2.5"
+                                      colSpan={16}
+                                      className="border-b border-slate-800 px-4 py-3"
                                     >
-                                      <div className="flex flex-wrap gap-2">
+                                      <p className="mb-2 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                                        Team Roster ({rowMembers.length}{" "}
+                                        {rowMembers.length === 1 ? "Member" : "Members"})
+                                      </p>
+                                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                                         {rowMembers.map((m, mIdx) => (
                                           <div
                                             key={`${row.id}-m-${mIdx}`}
-                                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-1.5 text-xs"
+                                            className={`flex flex-col gap-1 rounded-lg border px-3 py-2 text-xs ${
+                                              m.role === "leader"
+                                                ? "border-amber-500/40 bg-amber-500/10"
+                                                : "border-slate-800 bg-slate-950/90"
+                                            }`}
                                           >
-                                            <span className="font-semibold text-white">{m.name}</span>
-                                            <span className="text-slate-500">·</span>
-                                            <span className="text-indigo-300">{m.collegeName}</span>
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="truncate font-semibold text-white">
+                                                {m.name}
+                                              </span>
+                                              <span
+                                                className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9.5px] font-bold uppercase ${
+                                                  m.role === "leader"
+                                                    ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
+                                                    : "bg-slate-800 text-slate-300"
+                                                }`}
+                                              >
+                                                {m.role === "leader" ? (
+                                                  <Crown className="h-2.5 w-2.5" />
+                                                ) : null}
+                                                {m.role === "leader" ? "Leader" : "Member"}
+                                              </span>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400">
+                                              {m.participantId ? (
+                                                <span className="font-mono font-semibold text-sky-300">
+                                                  {m.participantId}
+                                                </span>
+                                              ) : null}
+                                              {m.collegeName ? (
+                                                <span className="text-indigo-300">
+                                                  {m.collegeName}
+                                                </span>
+                                              ) : null}
+                                            </div>
+                                            {m.department || m.yearOfStudy || m.mobile ? (
+                                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400">
+                                                {m.department || m.yearOfStudy ? (
+                                                  <span>
+                                                    {[m.department, m.yearOfStudy]
+                                                      .filter(Boolean)
+                                                      .join(" · ")}
+                                                  </span>
+                                                ) : null}
+                                                {m.mobile ? (
+                                                  <span className="font-mono text-emerald-300/90">
+                                                    {m.mobile}
+                                                  </span>
+                                                ) : null}
+                                              </div>
+                                            ) : null}
                                           </div>
                                         ))}
                                       </div>
@@ -2916,17 +3455,7 @@ export function AdminPage({
                       : "Not saved yet — enter scores, preview, and publish."}
                   </p>
 
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                    <button
-                      type="button"
-                      disabled={isCoordinatorPublishedLocked}
-                      onClick={() => persistCurrentEvent(false)}
-                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      <Save className="h-4 w-4 text-slate-300" />
-                      <span>Save Draft</span>
-                    </button>
-
+                  <div className="flex flex-wrap items-center gap-2">
                     {activeSheet?.published ? (
                       <button
                         type="button"
@@ -2942,7 +3471,7 @@ export function AdminPage({
                       type="button"
                       disabled={isCoordinatorPublishedLocked}
                       onClick={() => persistCurrentEvent(true)}
-                      className="col-span-2 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-1"
+                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <Send className="h-4 w-4" />
                       <span>
@@ -3924,15 +4453,32 @@ export function AdminPage({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-5 py-3.5">
-              <div>
+              <div className="flex flex-wrap items-center gap-2">
                 {isMasterAdmin && editingParticipant.isLocked ? (
                   <button
                     type="button"
                     onClick={handleUnlockParticipant}
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
                   >
                     <Unlock className="h-3.5 w-3.5" />
                     <span>Unlock Solo Cart</span>
+                  </button>
+                ) : null}
+                {isMasterAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleDeleteParticipant({
+                        participantId: editingParticipant.participantId,
+                        fullName: editingParticipant.fullName,
+                        collegeName: editingParticipant.collegeName,
+                        teamName: editingParticipant.teamName,
+                      })
+                    }
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/25 hover:text-rose-200"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Delete Participant</span>
                   </button>
                 ) : null}
               </div>
@@ -4031,7 +4577,7 @@ export function AdminPage({
                   try {
                     await confirmModal.onConfirm();
                   } catch {
-                    setDataError("Supabase could not confirm this change. Refresh and try again.");
+                    setDataError("Could not confirm this change. Refresh and try again.");
                   } finally {
                     setConfirmBusy(false);
                     setConfirmModal(null);

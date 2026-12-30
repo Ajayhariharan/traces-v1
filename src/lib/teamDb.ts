@@ -491,7 +491,7 @@ export async function createTeamWithMembers(
     }
   }
 
-  return { ok: false, error: "Supabase is unavailable. Could not create team." };
+  return { ok: false, error: "Service unavailable. Could not create team." };
 }
 
 /**

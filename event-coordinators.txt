@@ -1,33 +1,32 @@
 TRACES'27 — EVENT COORDINATORS REPORT
 ======================================
 Total Events: 22
-Events WITH Coordinators: 16
-Events WITHOUT Coordinators: 6
+Events WITH Coordinators: 18
+Events WITHOUT Coordinators: 4
 
 ------------------------------------------------------------
-EVENTS WITHOUT COORDINATORS (6)
+EVENTS WITHOUT COORDINATORS (4)
 ------------------------------------------------------------
-1. Solo Singing (slug: solo-singing | Day 1 | Solo | Music)
+1. Instrumentals (slug: instrumentals | Day 2 | Both | Music)
    Coordinators: NONE
 
-2. Group Singing (slug: group-singing | Day 1 | Team | Music)
+2. Movie Verse (slug: movie-verse | Day 1 | Team | Visual Arts)
    Coordinators: NONE
 
-3. Instrumentals (slug: instrumentals | Day 2 | Both | Music)
+3. The Literary Escape Room (slug: the-literary-escape-room | Day 1 | Team | English)
    Coordinators: NONE
 
-4. Movie Verse (slug: movie-verse | Day 1 | Team | Visual Arts)
-   Coordinators: NONE
-
-5. The Literary Escape Room (slug: the-literary-escape-room | Day 1 | Team | English)
-   Coordinators: NONE
-
-6. The Word Rush (slug: the-word-rush | Day 2 | Team | English)
+4. The Word Rush (slug: the-word-rush | Day 2 | Team | English)
    Coordinators: NONE
 
 ------------------------------------------------------------
-EVENTS WITH COORDINATORS (16)
+EVENTS WITH COORDINATORS (18)
 ------------------------------------------------------------
+- Solo Singing (slug: solo-singing | Day 1 | Solo | Music)
+  Coordinators: Janice Ann Amal Sherin V
+
+- Group Singing (slug: group-singing | Day 1 | Team | Music)
+  Coordinators: Saranya S
 1. DYNAMIX (slug: dynamix | Day 1 | Team | Dance)
    - Madhumithaa P
    - Jifan Jinersha J C

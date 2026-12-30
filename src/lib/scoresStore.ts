@@ -6,7 +6,6 @@ import { callBackendApi, getApiToken, isProtectedBackendRequired, setApiToken } 
 export type AdminRole = "Admin" | "Faculty" | "Coordinator";
 
 export const MASTER_ADMIN_ID = "imxeus@gmail.com";
-const DEFAULT_MASTER_ADMIN_PASSCODE = "imxeus95";
 
 export interface AdminSession {
   name: string;
@@ -52,23 +51,22 @@ function normalizeAdminName(name: string): string {
 
 export function verifyAdminPasscode(role: AdminRole, passcode: string): boolean {
   const clean = passcode.trim();
-  if (!clean) return false;
+  if (!clean || isProtectedBackendRequired()) return false;
   const envVal =
     role === "Faculty"
       ? (import.meta.env.VITE_ADMIN_FACULTY_PASSCODE as string | undefined)
       : (import.meta.env.VITE_ADMIN_COORD_PASSCODE as string | undefined);
-  const devFallback = isProtectedBackendRequired() ? undefined : "00000000";
-  const validCodes = [envVal?.trim(), devFallback].filter(Boolean) as string[];
-  return validCodes.some((c) => c.toLowerCase() === clean.toLowerCase());
+  const expected = envVal?.trim();
+  if (!expected) return false;
+  return expected.toLowerCase() === clean.toLowerCase();
 }
 
 export function verifyMasterAdminPasscode(passcode: string): boolean {
   const clean = passcode.trim();
-  if (!clean) return false;
-  const envVal = (import.meta.env.VITE_MASTER_ADMIN_PASSCODE as string | undefined)?.trim();
-  const devFallback = isProtectedBackendRequired() ? undefined : DEFAULT_MASTER_ADMIN_PASSCODE;
-  const validCodes = [envVal, devFallback].filter(Boolean) as string[];
-  return validCodes.some((c) => c === clean);
+  if (!clean || isProtectedBackendRequired()) return false;
+  const expected = (import.meta.env.VITE_MASTER_ADMIN_PASSCODE as string | undefined)?.trim();
+  if (!expected) return false;
+  return expected === clean;
 }
 
 export function authenticateAdmin(
@@ -312,6 +310,64 @@ export function autoRankEntries(
   entries: TeamScoreEntry[],
   eventSlug?: string
 ): TeamScoreEntry[] {
+  if (eventSlug === "wall-painting") {
+    const r1Sum = (e: TeamScoreEntry) =>
+      [0, 1, 2, 3].reduce((sum, i) => sum + (Number(e.rubrics?.[i]) || 0), 0);
+    const r2Sum = (e: TeamScoreEntry) =>
+      [4, 5, 6, 7, 8].reduce((sum, i) => sum + (Number(e.rubrics?.[i]) || 0), 0);
+    const hasAnyR2 = entries.some((e) => r2Sum(e) > 0);
+    const sorted = [...entries].sort((a, b) => {
+      if (hasAnyR2) {
+        const diff = r2Sum(b) - r2Sum(a);
+        if (diff !== 0) return diff;
+      }
+      return r1Sum(b) - r1Sum(a);
+    });
+    return sorted.map((entry, idx) => {
+      const val = hasAnyR2 ? r2Sum(entry) : r1Sum(entry);
+      return {
+        ...entry,
+        rank:
+          idx === 0 && val > 0
+            ? 1
+            : idx === 1 && val > 0
+              ? 2
+              : idx === 2 && val > 0
+                ? 3
+                : null,
+      };
+    });
+  }
+  if (eventSlug === "the-word-rush") {
+    const stationSum = (e: TeamScoreEntry) =>
+      [0, 1, 2, 3, 4].reduce((sum, i) => sum + (Number(e.rubrics?.[i]) || 0), 0);
+    const totalTime = (e: TeamScoreEntry) =>
+      (Number(e.rubrics?.[5]) || 0) + (Number(e.rubrics?.[6]) || 0);
+    const sorted = [...entries].sort((a, b) => {
+      const sa = stationSum(a);
+      const sb = stationSum(b);
+      if (sb !== sa) return sb - sa;
+      const ta = totalTime(a);
+      const tb = totalTime(b);
+      const effA = ta > 0 ? ta : Number.POSITIVE_INFINITY;
+      const effB = tb > 0 ? tb : Number.POSITIVE_INFINITY;
+      return effA - effB;
+    });
+    return sorted.map((entry, idx) => {
+      const hasActivity = stationSum(entry) > 0 || totalTime(entry) > 0;
+      return {
+        ...entry,
+        rank:
+          idx === 0 && hasActivity
+            ? 1
+            : idx === 1 && hasActivity
+              ? 2
+              : idx === 2 && hasActivity
+                ? 3
+                : null,
+      };
+    });
+  }
   if (eventSlug === "the-literary-escape-room") {
     const sorted = [...entries].sort((a, b) => {
       const cluesA = Number(a.rubrics?.[0] ?? 0);

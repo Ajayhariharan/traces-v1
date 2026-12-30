@@ -216,20 +216,17 @@ export function YggdrasilExperience({
         <div
           aria-hidden="true"
           style={{ zIndex: 50 }}
-          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center"
+          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
         >
-          <span
-            className="block font-display text-4xl font-black tracking-[0.22em] text-transparent uppercase sm:text-6xl lg:text-7xl"
-            style={{
-              backgroundImage:
-                "linear-gradient(180deg, #FFF1C2 0%, #D4B074 52%, #7E5E2D 100%)",
-              WebkitBackgroundClip: "text",
-              filter:
-                "drop-shadow(0 0 28px rgba(212,176,116,0.45)) drop-shadow(0 8px 24px rgba(0,0,0,0.9))",
-            }}
-          >
-            Shrishti
-          </span>
+          <div className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-[#D4B074]/70 bg-[#071217]/90 shadow-[0_0_48px_rgba(212,176,116,0.35),0_12px_36px_rgba(0,0,0,0.88)] sm:h-40 sm:w-40 lg:h-48 lg:w-48">
+            <img
+              src={`${import.meta.env.BASE_URL}brand/shrishti-logo.png`}
+              alt="Shrishti"
+              draggable={false}
+              className="h-full w-full object-cover"
+            />
+            <div className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-white/20" />
+          </div>
         </div>
         {positioned.map(({ realm, p }) => {
           const x = p.x * radius * 1.18;
@@ -246,21 +243,21 @@ export function YggdrasilExperience({
               key={realm.id}
               type="button"
               onClick={() => handleOpenRealm(realm)}
+              aria-label={`${realm.clubName} (${count} ${count === 1 ? "Mission" : "Missions"})`}
+              title={realm.clubName}
               style={{
                 transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`,
                 opacity: opacity.toFixed(3),
                 zIndex,
               }}
-              className={`group absolute flex w-[132px] cursor-pointer flex-col items-center rounded-2xl border p-2.5 text-center transition-[border-color,box-shadow] duration-200 sm:w-[158px] sm:p-3.5 ${
-                isFront
-                  ? "border-[#FFD166]/80 bg-[#0b1516]/94 shadow-[0_20px_48px_rgba(0,0,0,0.84),0_0_28px_rgba(212,176,116,0.24)]"
-                  : "border-[#A1D0B5]/28 bg-[#081012]/86 shadow-[0_14px_30px_rgba(0,0,0,0.72)] hover:border-[#D4B074]/75"
-              }`}
+              className="group absolute cursor-pointer rounded-full border-0 bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD166]"
             >
-              {/* Circular Realm Medallion */}
+              {/* Circular Realm Logo Only */}
               <div
-                className={`relative h-[70px] w-[70px] overflow-hidden rounded-full border-2 sm:h-[88px] sm:w-[88px] ${
-                  isFront ? "border-[#FFD166]/85" : "border-[#D4B074]/45"
+                className={`relative h-[86px] w-[86px] overflow-hidden rounded-full border-2 transition-[border-color,box-shadow,transform] duration-200 group-hover:scale-105 sm:h-[108px] sm:w-[108px] ${
+                  isFront
+                    ? "border-[#FFD166]/90 shadow-[0_18px_42px_rgba(0,0,0,0.85),0_0_30px_rgba(212,176,116,0.32)]"
+                    : "border-[#D4B074]/45 shadow-[0_12px_28px_rgba(0,0,0,0.75)] group-hover:border-[#FFD166]/80"
                 }`}
               >
                 {realm.imagePath ? (
@@ -271,7 +268,7 @@ export function YggdrasilExperience({
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-[#0f2422] font-display text-2xl font-bold text-[#6EE7B7]">
+                  <div className="flex h-full w-full items-center justify-center bg-[#0f2422] font-display text-3xl font-bold text-[#6EE7B7]">
                     {realm.runeGlyph}
                   </div>
                 )}
@@ -280,16 +277,6 @@ export function YggdrasilExperience({
                   className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-white/15"
                 />
               </div>
-
-              <p className="mt-2 font-display text-[11px] font-bold tracking-wide text-[#F2ECE1] sm:text-[13px]">
-                {realm.clubName}
-              </p>
-              <p className="mt-0.5 font-mono-hud text-[8.5px] font-semibold tracking-[0.12em] text-[#D4B074] uppercase sm:text-[9.5px]">
-                {realm.realmName}
-              </p>
-              <span className="mt-1.5 rounded-full border border-[#6EE7B7]/35 bg-[#0f6b56]/25 px-2 py-0.5 font-mono-hud text-[9px] font-bold text-[#BFF0D5]">
-                {count} {count === 1 ? "Mission" : "Missions"}
-              </span>
             </button>
           );
         })}
@@ -313,11 +300,10 @@ export function YggdrasilExperience({
           className="min-w-[230px] cursor-pointer text-center sm:min-w-[280px]"
         >
           <p className="font-display text-sm font-bold tracking-[0.12em] text-[#F2ECE1] uppercase sm:text-base">
-            {activeRealm.clubName} ·{" "}
-            <span className="text-[#D4B074]">{activeRealm.realmName}</span>
+            {activeRealm.clubName}
           </p>
           <p className="mt-0.5 font-mono-hud text-[10px] tracking-[0.16em] text-[#8FA39A] uppercase">
-            {activeIdx + 1} / {YGGDRASIL_REALMS.length} · Click a realm to open scroll
+            {activeIdx + 1} / {YGGDRASIL_REALMS.length} · Click a club to open scroll
           </p>
         </button>
 
@@ -356,7 +342,7 @@ export function YggdrasilExperience({
             <div className="flex items-start justify-between gap-3 border-b border-[#5e493e]/30 px-2 pt-3 pb-3 sm:px-4 sm:pt-4">
               <div>
                 <p className="font-mono-hud text-[10px] font-bold tracking-[0.18em] text-[#0b4f40] uppercase">
-                  {selectedRealm.realmName} · {selectedEvents.length}{" "}
+                  {selectedEvents.length}{" "}
                   {selectedEvents.length === 1 ? "Mission" : "Missions"}
                 </p>
                 <h2 className="mt-0.5 font-display text-2xl font-extrabold text-[#16100c]">
