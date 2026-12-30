@@ -72,8 +72,11 @@ export function TeamPage() {
   useEffect(() => {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (reduced) {
-      spreadSectionRef.current?.style.setProperty("--flip", "1");
-      spreadSectionRef.current?.style.setProperty("--flipped", "1");
+      spreadSectionRef.current?.style.setProperty("--flip1", "1");
+      spreadSectionRef.current?.style.setProperty("--flip2", "1");
+      spreadSectionRef.current?.style.setProperty("--show-devs", "0");
+      spreadSectionRef.current?.style.setProperty("--show-valk", "0");
+      spreadSectionRef.current?.style.setProperty("--show-krishna", "1");
       devsContainerRef.current?.style.setProperty("--spread", "1");
       valkyriesContainerRef.current?.style.setProperty("--spread", "1");
       if (watermarkRef.current) watermarkRef.current.style.opacity = "1";
@@ -197,7 +200,7 @@ export function TeamPage() {
           id: "gaja-qa",
           trigger: stageEl,
           start: "top top",
-          end: "+=2400",
+          end: "+=3400",
           pin: true,
           pinSpacing: true,
           scrub: true,
@@ -205,15 +208,23 @@ export function TeamPage() {
           onUpdate: (self) => {
             const p = self.progress;
             const devsSpread =
-              p < 0.26 ? smooth(0.06, 0.20, p) : 1 - smooth(0.26, 0.38, p);
-            const flip = smooth(0.38, 0.56, p);
+              p < 0.20 ? smooth(0.04, 0.14, p) : 1 - smooth(0.20, 0.28, p);
+            const flip1 = smooth(0.28, 0.40, p);
             const valkSpread =
-              p < 0.80 ? smooth(0.56, 0.72, p) : 1 - smooth(0.80, 0.92, p);
+              p < 0.56 ? smooth(0.40, 0.50, p) : 1 - smooth(0.56, 0.64, p);
+            const flip2 = smooth(0.64, 0.76, p);
+
+            const showDevs = flip1 < 0.5 ? 1 : 0;
+            const showValk = flip1 >= 0.5 && flip2 < 0.5 ? 1 : 0;
+            const showKrishna = flip2 >= 0.5 ? 1 : 0;
 
             devsContainerRef.current?.style.setProperty("--spread", devsSpread.toFixed(4));
             valkyriesContainerRef.current?.style.setProperty("--spread", valkSpread.toFixed(4));
-            stageEl.style.setProperty("--flip", flip.toFixed(4));
-            stageEl.style.setProperty("--flipped", flip >= 0.5 ? "1" : "0");
+            stageEl.style.setProperty("--flip1", flip1.toFixed(4));
+            stageEl.style.setProperty("--flip2", flip2.toFixed(4));
+            stageEl.style.setProperty("--show-devs", String(showDevs));
+            stageEl.style.setProperty("--show-valk", String(showValk));
+            stageEl.style.setProperty("--show-krishna", String(showKrishna));
           },
         });
       }
@@ -468,35 +479,51 @@ export function TeamPage() {
           </div>
         </section>
 
-        {/* 2. Unified Card Spread: Web Devs (expand -> combine) -> Flip -> The Valkyries (expand -> combine) */}
+        {/* 2. Unified Card Spread: Web Devs -> Flip -> The Valkyries -> Flip -> Krishna Raj */}
         <section
           ref={spreadSectionRef}
-          aria-label="Web Devs & The Valkyries"
-          style={{ perspective: "1200px" }}
+          aria-label="Web Devs, The Valkyries & Krishna Raj"
+          style={
+            {
+              perspective: "1200px",
+              "--show-devs": 1,
+              "--show-valk": 0,
+              "--show-krishna": 0,
+            } as React.CSSProperties
+          }
           className="relative flex min-h-[100dvh] flex-col items-center justify-center py-12"
         >
           {/* Cross-fading Section Heading */}
           <div className="relative z-10 w-full">
-            <div style={{ opacity: "calc(1 - var(--flipped, 0))" }} className="transition-opacity duration-150">
+            <div style={{ opacity: "var(--show-devs, 1)" }} className="transition-opacity duration-150">
               <SectionHeading title="Web Devs" subtitle="The Mortals Behind the Myth" />
             </div>
             <div
-              style={{ opacity: "var(--flipped, 0)" }}
+              style={{ opacity: "var(--show-valk, 0)" }}
               className="pointer-events-none absolute inset-0 transition-opacity duration-150"
             >
               <SectionHeading title="The Valkyries" subtitle="QA & Testing · Masters of Validation" />
             </div>
+            <div
+              style={{ opacity: "var(--show-krishna, 0)" }}
+              className="pointer-events-none absolute inset-0 transition-opacity duration-150"
+            >
+              <SectionHeading
+                title="The Raven"
+                subtitle="Technical Support · The Trusted Ally"
+              />
+            </div>
           </div>
 
-          {/* 3D Flip Stage holding both decks */}
+          {/* 3D Flip Stage holding all three faces */}
           <div className="relative z-10 w-full">
-            {/* Front face: Web Devs */}
+            {/* Face 1: Web Devs */}
             <div
               style={{
-                transform: "rotateY(calc(var(--flip, 0) * 180deg))",
+                transform: "rotateY(calc(var(--flip1, 0) * 180deg))",
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
-                opacity: "calc(1 - var(--flipped, 0))",
+                opacity: "var(--show-devs, 1)",
                 pointerEvents: "none",
               }}
               className="w-full will-change-transform"
@@ -534,13 +561,14 @@ export function TeamPage() {
               />
             </div>
 
-            {/* Back face: The Valkyries */}
+            {/* Face 2: The Valkyries */}
             <div
               style={{
-                transform: "rotateY(calc(-180deg + var(--flip, 0) * 180deg))",
+                transform:
+                  "rotateY(calc(-180deg + var(--flip1, 0) * 180deg + var(--flip2, 0) * 180deg))",
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
-                opacity: "var(--flipped, 0)",
+                opacity: "var(--show-valk, 0)",
                 pointerEvents: "none",
               }}
               className="absolute inset-0 w-full will-change-transform"
@@ -574,6 +602,51 @@ export function TeamPage() {
                   ] satisfies SpreadCardItem[]
                 }
               />
+            </div>
+
+            {/* Face 3: Krishna Raj */}
+            <div
+              style={{
+                transform: "rotateY(calc(-180deg + var(--flip2, 0) * 180deg))",
+                backfaceVisibility: "hidden",
+                WebkitBackfaceVisibility: "hidden",
+                opacity: "var(--show-krishna, 0)",
+                pointerEvents: "none",
+              }}
+              className="absolute inset-0 flex w-full items-center justify-center will-change-transform"
+            >
+              <div className="relative flex h-[390px] w-full max-w-5xl items-center justify-center select-none sm:h-[480px]">
+                <div className="relative h-[310px] w-[225px] overflow-hidden rounded-2xl bg-[#091216] shadow-[0_16px_38px_rgba(0,0,0,0.8)] sm:h-[395px] sm:w-[285px]">
+                  <img
+                    src="/assets/creators/krishna-raj.jpg"
+                    alt="Krishna Raj"
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    className="h-full w-full object-cover object-top"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 left-0 h-11 w-11 rounded-tl-2xl border-t-[2.5px] border-l-[2.5px] border-[#D4B074] drop-shadow-[0_0_8px_rgba(212,176,116,0.45)]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-0 bottom-0 h-11 w-11 rounded-br-2xl border-r-[2.5px] border-b-[2.5px] border-[#D4B074] drop-shadow-[0_0_8px_rgba(212,176,116,0.45)]"
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 text-left">
+                    <p className="font-mono-hud text-[9.5px] font-bold tracking-[0.16em] text-[#6EE7B7] uppercase">
+                      Development Assistant
+                    </p>
+                    <p className="mt-0.5 font-display text-sm font-bold text-[#F2ECE1] sm:text-base">
+                      Krishna Raj
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>

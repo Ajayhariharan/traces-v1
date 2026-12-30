@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { type CollegeStanding, type PublishedEventResult } from "@/lib/scoresStore";
 import { eventsData } from "@/data/events";
 import { getEventWindow, getSortedMissions } from "@/lib/missionSchedule";
-import { levelFor, readMemory, type Companion, type Memory } from "./GajaPanel";
+import { GajaPanel, levelFor, readMemory, type Companion, type Memory } from "./GajaPanel";
+import { powers, realmFor } from "./gajaRealms";
 import { loadGaja, type GajaPose } from "./GajaRig";
 import { footing, measurePath } from "./gajaPath";
 import { reactionPose, type Reaction } from "./gajaReactions";
@@ -24,7 +25,7 @@ interface PetProps {
 export function GajaPet(props: PetProps) {
   const { user, page } = props.companion;
   const [memory, setMemory] = useState(() => readMemory(user));
-  const enabled = page === "results" || memory.followSite;
+  const enabled = true;
   const save = useCallback((patch: Partial<Memory>) => {
     setMemory(m => ({ ...m, ...patch }));
   }, []);
@@ -56,7 +57,8 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     observer.observe(globe, {attributes:true, attributeFilter:["data-gaja-realm"]});
     return () => observer.disconnect();
   }, [companion.page]);
-  const realm = liveRealm || memory.realm;
+  const realm = memory.realm || liveRealm;
+  const activeRealmConfig = realmFor(realm);
   const activeRealm = useRef(realm);
   useEffect(() => { activeRealm.current = realm; }, [realm]);
   useEffect(() => { style.current = memory; }, [memory]);
@@ -65,6 +67,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
   const canvas = useRef<HTMLCanvasElement>(null);
   const [message, setMessage] = useState("");
   const [ready, setReady] = useState(false);
+  const [open, setOpen] = useState(false);
   const last = useRef<{college: string; rank: number; points: number} | null>(null);
   const greet = useRef<(text: string, reaction?: Reaction) => void>(() => {});
   const college = collegeName?.trim().toLowerCase();
@@ -94,12 +97,9 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
   useEffect(() => {
     if (!ready || visited.current || demo) return;
     visited.current = true;
-    if (companion.page === "results") {
-      save({visits: memory.visits + 1});
-      if (memory.mode === "Playful") greet.current(welcome.current === "Home" ?
-        "Vanakkam! I’m Gaja." :
-        "Welcome back" + (companion.name ? ", " + companion.name : "") + "!" +
-        (memory.medals.length ? " Remember those " + memory.medals.length + " medals?" : ""), welcome.current);
+    save({ visits: memory.visits + 1 });
+    if (memory.mode === "Playful") {
+      greet.current("Vanakkam! I’m Gaja.", "Home");
     }
   }, [ready]);
 
@@ -212,7 +212,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     let showing = false;
     let lastInput = performance.now(), nextPlay = 10, sleeping = false;
     let drag: {id: number; x: number; y: number; left: number; bottom: number} | null = null;
-    let perch: {x:number; y:number; start:number; fromX:number; fromY:number; peek:boolean} | null = null;
+    let perch: {x:number; y:number; start:number; fromX:number; fromY:number; peek:boolean; glideDur?: number; isRoamingFlight?: boolean} | null = null;
     let hover: {x: number; baseAltitude: number} | null = savedRoam?.hover ?? null;
     let cursorX = -1000, cursorY = -1000, curiosity = 0;
     let act = 0;
@@ -394,24 +394,82 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
           if (!showing) greet.current("Good to see you!", "Stretch");
         }
         if (playful && time >= nextPlay && onFloor && !hovered && !sleeping) {
-          nextPlay = time + 17 + Math.random() * 10;
-          const cards = [...document.querySelectorAll<HTMLElement>("[data-gaja-card]")];
-          const card = cards.find(c => c.getBoundingClientRect().top > path.size + 70 && c.getBoundingClientRect().top < innerHeight - 110);
-          if (card && act % 3 !== 2) visit(card, act % 3 === 1);
-          else if (act % 3 === 2) greet.current("Oops! I’m okay.", "Stumble");
-          else rest = time + 2;
-          act++;
+          nextPlay = time + 10 + Math.random() * 6;
+          if (Math.random() < 0.45 && innerHeight > path.size * 2.5) {
+            const destX = Math.random() * Math.max(0, path.end);
+            const minAlt = footing(path, destX).height + 55;
+            const maxAlt = Math.max(minAlt + 20, innerHeight - path.size - 90);
+            const destY = minAlt + Math.random() * (maxAlt - minAlt);
+            const dist = Math.hypot(destX - x, destY - altitude);
+            const glideDur = Math.max(2.8, Math.min(5.2, dist / 150));
+            direction = destX >= x ? 1 : -1;
+            perch = {
+              x: destX,
+              y: destY,
+              fromX: x,
+              fromY: altitude,
+              start: time,
+              peek: false,
+              glideDur,
+              isRoamingFlight: true,
+            };
+            rest = time + glideDur + 0.6;
+          } else {
+            const randomPool: Reaction[] = [
+              "Feed",
+              "Pet",
+              "Tickle",
+              "Trunk toss",
+              "Trick",
+              "Hammer",
+              "Sleeping",
+            ];
+            const realmPower = powers[activeRealm.current];
+            if (realmPower) randomPool.push(realmPower[1]);
+            const choice = randomPool[Math.floor(Math.random() * randomPool.length)];
+            greet.current("", choice);
+          }
         }
-        const near = Math.hypot(cursorX - x - path.size / 2, cursorY - innerHeight + altitude + path.size/2);
-        if (playful && near < path.size && time > curiosity && onFloor && !hovered && !perch) {
-          direction = cursorX > x + path.size / 2 ? 1 : -1;
-          curiosity = time + 25;
-          greet.current("Can I catch that hammer?", "Hammer");
-        }
+        const near = Math.hypot(cursorX - x - path.size / 2, cursorY - innerHeight + altitude + path.size / 2);
         const age = time - greeting;
         const duration = active === "Ceremony" ? 6 : active === "Hammer" ? 4.4 : 3.15;
         const up = ease(age / 0.48) * ease((duration - age) / 0.54);
-        if (perch && time - perch.start > Math.max(3.4,duration)) perch = null;
+        if (perch) {
+          if (perch.isRoamingFlight) {
+            const flightDur = perch.glideDur ?? 3.2;
+            if (time - perch.start >= flightDur + 1.2) {
+              // Smoothly glide down to the floor or onward to another random spot
+              const targetX = Math.random() < 0.45 ? Math.random() * Math.max(0, path.end) : x;
+              const landY = footing(path, targetX).height;
+              const dist = Math.hypot(targetX - x, landY - altitude);
+              const landDur = Math.max(2.4, Math.min(4.2, dist / 145));
+              if (Math.abs(altitude - landY) > 12) {
+                direction = targetX >= x ? 1 : -1;
+                perch = {
+                  x: targetX,
+                  y: landY,
+                  fromX: x,
+                  fromY: altitude,
+                  start: time,
+                  peek: false,
+                  glideDur: landDur,
+                  isRoamingFlight: false,
+                };
+              } else {
+                perch = null;
+              }
+            }
+          } else if (perch.glideDur) {
+            if (time - perch.start >= perch.glideDur) {
+              x = perch.x;
+              altitude = perch.y;
+              perch = null;
+              nextPlay = time + 8 + Math.random() * 5;
+            }
+          } else if (time - perch.start > Math.max(3.4, duration)) {
+            perch = null;
+          }
+        }
         const airborne = !onFloor || !!hover || (!!drag && altitude > footing(path, x).height + 6);
         const idle = (calm && !airborne) || perch || drag || hover || age < duration + 0.1 ||
           (!airborne && (hovered || el.querySelector(":focus-visible") || time < rest));
@@ -446,13 +504,22 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         } else if (drag) {
           flight = altitude > surface.height + 6 ? 1 : 0;
         } else if (perch) {
-          const t = ease((time - perch.start - (active === "Ceremony" ? 0.35 : 0)) / 0.75);
-          x = perch.fromX + t * (perch.x - perch.fromX);
-          altitude = perch.fromY + t * (perch.y - perch.fromY) + Math.sin(t * Math.PI) * 35;
-          flight = Math.sin(t * Math.PI);
+          const glideDur = perch.glideDur ?? 0.75;
+          const rawT = (time - perch.start - (active === "Ceremony" ? 0.35 : 0)) / glideDur;
+          const t = ease(rawT);
+          const smoothT = t * t * (3 - 2 * t);
+          x = perch.fromX + smoothT * (perch.x - perch.fromX);
+          const arc = perch.glideDur ? 48 : 35;
+          const bob = perch.isRoamingFlight && rawT >= 1 ? Math.sin(time * 2.8) * 8 : 0;
+          altitude =
+            perch.fromY +
+            smoothT * (perch.y - perch.fromY) +
+            Math.sin(smoothT * Math.PI) * arc +
+            bob;
+          flight = perch.glideDur ? 1 : Math.sin(smoothT * Math.PI);
         } else {
           const correction = surface.height - altitude;
-          altitude += Math.sign(correction) * Math.min(Math.abs(correction), dt * 340);
+          altitude += Math.sign(correction) * Math.min(Math.abs(correction), dt * 150);
           flight = Math.max(surface.flight, ease(Math.abs(surface.height - altitude) / 26));
         }
         ctx!.canvas.style.clipPath = perch?.peek && time - perch.start > 0.75 ? "inset(0 0 60% 0)" : "";
@@ -504,10 +571,83 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
   return createPortal(
     <div ref={host} className="fixed left-0 z-[70] w-20 sm:w-28 lg:w-32"
       style={{ bottom: 0, visibility: ready ? "visible" : "hidden" }}>
-      <div role="img" aria-label="Gaja" className="relative block touch-none aspect-square w-full rounded-full">
-        <canvas ref={canvas} width="576" height="288" className="pointer-events-none absolute top-0 -left-1/2 h-full w-[200%] max-w-none" />
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={open ? "Close Gaja options" : "Open Gaja options"}
+        aria-expanded={open}
+        onClick={() => {
+          if (dragged.current) {
+            dragged.current = false;
+            return;
+          }
+          setOpen((prev) => !prev);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((prev) => !prev);
+          }
+        }}
+        className="relative block cursor-pointer touch-none aspect-square w-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+      >
+        <canvas
+          ref={canvas}
+          width="576"
+          height="288"
+          style={
+            activeRealmConfig
+              ? {
+                  filter: `drop-shadow(0 0 14px ${activeRealmConfig.primaryColor}) drop-shadow(0 0 28px ${activeRealmConfig.secondaryColor}80)`,
+                }
+              : undefined
+          }
+          className="pointer-events-none absolute top-0 -left-1/2 h-full w-[200%] max-w-none transition-[filter] duration-300"
+        />
       </div>
-      {message && <div role="status" className="pointer-events-none absolute bottom-full left-1/2 w-48 rounded-2xl border border-amber-200/40 bg-slate-950/95 px-3 py-2 text-center text-xs text-amber-100"
-          style={{ transform: "translateX(calc(-50% + var(--bubble)))" }}>{message}</div>}
+      {open ? (
+        <GajaPanel
+          companion={companion}
+          memory={memory}
+          save={save}
+          perform={(reaction) => {
+            save({ bond: memory.bond + 1 });
+            greet.current(reaction === "Sleeping" ? "Sweet dreams..." : `${reaction}!`, reaction);
+          }}
+          onSelectRealm={(id) => {
+            save({ realm: id });
+            const p = powers[id];
+            if (p) {
+              const info = realmFor(id);
+              greet.current(`${info?.realmName ?? id.toUpperCase()} · ${p[0]}!`, p[1]);
+            } else {
+              greet.current("Classic Gaja!", "Home");
+            }
+          }}
+          close={() => setOpen(false)}
+          pause={() => {
+            save({ followSite: false });
+            setOpen(false);
+          }}
+          preview={() => greet.current("Ta-da!", "Trick")}
+          message={message}
+          status={status}
+          mood={memory.mode}
+          demo={demo}
+          stats={{
+            missions: companion.confirmed.length,
+            medals: ownResults.filter((r) => r.rank).length,
+            points: points ?? 0,
+            team: companion.team,
+          }}
+          realm={realm}
+          ceremony={ceremony}
+        />
+      ) : (
+        message && (
+          <div role="status" className="pointer-events-none absolute bottom-full left-1/2 w-48 rounded-2xl border border-amber-200/40 bg-slate-950/95 px-3 py-2 text-center text-xs text-amber-100"
+            style={{ transform: "translateX(calc(-50% + var(--bubble)))" }}>{message}</div>
+        )
+      )}
     </div>, document.body);
 }

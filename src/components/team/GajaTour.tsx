@@ -334,8 +334,12 @@ export function GajaTour({tour,signedIn,menuOpen,onExit}: {
         <span className="absolute -inset-1 rounded-[inherit] border border-amber-100 motion-safe:animate-pulse"/>
         <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-base text-amber-200 motion-safe:animate-bounce">▼</span>
       </div>}
-      <button onClick={onExit} className="pointer-events-auto fixed left-1/2 top-2 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white lg:bottom-8 lg:left-24 lg:top-auto lg:translate-x-0">
-        {last ? "Finish tour" : "Skip tour"}
+      <button
+        type="button"
+        onClick={onExit}
+        className="pointer-events-auto fixed top-20 left-1/2 z-[160] -translate-x-1/2 cursor-pointer rounded-full border-2 border-amber-300 bg-slate-950/95 px-5 py-2 text-xs font-bold tracking-wide text-amber-200 uppercase shadow-[0_0_24px_rgba(252,211,77,0.5),0_8px_24px_rgba(0,0,0,0.9)] transition hover:scale-105 hover:bg-amber-300 hover:text-slate-950"
+      >
+        {last ? "Finish tour" : "Skip tour ×"}
       </button>
       {playing || tour.hidden ? team && <button className={action+" pointer-events-auto fixed bottom-28 left-4"}
         onClick={()=>setPlaying(!playing)}>{playing ? "Pause story" : "Continue story"}</button> :
