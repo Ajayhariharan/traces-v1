@@ -151,22 +151,22 @@ export function LoginModal({
         />
 
         <div className="relative z-10 px-[21%] py-[18%] sm:px-[22%] sm:py-[17%]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/80">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#A1D0B5]/35 bg-[#071011]/80 sm:h-9 sm:w-9 sm:rounded-lg">
                 <ShieldCheck
-                  className={`h-4.5 w-4.5 ${
+                  className={`h-3.5 w-3.5 sm:h-4.5 sm:w-4.5 ${
                     mode === "admin" ? "text-[#D4B074]" : "text-[#6EE7B7]"
                   }`}
                 />
               </span>
-              <div>
-                <p className="font-mono-hud text-[9.5px] font-semibold tracking-wider text-[#D4B074] uppercase">
+              <div className="min-w-0">
+                <p className="font-mono-hud text-[7.5px] font-semibold tracking-wider text-[#D4B074] uppercase sm:text-[9.5px]">
                   {BRAND.name} {mode === "admin" ? "Admin" : "Portal"}
                 </p>
                 <h2
                   id="participant-access-title"
-                  className="font-display text-base font-bold text-[#F2ECE1] sm:text-lg"
+                  className="font-display text-[11px] font-bold whitespace-nowrap text-[#F2ECE1] sm:text-lg"
                 >
                   {mode === "admin" ? "Admin Sign In" : "Participant Sign In"}
                 </h2>
@@ -186,16 +186,16 @@ export function LoginModal({
           </div>
 
           {mode === "participant" ? (
-            <form onSubmit={handleSubmitParticipant} className="mt-4 space-y-3">
-              <div className="space-y-1.5">
+            <form onSubmit={handleSubmitParticipant} className="mt-2.5 space-y-2 sm:mt-4 sm:space-y-3">
+              <div className="space-y-1 sm:space-y-1.5">
                 <label
                   htmlFor="asm-pid"
-                  className="block text-[11.5px] font-semibold text-[#E2E8F0]"
+                  className="block text-[9.5px] font-semibold text-[#E2E8F0] sm:text-[11.5px]"
                 >
                   Participant ID
                 </label>
                 <div className="relative">
-                  <BadgeCheck className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6EE7B7]" />
+                  <BadgeCheck className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6EE7B7] sm:left-3 sm:h-4 sm:w-4" />
                   <input
                     id="asm-pid"
                     type="text"
@@ -204,20 +204,20 @@ export function LoginModal({
                     value={participantId}
                     onChange={(e) => setParticipantId(e.target.value)}
                     placeholder="e.g. TX00000"
-                    className="h-10 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-sm text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none"
+                    className="h-8 w-full rounded-md border border-[#A1D0B5]/35 bg-[#071011]/88 pr-2 pl-7.5 text-[11px] text-[#F2ECE1] placeholder:text-[10px] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none sm:h-10 sm:rounded-lg sm:pr-3 sm:pl-9 sm:text-sm sm:placeholder:text-sm"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1 sm:space-y-1.5">
                 <label
                   htmlFor="asm-secret"
-                  className="block text-[11.5px] font-semibold text-[#E2E8F0]"
+                  className="block text-[9.5px] font-semibold text-[#E2E8F0] sm:text-[11.5px]"
                 >
                   Date of Birth
                 </label>
                 <div className="relative">
-                  <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#D4B074]" />
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#D4B074] sm:left-3 sm:h-4 sm:w-4" />
                   <input
                     id="asm-secret"
                     type="text"
@@ -225,8 +225,8 @@ export function LoginModal({
                     autoComplete="bday"
                     value={secret}
                     onChange={(e) => setSecret(e.target.value)}
-                    placeholder="YYYY-MM-DD or DD/MM/YYYY"
-                    className="h-10 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-sm text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none"
+                    placeholder="YYYY-MM-DD / DD/MM/YYYY"
+                    className="h-8 w-full rounded-md border border-[#A1D0B5]/35 bg-[#071011]/88 pr-2 pl-7.5 text-[11px] text-[#F2ECE1] placeholder:text-[9px] placeholder:text-[#7f938a] focus:border-[#6EE7B7] focus:outline-none sm:h-10 sm:rounded-lg sm:pr-3 sm:pl-9 sm:text-sm sm:placeholder:text-sm"
                   />
                 </div>
               </div>
@@ -234,9 +234,9 @@ export function LoginModal({
               {error ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-amber-400/45 bg-amber-900/35 px-3 py-2 text-xs font-medium text-amber-200"
+                  className="flex items-start gap-1.5 rounded-md border border-amber-400/45 bg-amber-900/35 px-2 py-1.5 text-[10px] font-medium text-amber-200 sm:gap-2 sm:rounded-lg sm:px-3 sm:py-2 sm:text-xs"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                   <span>{error}</span>
                 </div>
               ) : null}
@@ -244,9 +244,9 @@ export function LoginModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="glow-btn-assemble mt-1 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg text-xs font-semibold tracking-wider uppercase disabled:opacity-60"
+                className="glow-btn-assemble mt-1 flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-[10px] font-semibold tracking-wider uppercase disabled:opacity-60 sm:h-10 sm:gap-2 sm:rounded-lg sm:text-xs"
               >
-                <LogIn className="h-4 w-4" />
+                <LogIn className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 <span>{loading ? "Signing In..." : "Sign In"}</span>
               </button>
             </form>

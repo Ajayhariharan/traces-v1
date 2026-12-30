@@ -359,8 +359,8 @@ export function OdinforceIntro({ onComplete }: OdinforceIntroProps) {
           launching={isLocked}
         />
 
-        {/* Contact Shadow beneath the resting hammer */}
-        <div ref={shadowRef} className="worthiness-hammer-shadow" aria-hidden="true" />
+        {/* Contact Shadow beneath the resting hammer (hidden on mobile) */}
+        <div ref={shadowRef} className="worthiness-hammer-shadow hidden md:block" aria-hidden="true" />
 
         {/* Independent Photorealistic Mjölnir (reuses exact homepage render!) */}
         <div ref={hammerRef} className="worthiness-hammer-anchor" aria-hidden="true">

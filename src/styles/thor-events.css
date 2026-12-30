@@ -157,6 +157,12 @@
   gap: 0.45rem;
 }
 
+@media (max-width: 639px) {
+  .thor-events__tabs {
+    display: none;
+  }
+}
+
 .thor-events__tab {
   display: inline-flex;
   align-items: center;

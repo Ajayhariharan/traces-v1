@@ -166,7 +166,7 @@ export function CartPage({
         <section className="relative drop-shadow-[0_18px_36px_rgba(0,0,0,0.82)]">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 origin-center scale-x-[1.09] scale-y-[1.14]"
+            className="pointer-events-none absolute inset-0 origin-center scale-x-[1.05] scale-y-[1.06] sm:scale-x-[1.09] sm:scale-y-[1.14]"
           >
             <img
               src="/brand/cart-tablet.png"
@@ -184,36 +184,37 @@ export function CartPage({
               }}
             />
           </div>
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-8 py-5 sm:px-12 sm:py-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#5e4226]/45 bg-[#1b140d]/85 text-[#F1D38D] shadow-md">
-                <ShoppingBag className="h-5 w-5" />
+          <div className="relative z-10 flex flex-col gap-2.5 px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:px-12 sm:py-6">
+            <div className="flex flex-nowrap items-center gap-2.5 sm:gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#5e4226]/45 bg-[#1b140d]/85 text-[#F1D38D] shadow-md sm:h-11 sm:w-11">
+                <ShoppingBag className="h-4 w-4 sm:h-5 sm:w-5" />
               </span>
-              <div>
-                <p className="font-mono-hud text-[10px] font-extrabold tracking-[0.18em] text-[#0b4f40] uppercase">
+              <div className="min-w-0">
+                <p className="font-mono-hud text-[9px] font-extrabold tracking-[0.16em] text-[#0b4f40] uppercase sm:text-[10px] sm:tracking-[0.18em]">
                   Personal Schedule Cart
                 </p>
-                <p className="font-display text-lg font-extrabold text-[#1a120b] sm:text-xl">
+                <p className="font-display text-base font-extrabold whitespace-nowrap text-[#1a120b] sm:text-xl">
                   {missions.length} {missions.length === 1 ? "Mission" : "Missions"} Selected
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg border border-[#5e4226]/45 bg-[#1a120b]/82 px-3 py-1.5 font-mono-hud text-xs font-bold text-[#BFF0D5]">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="shrink-0 whitespace-nowrap rounded-lg border border-[#5e4226]/45 bg-[#1a120b]/82 px-2 py-1 font-mono-hud text-[10px] font-bold text-[#BFF0D5] sm:px-3 sm:py-1.5 sm:text-xs">
                 Day 1: {day1Count}
               </span>
-              <span className="rounded-lg border border-[#5e4226]/45 bg-[#1a120b]/82 px-3 py-1.5 font-mono-hud text-xs font-bold text-[#F1D38D]">
+              <span className="shrink-0 whitespace-nowrap rounded-lg border border-[#5e4226]/45 bg-[#1a120b]/82 px-2 py-1 font-mono-hud text-[10px] font-bold text-[#F1D38D] sm:px-3 sm:py-1.5 sm:text-xs">
                 Day 2: {day2Count}
               </span>
+              <span aria-hidden="true" className="h-0 basis-full sm:hidden" />
               {canEditAny ? (
                 <button
                   type="button"
                   onClick={() => onNavigatePage("events")}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#08382e] bg-[#0b4f40] px-4 text-xs font-bold text-[#f7efe6] shadow-md transition hover:bg-[#0f6b56]"
+                  className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-[#08382e] bg-[#0b4f40] px-2.5 text-[10px] font-bold text-[#f7efe6] shadow-md transition hover:bg-[#0f6b56] sm:h-9 sm:gap-1.5 sm:px-4 sm:text-xs"
                 >
                   <span>Add Missions</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                 </button>
               ) : null}
               {soloCount > 0 || isSoloLocked ? (
@@ -223,7 +224,7 @@ export function CartPage({
                   onClick={() => {
                     if (!isSoloLocked) setConfirmMode("solo");
                   }}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold shadow-md transition ${
+                  className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 text-[10px] font-bold shadow-md transition sm:h-9 sm:gap-1.5 sm:px-3.5 sm:text-xs ${
                     isSoloLocked
                       ? "cursor-not-allowed border-[#0b4f40] bg-[#16382f] text-[#A7F3D0]"
                       : "cursor-pointer border-[#5e4226] bg-[#1b140d] text-[#FFD166] hover:bg-[#2a2015]"

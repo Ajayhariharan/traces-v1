@@ -12,18 +12,18 @@ gsap.registerPlugin(ScrollTrigger);
 
 function SectionHeading({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
-    <div data-team-heading className="mb-8 flex flex-col items-center text-center">
+    <div data-team-heading className="mb-3 flex flex-col items-center text-center sm:mb-8">
       {subtitle ? (
-        <span className="font-mono-hud text-[10px] font-semibold tracking-[0.26em] text-[#6EE7B7] uppercase">
+        <span className="font-mono-hud text-[9px] font-semibold tracking-[0.22em] text-[#6EE7B7] uppercase sm:text-[10px] sm:tracking-[0.26em]">
           {subtitle}
         </span>
       ) : null}
-      <h2 className="mt-1 font-display text-2xl font-bold tracking-[0.12em] text-[#F2ECE1] uppercase drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)] sm:text-3xl">
+      <h2 className="mt-0.5 font-display text-lg font-bold tracking-[0.1em] text-[#F2ECE1] uppercase drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)] sm:mt-1 sm:text-3xl sm:tracking-[0.12em]">
         {title}
       </h2>
-      <div aria-hidden="true" className="mt-3 flex w-full max-w-xs items-center gap-3">
+      <div aria-hidden="true" className="mt-1.5 flex w-full max-w-[200px] items-center gap-2 sm:mt-3 sm:max-w-xs sm:gap-3">
         <div className="h-px flex-1 bg-gradient-to-r from-transparent to-[#D4B074]/75" />
-        <span className="text-xs text-[#D4B074]">✦ ✶ ✦</span>
+        <span className="text-[10px] text-[#D4B074] sm:text-xs">✦ ✶ ✦</span>
         <div className="h-px flex-1 bg-gradient-to-l from-transparent to-[#D4B074]/75" />
       </div>
     </div>
@@ -138,7 +138,7 @@ export function TeamPage() {
           )
           .set(principalLayerRef.current, { autoAlpha: 0 }, 1.77)
 
-          // Dean & Associate Dean: emerge -> hold -> zoom past viewer
+          // Dean & Associate Dean: emerge -> hold -> split left/right on mobile (zoom past on desktop)
           .set(deansLayerRef.current, { autoAlpha: 1 }, 0.55)
           .to(deansLayerRef.current, { opacity: 1, duration: 0.75, ease: "power1.inOut" }, 0.55)
           .to(
@@ -146,15 +146,37 @@ export function TeamPage() {
             { scale: 1, duration: 1.4, ease: "power2.out", force3D: true },
             0.55
           )
-          .to({}, { duration: 0.55 }, 1.95)
-          .to(
+          .to({}, { duration: 0.55 }, 1.95);
+
+        if (typeof window !== "undefined" && window.innerWidth < 640) {
+          const deanCards = Array.from(
+            deansLayerRef.current.querySelectorAll<HTMLElement>("[data-pair-card]")
+          );
+          const deanHeading = deansLayerRef.current.querySelector<HTMLElement>("[data-team-heading]");
+          const splitX = Math.max(260, window.innerWidth * 0.9);
+          if (deanHeading) {
+            leadTl.to(deanHeading, { y: -36, opacity: 0, duration: 0.9, ease: "power2.in" }, 2.5);
+          }
+          deanCards.forEach((card, i) => {
+            const dir = i === 0 ? -1 : 1;
+            leadTl.to(
+              card,
+              { x: dir * splitX, rotate: dir * 8, opacity: 0, duration: 1.2, ease: "power2.in", force3D: true },
+              2.5
+            );
+          });
+        } else {
+          leadTl.to(
             deansLayerRef.current,
             { scale: 12, duration: 1.25, ease: "power3.in", force3D: true },
             2.5
-          )
+          );
+        }
+
+        leadTl
           .set(deansLayerRef.current, { autoAlpha: 0 }, 3.77)
 
-          // Faculty Coordinators: emerge -> hold -> zoom past viewer
+          // Faculty Coordinators: emerge -> hold -> split left/right on mobile (zoom past on desktop)
           .set(facultyLayerRef.current, { autoAlpha: 1 }, 2.55)
           .to(facultyLayerRef.current, { opacity: 1, duration: 0.75, ease: "power1.inOut" }, 2.55)
           .to(
@@ -162,12 +184,34 @@ export function TeamPage() {
             { scale: 1, duration: 1.4, ease: "power2.out", force3D: true },
             2.55
           )
-          .to({}, { duration: 0.55 }, 3.95)
-          .to(
+          .to({}, { duration: 0.55 }, 3.95);
+
+        if (typeof window !== "undefined" && window.innerWidth < 640) {
+          const facCards = Array.from(
+            facultyLayerRef.current.querySelectorAll<HTMLElement>("[data-pair-card]")
+          );
+          const facHeading = facultyLayerRef.current.querySelector<HTMLElement>("[data-team-heading]");
+          const splitX = Math.max(260, window.innerWidth * 0.9);
+          if (facHeading) {
+            leadTl.to(facHeading, { y: -36, opacity: 0, duration: 0.9, ease: "power2.in" }, 4.5);
+          }
+          facCards.forEach((card, i) => {
+            const dir = i === 0 ? -1 : 1;
+            leadTl.to(
+              card,
+              { x: dir * splitX, rotate: dir * 8, opacity: 0, duration: 1.2, ease: "power2.in", force3D: true },
+              4.5
+            );
+          });
+        } else {
+          leadTl.to(
             facultyLayerRef.current,
             { scale: 12, duration: 1.25, ease: "power3.in", force3D: true },
             4.5
-          )
+          );
+        }
+
+        leadTl
           .set(facultyLayerRef.current, { autoAlpha: 0 }, 5.77)
 
           // Student Coordinators: emerge -> hold (then scroll continues into Web Devs)
@@ -415,23 +459,25 @@ export function TeamPage() {
           {/* Layer 1: Principal */}
           <div
             ref={principalLayerRef}
-            className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+            className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center px-4 pt-16 pb-20 sm:px-8 sm:pt-0 sm:pb-0 motion-reduce:relative motion-reduce:min-h-dvh"
           >
             <SectionHeading title="Principal" />
-            <div className="mx-auto flex w-full max-w-md items-center justify-center">
+            <div className="mx-auto flex w-full max-w-[240px] items-center justify-center sm:max-w-md">
               {principalEntry ? <CleanTeamCard member={principalEntry} /> : null}
             </div>
           </div>
 
-          {/* Layer 2: Dean & Associate Dean (placeholders ready for photos) */}
+          {/* Layer 2: Dean & Associate Dean */}
           <div
             ref={deansLayerRef}
-            className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+            className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-3 pt-16 pb-20 sm:px-8 sm:pt-0 sm:pb-0 motion-reduce:relative motion-reduce:min-h-dvh"
           >
             <SectionHeading title="Dean & Associate Dean" />
-            <div className="mx-auto grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 sm:gap-20">
+            <div className="mx-auto grid w-full max-w-4xl grid-cols-2 justify-items-center gap-3 sm:gap-20">
               {deanEntries.map((member) => (
-                <CleanTeamCard key={member.id} member={member} />
+                <div key={member.id} data-pair-card className="w-full max-w-[180px] will-change-transform sm:max-w-[300px]">
+                  <CleanTeamCard member={member} compact />
+                </div>
               ))}
             </div>
           </div>
@@ -440,12 +486,14 @@ export function TeamPage() {
           <div
             ref={facultyLayerRef}
             data-tour-chapter="3"
-            className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+            className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-3 pt-16 pb-20 sm:px-8 sm:pt-0 sm:pb-0 motion-reduce:relative motion-reduce:min-h-dvh"
           >
             <SectionHeading title="Faculty Coordinators" />
-            <div className="mx-auto grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 sm:gap-20">
+            <div className="mx-auto grid w-full max-w-4xl grid-cols-2 justify-items-center gap-3 sm:gap-20">
               {facultyCoords.map((member) => (
-                <CleanTeamCard key={member.id} member={member} />
+                <div key={member.id} data-pair-card className="w-full max-w-[180px] will-change-transform sm:max-w-[300px]">
+                  <CleanTeamCard member={member} compact />
+                </div>
               ))}
             </div>
           </div>
@@ -454,10 +502,10 @@ export function TeamPage() {
           <div
             ref={studentLayerRef}
             data-tour-chapter="2"
-            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-4 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-3 pt-20 pb-20 sm:px-8 sm:pt-0 sm:pb-0 motion-reduce:relative motion-reduce:min-h-dvh"
           >
             <SectionHeading title="Student Coordinators" subtitle="Students in Charge" />
-            <div className="mx-auto flex w-full max-w-6xl flex-nowrap items-start justify-center gap-2.5 sm:gap-6">
+            <div className="mx-auto grid w-full max-w-6xl grid-cols-2 justify-items-center gap-x-3 gap-y-2 sm:flex sm:flex-nowrap sm:items-start sm:justify-center sm:gap-6">
               {studentCoords.map((member, idx) => (
                 <div
                   key={member.id}
@@ -468,11 +516,11 @@ export function TeamPage() {
                   }
                   className={
                     studentCoords.length >= 4
-                      ? "w-[calc((100%-2.25rem)/4)] min-w-0 max-w-[215px]"
-                      : "w-[calc((100%-1.5rem)/3)] min-w-0 max-w-[240px]"
+                      ? "w-full max-w-[106px] sm:w-[calc((100%-2.25rem)/4)] sm:min-w-0 sm:max-w-[215px]"
+                      : "w-full max-w-[130px] sm:w-[calc((100%-1.5rem)/3)] sm:min-w-0 sm:max-w-[240px]"
                   }
                 >
-                  <CleanTeamCard member={member} compact={studentCoords.length >= 3} />
+                  <CleanTeamCard member={member} compact />
                 </div>
               ))}
             </div>
@@ -663,12 +711,14 @@ export function TeamPage() {
             const count = group.members.length;
             const cardSizeClass =
               count >= 5
-                ? "w-[calc((100%-2.5rem)/5)] min-w-0 max-w-[165px]"
+                ? "w-full max-w-[102px] sm:w-[calc((100%-2.5rem)/5)] sm:min-w-0 sm:max-w-[165px]"
                 : count === 4
-                  ? "w-[calc((100%-2.25rem)/4)] min-w-0 max-w-[205px]"
+                  ? "w-full max-w-[122px] sm:w-[calc((100%-2.25rem)/4)] sm:min-w-0 sm:max-w-[205px]"
                   : count === 3
-                    ? "w-[calc((100%-1.5rem)/3)] min-w-0 max-w-[240px]"
-                    : "w-[220px] sm:w-[275px]";
+                    ? "w-[calc((100%-1rem)/3)] min-w-0 max-w-[115px] sm:max-w-[240px]"
+                    : count === 2
+                      ? "w-[calc((100%-0.75rem)/2)] max-w-[148px] sm:w-[275px] sm:max-w-[275px]"
+                      : "w-[180px] sm:w-[275px]";
 
             return (
               <div
@@ -678,20 +728,28 @@ export function TeamPage() {
                 }}
                 data-tour-chapter={idx === eventGroups.length - 1 ? "4" : undefined}
                 style={{ zIndex: Math.max(1, 18 - idx) }}
-                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 pb-16 sm:px-8 motion-reduce:relative motion-reduce:min-h-dvh"
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 pt-16 pb-20 sm:px-8 sm:pt-0 sm:pb-16 motion-reduce:relative motion-reduce:min-h-dvh"
               >
                 <SectionHeading
                   title={group.title}
                   subtitle={`${group.club} · Event Coordinators`}
                 />
-                <div className="mx-auto flex w-full max-w-6xl flex-nowrap items-start justify-center gap-2.5 sm:gap-5">
+                <div
+                  className={
+                    count >= 5
+                      ? "mx-auto grid w-full max-w-6xl grid-cols-3 justify-items-center gap-x-2 gap-y-2.5 sm:flex sm:flex-nowrap sm:items-start sm:justify-center sm:gap-5"
+                      : count === 4
+                        ? "mx-auto grid w-full max-w-6xl grid-cols-2 justify-items-center gap-x-3 gap-y-2.5 sm:flex sm:flex-nowrap sm:items-start sm:justify-center sm:gap-5"
+                        : "mx-auto flex w-full max-w-6xl flex-nowrap items-start justify-center gap-2.5 sm:gap-5"
+                  }
+                >
                   {group.members.map((member) => (
                     <div
                       key={member.id}
                       data-coord-card
                       className={`${cardSizeClass} shrink-0 will-change-transform`}
                     >
-                      <CleanTeamCard member={member} compact={count >= 3} />
+                      <CleanTeamCard member={member} compact={count >= 2} />
                     </div>
                   ))}
                 </div>

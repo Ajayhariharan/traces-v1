@@ -23,13 +23,13 @@ export function AsgardTitleOverlay({
           refsObj.current.assembledWrap = el;
         }}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-[5.5%] flex items-center justify-center will-change-transform"
+        className="pointer-events-none absolute inset-x-0 top-[17%] flex items-center justify-center px-3 will-change-transform sm:top-[10%] md:top-[5.5%]"
         style={{ opacity: 0 }}
       >
         <div className="relative inline-block">
           <div
             className="asgard-gold-text text-center whitespace-nowrap"
-            style={{ fontSize: "clamp(1.38rem, 5.4vw, 5.6rem)" }}
+            style={{ fontSize: "clamp(2.05rem, 9.2vw, 5.6rem)" }}
           >
             IT&apos;S TCE FEST
           </div>
@@ -38,7 +38,7 @@ export function AsgardTitleOverlay({
               refsObj.current.shineOverlay = el;
             }}
             className="asgard-shine-text pointer-events-none absolute inset-0 text-center whitespace-nowrap"
-            style={{ fontSize: "clamp(1.38rem, 5.4vw, 5.6rem)" }}
+            style={{ fontSize: "clamp(2.05rem, 9.2vw, 5.6rem)" }}
           >
             IT&apos;S TCE FEST
           </div>

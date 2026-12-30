@@ -28,8 +28,11 @@ export function Navbar({
   return (
     <>
     <header
-      style={{ backgroundColor: "transparent" }}
-      className={`safe-top-pad fixed inset-x-0 top-0 w-full ${sidebarOpen ? "z-[60]" : "z-40"}`}
+      className={`safe-top-pad fixed inset-x-0 top-0 w-full ${
+        pageTitle
+          ? "border-b border-white/10 bg-[#060c0e]/68 backdrop-blur-md sm:border-b-0 sm:bg-transparent sm:backdrop-blur-none"
+          : "bg-transparent"
+      } ${sidebarOpen ? "z-[60]" : "z-40"}`}
     >
       <div className="flex h-16 w-full items-center justify-between gap-3 px-4 sm:h-20 sm:px-6">
         {/* Top-Left Fixed: TRACES Triangle Logo + Current Page Title */}
@@ -61,7 +64,13 @@ export function Navbar({
                     "linear-gradient(180deg, #fff1ba 0%, #ffd166 55%, #b98b3d 100%)",
                   filter: "drop-shadow(0 3px 12px rgba(0, 0, 0, 0.8))",
                 }}
-                className="max-w-[54vw] bg-clip-text text-sm leading-tight font-black tracking-[0.09em] text-transparent uppercase sm:max-w-none sm:text-2xl sm:tracking-[0.12em] lg:text-[1.75rem]"
+                className={`truncate whitespace-nowrap bg-clip-text leading-tight font-black text-transparent uppercase sm:text-2xl sm:tracking-[0.12em] lg:text-[1.75rem] ${
+                  pageTitle.length > 18
+                    ? "text-[9.5px] tracking-[0.03em]"
+                    : pageTitle.length > 12
+                      ? "text-[11px] tracking-[0.05em]"
+                      : "text-[13px] tracking-[0.08em]"
+                }`}
               >
                 {pageTitle}
               </span>
@@ -79,10 +88,10 @@ export function Navbar({
               style={{
                 background: "linear-gradient(180deg, rgba(139, 38, 53, 0.9) 0%, rgba(74, 16, 25, 0.95) 100%)",
               }}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4B074]/55 px-3.5 font-mono-hud text-[11px] font-bold tracking-wider text-[#FFE4E6] uppercase shadow-[0_0_16px_rgba(139,38,53,0.45)] backdrop-blur-sm transition hover:border-[#FFD166] hover:brightness-110"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/55 p-0 font-mono-hud text-[11px] font-bold tracking-wider text-[#FFE4E6] uppercase shadow-[0_0_16px_rgba(139,38,53,0.45)] backdrop-blur-sm transition hover:border-[#FFD166] hover:brightness-110 sm:h-9 sm:w-auto sm:gap-1.5 sm:rounded-lg sm:px-3.5"
             >
               <LogOut className="h-3.5 w-3.5 text-[#FFD166]" />
-              <span>Logout</span>
+              <span className="hidden sm:inline">Logout</span>
             </button>
           ) : null}
 

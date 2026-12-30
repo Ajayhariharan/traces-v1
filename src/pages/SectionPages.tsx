@@ -499,7 +499,7 @@ export function EventsPage({
 
       <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col gap-2.5 px-3 sm:px-5 lg:px-7">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="thor-events__tabs" role="tablist" aria-label="Competition clusters">
+          <div className="thor-events__tabs hidden sm:flex" role="tablist" aria-label="Competition clusters">
             <button
               type="button"
               role="tab"
@@ -550,18 +550,18 @@ export function EventsPage({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search mission, club, venue..."
               aria-label="Search missions"
-              className="thor-events__search"
+              className="thor-events__search !py-2 !text-xs sm:!py-2.5 sm:!text-sm"
             />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto sm:flex-wrap sm:gap-1.5 sm:overflow-visible">
             {(["all", 1, 2] as const).map((day) => (
               <button
                 key={String(day)}
                 type="button"
                 onClick={() => setSelectedDay(day)}
-                className={`thor-events__chip cursor-pointer ${
+                className={`thor-events__chip shrink-0 cursor-pointer whitespace-nowrap !px-2 !py-1 !text-[10px] sm:!px-3 sm:!py-1.5 sm:!text-xs ${
                   selectedDay === day ? "thor-events__chip--active-day" : ""
                 }`}
               >
@@ -573,7 +573,7 @@ export function EventsPage({
                 key={mode}
                 type="button"
                 onClick={() => setSelectedMode(mode)}
-                className={`thor-events__chip cursor-pointer ${
+                className={`thor-events__chip shrink-0 cursor-pointer whitespace-nowrap !px-2 !py-1 !text-[10px] sm:!px-3 sm:!py-1.5 sm:!text-xs ${
                   selectedMode === mode ? "thor-events__chip--active-mode" : ""
                 }`}
               >

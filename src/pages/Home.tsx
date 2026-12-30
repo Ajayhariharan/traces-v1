@@ -175,6 +175,8 @@ export function Home({
   // THE FORGING OF TCE refs (replaces obsolete temple doors, shares buildingBgRef & asgardCamRef)
   const forgingRevealRef = useRef<HTMLDivElement | null>(null);
   const forgingGroundExtRef = useRef<HTMLDivElement | null>(null);
+  const forgingGroundDimRef = useRef<HTMLDivElement | null>(null);
+  const forgingSkyExtRef = useRef<HTMLDivElement | null>(null);
   const forgingSvgRef = useRef<SVGSVGElement | null>(null);
   const forgingFrontierRef = useRef<HTMLDivElement | null>(null);
   const forgingCaptionRef = useRef<HTMLDivElement | null>(null);
@@ -369,9 +371,10 @@ export function Home({
       gsap.set(asgardCamRef.current, { scale: 1, yPercent: 0, transformOrigin: "50% 30%" });
       gsap.set(asgardDimRef.current, { opacity: 0 });
       gsap.set(tceBottomFocusRef.current, { opacity: 0 });
+      gsap.set(forgingGroundDimRef.current, { opacity: 0 });
       gsap.set(tceDomeEmphasisRef.current, { opacity: 0 });
       gsap.set(asgardSkyBlendRef.current, { opacity: 0 });
-      gsap.set([forgingRevealRef.current, forgingGroundExtRef.current], {
+      gsap.set([forgingRevealRef.current, forgingGroundExtRef.current, forgingSkyExtRef.current], {
         clipPath: "inset(0 0 0 100%)",
       });
       gsap.set(forgingSvgRef.current, { clipPath: "inset(0 0% 0 0)", opacity: 0 });
@@ -649,7 +652,7 @@ export function Home({
           0.65
         )
         .to(
-          [forgingRevealRef.current, forgingGroundExtRef.current],
+          [forgingRevealRef.current, forgingGroundExtRef.current, forgingSkyExtRef.current],
           { clipPath: "inset(0 0 0 0%)", duration: 0.25, ease: "power1.inOut" },
           0.65
         )
@@ -688,14 +691,14 @@ export function Home({
 
       // 0.00 -> 0.20: Full TCE Building Appreciation Hold (100% natural lighting, zero overlays, scale 1)
       ascensionTimeline
-        .set(tceBottomFocusRef.current, { opacity: 0 }, 0)
+        .set([tceBottomFocusRef.current, forgingGroundDimRef.current], { opacity: 0 }, 0)
         .set(tceDomeEmphasisRef.current, { opacity: 0 }, 0)
         .set(asgardDimRef.current, { opacity: 0 }, 0)
         .to({}, { duration: 0.20 }, 0)
 
         // 0.20 -> 0.42: Cinematic Dome Focus begins — lower building gradually darkens, subtle camera push towards dome
         .to(
-          tceBottomFocusRef.current,
+          [tceBottomFocusRef.current, forgingGroundDimRef.current],
           { opacity: 0.55, duration: 0.22, ease: "sine.inOut" },
           "domeFocusStart"
         )
@@ -722,7 +725,7 @@ export function Home({
 
         // 0.42 -> 0.86: Lower building reaches full cinematic shadow while camera subtly settles towards dome & opens sky
         .to(
-          tceBottomFocusRef.current,
+          [tceBottomFocusRef.current, forgingGroundDimRef.current],
           { opacity: 1, duration: 0.44, ease: "sine.inOut" },
           "titleRiseStart"
         )
@@ -933,41 +936,41 @@ export function Home({
           <span aria-hidden="true" className="bifrost-corner bifrost-corner--bl" />
           <span aria-hidden="true" className="bifrost-corner bifrost-corner--br" />
 
-          <div className="relative z-10 flex flex-col items-center px-4 py-6 sm:px-8 sm:py-8 md:px-10 md:py-9">
+          <div className="relative z-10 flex flex-col items-center px-5 py-8 sm:px-8 sm:py-8 md:px-10 md:py-9">
             {/* TCE Banner + Circular Shrishti Emblem above TRACES'27 heading */}
-            <div className="mb-4 flex flex-wrap items-center justify-center gap-3 sm:mb-5 sm:gap-4">
-              <div className="bifrost-logo-plate px-3 py-1.5 sm:px-4 sm:py-2">
+            <div className="mb-5 flex flex-wrap items-center justify-center gap-3.5 sm:mb-5 sm:gap-4">
+              <div className="bifrost-logo-plate px-3.5 py-2 sm:px-4 sm:py-2">
                 <img
                   src="/brand/tce-top-banner.png"
                   alt="Thiagarajar College of Engineering, Madurai — NAAC A++, NIRF, IIC"
-                  className="h-8 w-auto object-contain sm:h-10 md:h-12"
+                  className="h-10 w-auto object-contain sm:h-10 md:h-12"
                 />
               </div>
               <img
                 src="/brand/shrishti-logo.png"
                 alt="Shrishti Cultural Association"
-                className="h-12 w-12 shrink-0 rounded-full object-contain shadow-[0_8px_24px_rgba(0,0,0,0.65)] ring-2 ring-[#FFD580]/60 sm:h-14 sm:w-14 md:h-16 md:w-16"
+                className="h-14 w-14 shrink-0 rounded-full object-contain shadow-[0_8px_24px_rgba(0,0,0,0.65)] ring-2 ring-[#FFD580]/60 sm:h-14 sm:w-14 md:h-16 md:w-16"
               />
             </div>
 
-            <h1 className="bifrost-title font-display text-lg font-extrabold tracking-wide sm:text-xl md:text-[1.35rem] md:whitespace-nowrap lg:text-[1.75rem] xl:text-[2.1rem]">
+            <h1 className="bifrost-title font-display text-xl font-extrabold tracking-wide sm:text-xl md:text-[1.35rem] md:whitespace-nowrap lg:text-[1.75rem] xl:text-[2.1rem]">
               {BRAND.name} — {siteConfig.descriptor}
             </h1>
-            <p className="mt-2.5 max-w-3xl text-[11.5px] leading-relaxed text-[#A1B4C5] sm:text-xs md:text-[13px] lg:text-[14px] xl:text-[15px]">
+            <p className="mt-3 max-w-3xl text-[13px] leading-relaxed text-[#A1B4C5] sm:mt-2.5 sm:text-xs md:text-[13px] lg:text-[14px] xl:text-[15px]">
               <span className="font-semibold text-[#FFD580]">Organised by Shrishti Cultural Association</span> · {siteConfig.subtitle} · {siteConfig.tagline}.
             </p>
 
             {/* Key Details */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium sm:mt-5 sm:gap-2.5 sm:text-xs">
-              <span className="bifrost-chip px-3.5 py-1.5 sm:px-4 sm:py-2">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[12px] font-medium sm:mt-5 sm:gap-2.5 sm:text-xs">
+              <span className="bifrost-chip px-4 py-2 sm:px-4 sm:py-2">
                 <Calendar className="h-3.5 w-3.5 text-[#00E5FF]" />
                 {siteConfig.dates.display}
               </span>
-              <span className="bifrost-chip px-3.5 py-1.5 sm:px-4 sm:py-2">
+              <span className="bifrost-chip px-4 py-2 sm:px-4 sm:py-2">
                 <MapPin className="h-3.5 w-3.5 text-[#39FFD1]" />
                 {siteConfig.venueFull}
               </span>
-              <span className="bifrost-chip bifrost-chip--gold px-3.5 py-1.5 font-semibold sm:px-4 sm:py-2">
+              <span className="bifrost-chip bifrost-chip--gold px-4 py-2 font-semibold sm:px-4 sm:py-2">
                 {REGISTRATION_FEE_DISPLAY} · All Events
               </span>
             </div>
@@ -1027,7 +1030,7 @@ export function Home({
       {/* Primary Actions (exact same href, onClick handlers, labels & conditional states) */}
       <div
         ref={sec2ActionsRef}
-        className="mt-5 flex flex-wrap items-center justify-center gap-2.5 will-change-transform sm:mt-7 sm:gap-3"
+        className="mt-5 flex w-full flex-nowrap items-center justify-center gap-1.5 will-change-transform sm:mt-7 sm:w-auto sm:flex-wrap sm:gap-3"
       >
         <a
           href={siteConfig.urls.registration}
@@ -1035,12 +1038,12 @@ export function Home({
           rel="noopener noreferrer"
           className={
             useBifrost
-              ? "bifrost-btn-primary inline-flex h-11 items-center gap-2 px-6 text-xs font-semibold sm:text-sm"
-              : "temple-btn-primary inline-flex h-11 items-center gap-2 rounded-lg px-6 text-xs font-semibold text-white sm:text-sm"
+              ? "bifrost-btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1 whitespace-nowrap px-2 text-[10px] font-semibold sm:h-11 sm:flex-initial sm:gap-2 sm:px-6 sm:text-sm"
+              : "temple-btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg whitespace-nowrap px-2 text-[10px] font-semibold text-white sm:h-11 sm:flex-initial sm:gap-2 sm:px-6 sm:text-sm"
           }
         >
           <span>Register Now</span>
-          <ExternalLink className="h-3.5 w-3.5" />
+          <ExternalLink className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
         </a>
 
         <button
@@ -1048,11 +1051,11 @@ export function Home({
           onClick={onOpenLogin}
           className={
             useBifrost
-              ? "bifrost-btn-secondary inline-flex h-11 cursor-pointer items-center gap-2 px-5 text-xs font-semibold sm:text-sm"
-              : "inline-flex h-11 items-center gap-2 rounded-lg border border-[#A1D0B5]/28 bg-[#0E191B]/88 px-5 text-xs font-semibold text-white transition-colors hover:border-[#6EE7B7] sm:backdrop-blur-sm sm:text-sm"
+              ? "bifrost-btn-secondary inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-2 text-[10px] font-semibold sm:h-11 sm:flex-initial sm:gap-2 sm:px-5 sm:text-sm"
+              : "inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-[#A1D0B5]/28 bg-[#0E191B]/88 whitespace-nowrap px-2 text-[10px] font-semibold text-white transition-colors hover:border-[#6EE7B7] sm:h-11 sm:flex-initial sm:gap-2 sm:px-5 sm:backdrop-blur-sm sm:text-sm"
           }
         >
-          <LogIn className={`h-4 w-4 ${useBifrost ? "text-[#39FFD1]" : "text-[#6EE7B7]"}`} />
+          <LogIn className={`h-3 w-3 shrink-0 sm:h-4 sm:w-4 ${useBifrost ? "text-[#39FFD1]" : "text-[#6EE7B7]"}`} />
           <span>{participant ? `Profile (${participant.participantId})` : "Participant Login"}</span>
         </button>
 
@@ -1061,12 +1064,12 @@ export function Home({
           onClick={() => onNavigatePage("events")}
           className={
             useBifrost
-              ? "bifrost-btn-secondary inline-flex h-11 cursor-pointer items-center gap-2 px-5 text-xs font-semibold text-[#EAFBFF] sm:text-sm"
-              : "inline-flex h-11 items-center gap-2 rounded-lg border border-[#6EE7B7]/45 bg-[#101E20]/82 px-5 text-xs font-semibold text-[#BFF0D5] transition-colors hover:bg-[#6EE7B7]/12 sm:backdrop-blur-sm sm:text-sm"
+              ? "bifrost-btn-secondary inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-2 text-[10px] font-semibold text-[#EAFBFF] sm:h-11 sm:flex-initial sm:gap-2 sm:px-5 sm:text-sm"
+              : "inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-[#6EE7B7]/45 bg-[#101E20]/82 whitespace-nowrap px-2 text-[10px] font-semibold text-[#BFF0D5] transition-colors hover:bg-[#6EE7B7]/12 sm:h-11 sm:flex-initial sm:gap-2 sm:px-5 sm:backdrop-blur-sm sm:text-sm"
           }
         >
           <span>Explore Events</span>
-          <ArrowRight className="h-4 w-4" />
+          <ArrowRight className="h-3 w-3 shrink-0 sm:h-4 sm:w-4" />
         </button>
       </div>
 
@@ -1179,11 +1182,10 @@ export function Home({
           <div
             ref={awakeningTitleRef}
             style={{
-              bottom: "45.8%",
               width: "min(64%, 92vw)",
               filter: "brightness(0.86) saturate(0.92) contrast(1.02)",
             }}
-            className="absolute left-1/2 z-10 -translate-x-1/2 will-change-transform"
+            className="absolute bottom-[51%] left-1/2 z-10 -translate-x-1/2 will-change-transform sm:bottom-[45.8%]"
           >
             <TracesLogoAssembly fillContainer />
           </div>
@@ -1268,7 +1270,7 @@ export function Home({
         <div
           ref={sec1DateRef}
           aria-label="Festival dates: Jan 23 - 24"
-          className="pointer-events-none absolute right-2 bottom-[25%] z-[35] flex items-center select-none sm:right-8 sm:bottom-[23%]"
+          className="pointer-events-none absolute right-1 bottom-[24%] z-[35] flex origin-right scale-[0.72] items-center select-none sm:right-8 sm:bottom-[23%] sm:scale-100"
         >
           <div className="relative flex items-center pr-4">
             <div
@@ -1389,26 +1391,35 @@ export function Home({
               className="absolute inset-0 will-change-transform"
               style={{ transformOrigin: "50% 30%" }}
             >
-              {/* 1672×941 aligned wrapper shifted slightly upward (-53.5%) so the entrance staircase & foundation remain visible during the full reveal */}
-              <div
-                className="relative"
-                style={{
-                  position: "absolute",
-                  top: "50%",
-                  left: "50%",
-                  transform: "translate(-50%, -53.5%)",
-                  width: "max(100vw, 177.6833vh)",
-                  height: "max(56.2799vw, 100vh)",
-                }}
-              >
+              {/* 1672×941 aligned wrapper shifted slightly upward (-53.5% desktop, extended on mobile) */}
+              <div className="tce-building-frame">
                 {/* Clean midnight-blue blueprint environment shown before stone transformation */}
                 <div className="forging-backdrop" aria-hidden="true" />
+
+                {/* Soft top feather blending blueprint grid edge smoothly into the dark header sky on mobile */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-[24%] md:hidden"
+                  style={{
+                    background:
+                      "linear-gradient(to bottom, #02050a 0%, rgba(2, 5, 10, 0.72) 45%, rgba(2, 8, 17, 0.25) 78%, transparent 100%)",
+                  }}
+                />
 
                 {/* Realistic TCE Admin Block clipped right->left during Phase 06 (same exact asset for Ascension of Asgard) */}
                 <div
                   ref={forgingRevealRef}
                   className="pointer-events-none absolute inset-0 overflow-hidden will-change-[clip-path]"
                 >
+                  {/* Seamless top twilight sky blend inside the reveal wrapper so blueprint stays pure midnight blue */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[24%] md:hidden"
+                    style={{
+                      background:
+                        "linear-gradient(to bottom, #0b1526 0%, #14243e 45%, #243b61 82%, transparent 100%)",
+                    }}
+                  />
                   <img
                     src="/brand/tce-admin/TCE-Admin.webp"
                     alt="Thiagarajar College of Engineering — Administrative Block"
@@ -1456,12 +1467,34 @@ export function Home({
                   </svg>
                 </div>
 
+                {/* Seamless twilight sky extension ABOVE TCE-Admin.webp on mobile — sweeps in exact lockstep with the golden frontier */}
+                <div
+                  ref={forgingSkyExtRef}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-[84%] h-[60%] overflow-hidden will-change-[clip-path] md:hidden"
+                  style={{
+                    background:
+                      "linear-gradient(to bottom, #02050a 0%, #02050a 70%, rgba(2, 5, 10, 0.72) 85%, rgba(2, 5, 10, 0.25) 94%, transparent 100%)",
+                  }}
+                />
+
                 {/* Seamless ground & lawn extension below TCE-Admin.webp so no black gap appears after reveal */}
                 <div
                   ref={forgingGroundExtRef}
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-[99.8%] h-[12%] overflow-hidden will-change-[clip-path]"
+                  className="pointer-events-none absolute inset-x-0 top-[98.6%] h-[52%] overflow-hidden will-change-[clip-path] md:top-[99.8%] md:h-[12%]"
                 >
+                  {/* Mobile: seamless repeating stone tiles texture (no upside-down stairs/bushes) */}
+                  <div
+                    className="h-full w-full md:hidden"
+                    style={{
+                      backgroundImage: 'url("/brand/tce-admin/tce-tiles.png")',
+                      backgroundRepeat: "repeat",
+                      backgroundSize: "100% auto",
+                      backgroundPosition: "top center",
+                    }}
+                  />
+                  {/* Desktop: original mirrored ground extension */}
                   <img
                     src="/brand/tce-admin/TCE-Admin.webp"
                     alt=""
@@ -1474,7 +1507,18 @@ export function Home({
                       height: "833.33%",
                       transform: "scaleY(-1)",
                     }}
-                    className="select-none"
+                    className="hidden select-none md:block"
+                  />
+                  {/* Synchronized darkening overlay so courtyard tiles darken smoothly with the building */}
+                  <div
+                    ref={forgingGroundDimRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 md:hidden"
+                    style={{
+                      background:
+                        "linear-gradient(to bottom, rgba(2, 5, 12, 0.88) 0%, rgba(2, 5, 12, 0.94) 100%)",
+                      opacity: 0,
+                    }}
                   />
                 </div>
 
@@ -1508,25 +1552,19 @@ export function Home({
             {/* Preserved editorial caption: TWO DAYS. NINE CLUBS. ONE ARENA. */}
             <div
               ref={forgingCaptionRef}
-              className="forging-caption inset-x-5 top-[12%] text-center md:inset-x-auto md:top-1/2 md:left-[6%] md:max-w-[280px] md:-translate-y-1/2 md:text-left"
-              style={{
-                background:
-                  "radial-gradient(ellipse at center, rgba(4, 9, 18, 0.58) 0%, rgba(4, 9, 18, 0.22) 60%, transparent 100%)",
-                padding: "12px 16px",
-                borderRadius: "12px",
-              }}
+              className="forging-caption hidden md:block md:top-1/2 md:left-[6%] md:max-w-[280px] md:-translate-y-1/2 md:bg-[radial-gradient(ellipse_at_center,rgba(4,9,18,0.58)_0%,rgba(4,9,18,0.22)_60%,transparent_100%)] md:px-4 md:py-3 md:text-left"
             >
-              <p className="font-mono-hud text-[10px] font-semibold tracking-[0.26em] text-[#6EE7B7] uppercase">
+              <p className="font-mono-hud text-[8.5px] font-semibold tracking-[0.22em] text-[#6EE7B7] uppercase sm:text-[10px] sm:tracking-[0.26em]">
                 {BRAND.name} · Madurai
               </p>
-              <h3 className="mt-2 font-display text-2xl leading-tight font-bold text-[#F7F0DE] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)] sm:text-3xl md:mt-3 lg:text-[2.1rem]">
+              <h3 className="mt-1 font-display text-lg leading-snug font-bold text-[#F7F0DE] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)] sm:mt-2 sm:text-3xl sm:leading-tight md:mt-3 lg:text-[2.1rem]">
                 Two days.
                 <br />
                 Nine clubs.
                 <br />
                 One arena.
               </h3>
-              <p className="mt-3 font-mono-hud text-[10px] tracking-[0.22em] text-[#FFD978] uppercase md:mt-4">
+              <p className="mt-1.5 font-mono-hud text-[8.5px] tracking-[0.2em] text-[#FFD978] uppercase sm:mt-3 sm:text-[10px] sm:tracking-[0.22em] md:mt-4">
                 Scroll To Enter
               </p>
             </div>

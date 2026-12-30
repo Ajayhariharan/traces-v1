@@ -283,26 +283,26 @@ export function YggdrasilExperience({
       </div>
 
       {/* Controls & Ordered Club Label */}
-      <div className="relative z-20 mt-1 flex items-center gap-5">
+      <div className="relative z-20 mt-1 flex items-center gap-2 sm:gap-5">
         <button
           type="button"
           onClick={() => stepClub(-1)}
           aria-label="Previous club"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/45 bg-[#091214]/80 text-[#F2ECE1] backdrop-blur-md transition hover:border-[#FFD166] hover:text-[#FFD166]"
+          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/45 bg-[#091214]/80 text-[#F2ECE1] backdrop-blur-md transition hover:border-[#FFD166] hover:text-[#FFD166] sm:h-10 sm:w-10"
         >
-          <ChevronLeft className="h-5 w-5" />
+          <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
         </button>
 
         <button
           type="button"
           onClick={() => setSelectedRealm(activeRealm)}
           data-guide="open-realm"
-          className="min-w-[230px] cursor-pointer text-center sm:min-w-[280px]"
+          className="min-w-[180px] cursor-pointer text-center sm:min-w-[280px]"
         >
           <p className="font-display text-sm font-bold tracking-[0.12em] text-[#F2ECE1] uppercase sm:text-base">
             {activeRealm.clubName}
           </p>
-          <p className="mt-0.5 font-mono-hud text-[10px] tracking-[0.16em] text-[#8FA39A] uppercase">
+          <p className="mt-0.5 font-mono-hud text-[9.5px] tracking-[0.12em] text-[#8FA39A] uppercase sm:text-[10px] sm:tracking-[0.16em]">
             {activeIdx + 1} / {YGGDRASIL_REALMS.length} · Click a club to open scroll
           </p>
         </button>
@@ -311,9 +311,9 @@ export function YggdrasilExperience({
           type="button"
           onClick={() => stepClub(1)}
           aria-label="Next club"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/45 bg-[#091214]/80 text-[#F2ECE1] backdrop-blur-md transition hover:border-[#FFD166] hover:text-[#FFD166]"
+          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/45 bg-[#091214]/80 text-[#F2ECE1] backdrop-blur-md transition hover:border-[#FFD166] hover:text-[#FFD166] sm:h-10 sm:w-10"
         >
-          <ChevronRight className="h-5 w-5" />
+          <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
         </button>
       </div>
 

@@ -44,7 +44,7 @@ export function CardSpread({
       <div
         role="region"
         aria-label={ariaLabel}
-        className="relative flex h-[390px] w-full max-w-5xl items-center justify-center select-none sm:h-[480px]"
+        className="relative flex h-[390px] w-full max-w-5xl items-center justify-center select-none [--spread-scale:0.46] [--spread-x:96px] sm:h-[480px] sm:[--spread-scale:1] sm:[--spread-x:281px]"
       >
         {cards.map((card, idx) => {
           const rel = idx - mid;
@@ -60,7 +60,7 @@ export function CardSpread({
                   "--abs-rel": absRel,
                   "--abs-rel-sq": absRel * absRel,
                   transform:
-                    "translate3d(calc((24 + 281 * var(--spread, 0)) * var(--rel) * 1px), calc((4 * var(--abs-rel) + (24 * var(--abs-rel-sq) - 4 * var(--abs-rel)) * var(--spread, 0)) * 1px), 0) rotate(calc((3 + 8 * var(--spread, 0)) * var(--rel) * 1deg)) scale(calc((0.96 - 0.015 * var(--abs-rel)) + (0.04 + 0.015 * var(--abs-rel)) * var(--spread, 0)))",
+                    "translate3d(calc((24px + var(--spread-x, 281px) * var(--spread, 0)) * var(--rel)), calc((4 * var(--abs-rel) + (24 * var(--abs-rel-sq) - 4 * var(--abs-rel)) * var(--spread, 0)) * 1px), 0) rotate(calc((3 + 8 * var(--spread, 0)) * var(--rel) * 1deg)) scale(calc((0.96 - 0.015 * var(--abs-rel)) + (var(--spread-scale, 1) - 0.96 + 0.015 * var(--abs-rel)) * var(--spread, 0)))",
                   zIndex,
                   transition: "box-shadow 260ms ease",
                   willChange: "transform",

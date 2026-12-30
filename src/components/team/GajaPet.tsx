@@ -569,7 +569,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
   }, []);
 
   return createPortal(
-    <div ref={host} className="fixed left-0 z-[70] w-20 sm:w-28 lg:w-32"
+    <div ref={host} className="fixed left-0 z-[70] hidden w-20 sm:w-28 md:block lg:w-32"
       style={{ bottom: 0, visibility: ready ? "visible" : "hidden" }}>
       <div
         role="button"

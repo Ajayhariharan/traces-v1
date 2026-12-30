@@ -193,3 +193,21 @@
     );
   }
 }
+
+/* Aligned 1672x941 building + blueprint frame */
+.tce-building-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -53.5%);
+  width: max(100vw, 177.6833vh);
+  height: max(56.2799vw, 100vh);
+}
+
+@media (max-width: 767px) {
+  .tce-building-frame {
+    transform: translate(-50%, -50%);
+    width: max(100vw, 118vh);
+    height: max(56.2799vw, 66.4vh);
+  }
+}
