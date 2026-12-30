@@ -44,15 +44,15 @@ Then fill in the values in `.env.local` (ask the project maintainer for the real
 
 | Variable | Required? | Purpose |
 | --- | --- | --- |
-| `GOOGLE_SHEETS_SPREADSHEET_ID` | For Login | Spreadsheet ID from the Google Sheet URL |
-| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | For Login | Service account email (must have Viewer access to the Sheet) |
-| `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | For Login | Service account private key kept on one line using `\n` escapes |
+| `GOOGLE_SHEETS_SPREADSHEET_ID` | Registration import | Spreadsheet ID from the Google Sheet URL |
+| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Registration import | Service account email (must have Viewer access to the Sheet) |
+| `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | Registration import | Service account private key kept on one line using `\n` escapes |
 | `GOOGLE_SHEETS_RANGE` | Optional | Sheet tab & range (defaults to `Form responses 1!A:Z`) |
 | `GOOGLE_SHEETS_GID`, `GOOGLE_SHEETS_WEBAPP_URL`, `GOOGLE_SHEETS_WEBAPP_SECRET`, `GOOGLE_SHEETS_API_KEY` | Optional | Reserved / unused by `vite-sheets-plugin.ts` currently |
 
 > **Security note:** `.env.local` is ignored by `.gitignore`. Never commit `.env.local` or paste real keys/secrets into code, commits, or PRs.
 >
-> You can still run the site and browse all pages without `.env.local` — only the **Participant Login** lookup (`/api/lookup`) requires those variables.
+> Participant login uses the Supabase participant ID and DOB. Google credentials are needed for registration imports and teammate verification.
 
 ### 4. Run the development server
 
@@ -100,7 +100,16 @@ Open the local URL printed by Vite (default: **http://localhost:5173/**; if port
 
 ## Notes & Troubleshooting
 
-- **Participant Login in production:** `/api/lookup` runs inside Vite's dev middleware (`vite-sheets-plugin.ts`). When deploying the static `dist/` build, wire `/api/lookup` to a serverless function or backend API using the same environment variables.
+### Automatic registration import
+
+Deploy the repo including `netlify/functions` and the shared modules under `netlify/`. The published Netlify function `import-participants` runs every five minutes. Vite also imports on server start and every five minutes while running. Point development credentials at a test project if you want to isolate local imports.
+
+Set the Google credentials listed above and `SUPABASE_URL` or `VITE_SUPABASE_URL` in the Functions environment. Use the server-only `SUPABASE_SERVICE_ROLE_KEY` for protected deployments. In direct mode the existing anon key works if participant inserts and reads are allowed. Never expose a service-role key through a VITE-prefixed variable.
+
+A missing ID at sign-in triggers an immediate import for a matching sheet ID and DOB. The website verifies the saved Supabase row before signing in. Only new IDs are inserted. A sheet edit or deletion never updates or deletes an existing participant. Review skipped registrations for missing or invalid dates, missing names and duplicate IDs. The function logs aggregate counts only.
+
+### Troubleshooting
+
 - **Private key formatting:** Keep `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` quoted on a single line with literal `\n` escapes; `vite-sheets-plugin.ts` converts `\n` back to real newlines automatically.
 - **Port already in use:** Vite automatically falls back to `5174` (or the next available port) if `5173` is busy.
 - **Before pushing changes:** Run `npm run build` to verify TypeScript and the Vite bundle succeed cleanly.

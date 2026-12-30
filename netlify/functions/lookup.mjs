@@ -1,20 +1,7 @@
 import { loginParticipant } from "../participant-login.mjs";
 import crypto from "node:crypto";
 
-function normPhone(raw) {
-  const d = String(raw || "").replace(/\D/g, "");
-  if (d.length < 10) return null;
-  return d.slice(-10);
-}
-
-function normDob(raw) {
-  const t = String(raw || "").trim();
-  if (!t) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
-  const dmy = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
-  return null;
-}
+import { getAccessToken, normalizePrivateKey, parseRows } from "../registration-sheet.mjs";
 
 function safeEqual(a, b) {
   const ha = crypto.createHash("sha256").update(a).digest();
@@ -22,152 +9,10 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
-let tokenCache = null;
-
-async function getAccessToken(email, privateKey) {
-  if (tokenCache && Date.now() < tokenCache.expMs - 60_000) return tokenCache.token;
-  const nowSec = Math.floor(Date.now() / 1000);
-  const b64 = (v) => Buffer.from(v).toString("base64url");
-  const unsigned =
-    `${b64(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.` +
-    b64(
-      JSON.stringify({
-        iss: email,
-        scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
-        aud: "https://oauth2.googleapis.com/token",
-        exp: nowSec + 3600,
-        iat: nowSec,
-      })
-    );
-  const signer = crypto.createSign("RSA-SHA256");
-  signer.update(unsigned);
-  const assertion = `${unsigned}.${signer.sign(privateKey, "base64url")}`;
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion,
-    }).toString(),
-  });
-  if (!res.ok) throw new Error(`OAuth token error (${res.status})`);
-  const json = await res.json();
-  tokenCache = { token: json.access_token, expMs: Date.now() + (json.expires_in ?? 3600) * 1000 };
-  return json.access_token;
-}
-
-function parseRows(values) {
-  if (values.length < 2) return [];
-  const headers = (values[0] ?? []).map((h) => String(h ?? "").trim().toLowerCase().replace(/\s+/g, " "));
-  const col = (fn) => headers.findIndex(fn);
-  const iId = col((h) => h.includes("participant id"));
-  const iName = col((h) => h === "name of the participant" || h === "full name");
-  const iEmail = col((h) => h === "email address" || h === "email" || h.includes("mail"));
-  const iGender = col((h) => h === "gender");
-  const iCollege = (() => {
-    const exact = col(
-      (h) =>
-        h.startsWith("college/institution") ||
-        h === "college name" ||
-        h === "name of the college" ||
-        h === "institution name" ||
-        h === "college"
-    );
-    return exact !== -1 ? exact : col((h) => h.includes("college") || h.includes("institution"));
-  })();
-  const iDept = col((h) => h === "department");
-  const iYear = col((h) => h === "year of study" || h === "year");
-  const iPhone = col((h) => h === "mobile number" || h === "phone number");
-  const iDob = col((h) => h.includes("birth") || h === "dob");
-  const iEvents = col((h) => h === "event participation" || h === "events");
-  const iTeam = col((h) => h.includes("team name") || h === "team" || h === "contingent");
-  const iTxn = col((h) => h.startsWith("payment transaction id"));
-  const iAcc = col((h) => h.startsWith("is accommodation required"));
-  if (iId === -1) return [];
-
-  const list = [];
-  for (let i = 1; i < values.length; i += 1) {
-    const r = values[i] ?? [];
-    const pid = String(r[iId] ?? "").trim().toUpperCase();
-    if (!pid) continue;
-    const rawEvents = iEvents !== -1 ? String(r[iEvents] ?? "") : "";
-    const txn = iTxn !== -1 ? String(r[iTxn] ?? "").trim() : "";
-    list.push({
-      participantId: pid,
-      fullName: (iName !== -1 ? String(r[iName] ?? "").trim() : "") || pid,
-      email: iEmail !== -1 ? String(r[iEmail] ?? "").trim().toLowerCase() : "",
-      gender: iGender !== -1 ? String(r[iGender] ?? "").trim() : "",
-      collegeName: (iCollege !== -1 ? String(r[iCollege] ?? "").trim() : "") || "Participating College",
-      department: iDept !== -1 ? String(r[iDept] ?? "").trim() : "",
-      yearOfStudy: iYear !== -1 ? String(r[iYear] ?? "").trim() : "",
-      phoneLast10: iPhone !== -1 ? normPhone(String(r[iPhone] ?? "")) ?? "" : "",
-      dob: iDob !== -1 ? normDob(String(r[iDob] ?? "")) ?? "" : "",
-      eventTitles: rawEvents
-        .split(",")
-        .map((e) => e.trim())
-        .filter(Boolean),
-      teamName: iTeam !== -1 ? String(r[iTeam] ?? "").trim() : "",
-      accommodationRequired: iAcc !== -1 ? String(r[iAcc] ?? "").trim() : "",
-      paymentStatus: txn ? "submitted" : "pending",
-    });
-  }
-  return list;
-}
-
-function normalizePrivateKey(raw) {
-  let key = String(raw || "").trim();
-  if (
-    (key.startsWith('"') && key.endsWith('"')) ||
-    (key.startsWith("'") && key.endsWith("'"))
-  ) {
-    key = key.slice(1, -1).trim();
-  }
-  key = key
-    .replace(/\\\\n/g, "\n")
-    .replace(/\\n/g, "\n")
-    .replace(/\r\n/g, "\n")
-    .trim();
-
-  const begin = "-----BEGIN PRIVATE KEY-----";
-  const end = "-----END PRIVATE KEY-----";
-  if (key.includes(begin) && key.includes(end)) {
-    const body = key
-      .slice(key.indexOf(begin) + begin.length, key.indexOf(end))
-      .replace(/\s+/g, "");
-    const wrapped = body.match(/.{1,64}/g)?.join("\n") ?? body;
-    return `${begin}\n${wrapped}\n${end}\n`;
-  }
-  return key;
-}
-
 const jsonHeaders = {
   "Content-Type": "application/json",
   "Cache-Control": "no-store",
 };
-
-async function upsertParticipantsToSupabase(rows) {
-  const sbUrl = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "")
-    .trim()
-    .replace(/\/$/, "");
-  const sbKey = String(
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || ""
-  ).trim();
-  if (!sbUrl || !sbKey || !Array.isArray(rows) || rows.length === 0) return;
-  try {
-    await fetch(`${sbUrl}/rest/v1/participants?on_conflict=participant_id`, {
-      method: "POST",
-      headers: {
-        apikey: sbKey,
-        Authorization: `Bearer ${sbKey}`,
-        "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates",
-      },
-      body: JSON.stringify(rows),
-    });
-  } catch {
-    // Non-blocking sync
-  }
-}
 
 export async function handler(event) {
   if (event.httpMethod !== "POST") {
@@ -276,25 +121,6 @@ export async function handler(event) {
         };
       });
 
-      await upsertParticipantsToSupabase(
-        participants.map((p) => ({
-          participant_id: p.participantId,
-          full_name: p.fullName,
-          dob: p.dob ?? null,
-          mobile: p.maskedMobile,
-          gender: p.gender || null,
-          college_name: p.collegeName,
-          department: p.department || null,
-          year_of_study: p.yearOfStudy || null,
-          team_name: p.teamName || null,
-          team_members: p.teamMembers ?? [],
-          sheet_event_titles: p.eventTitles ?? [],
-          accommodation_required: p.accommodationRequired || null,
-          payment_status: p.paymentStatus || null,
-          updated_at: new Date().toISOString(),
-        }))
-      );
-
       return {
         statusCode: 200,
         headers: jsonHeaders,
@@ -368,22 +194,6 @@ export async function handler(event) {
           }),
         };
       }
-      await upsertParticipantsToSupabase([
-        {
-          participant_id: found.participantId,
-          full_name: found.fullName,
-          dob: found.dob || null,
-          mobile: found.phoneLast10 ? `+91 ${found.phoneLast10}` : "Not provided",
-          gender: found.gender || null,
-          college_name: found.collegeName,
-          department: found.department || null,
-          year_of_study: found.yearOfStudy || null,
-          sheet_event_titles: found.eventTitles ?? [],
-          accommodation_required: found.accommodationRequired || null,
-          payment_status: found.paymentStatus || null,
-          updated_at: new Date().toISOString(),
-        },
-      ]);
       return {
         statusCode: 200,
         headers: jsonHeaders,

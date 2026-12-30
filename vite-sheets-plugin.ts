@@ -1,3 +1,4 @@
+import { syncRegistrations } from "./netlify/registration-sync.mjs";
 import { loginParticipant } from "./netlify/participant-login.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -158,6 +159,26 @@ export function tracesSheetsApiPlugin(): Plugin {
   return {
     name: "traces-sheets-api-middleware",
     configureServer(server) {
+      const config = { ...process.env, ...readEnvLocal(server.config.root) };
+      if (server.httpServer && config.GOOGLE_SHEETS_SPREADSHEET_ID && (config.SUPABASE_URL || config.VITE_SUPABASE_URL)) {
+        let running = false;
+        const runImport = async () => {
+          if (running) return;
+          running = true;
+          try {
+            const summary = await syncRegistrations(config);
+            server.config.logger.info("Registration import " + JSON.stringify(summary));
+          } catch {
+            server.config.logger.error("Registration import failed. Check Google Sheets and Supabase configuration.");
+          } finally {
+            running = false;
+          }
+        };
+        const timer = setInterval(runImport, 5 * 60_000);
+        server.httpServer.once("listening", runImport);
+        server.httpServer.once("close", () => clearInterval(timer));
+      }
+
       server.middlewares.use("/api/lookup", async (req, res) => {
         res.setHeader("Content-Type", "application/json");
         res.setHeader("Cache-Control", "no-store");
