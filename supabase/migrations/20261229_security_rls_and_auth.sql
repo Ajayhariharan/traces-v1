@@ -39,6 +39,7 @@ drop policy if exists "Allow public insert participants" on public.participants;
 drop policy if exists "Allow public update participants" on public.participants;
 drop policy if exists "Allow public delete participants" on public.participants;
 
+drop policy if exists "Service role only participants" on public.participants;
 create policy "Service role only participants"
   on public.participants for all
   to service_role
@@ -53,6 +54,7 @@ drop policy if exists "Allow public insert teams" on public.teams;
 drop policy if exists "Allow public update teams" on public.teams;
 drop policy if exists "Allow public delete teams" on public.teams;
 
+drop policy if exists "Service role only teams" on public.teams;
 create policy "Service role only teams"
   on public.teams for all
   to service_role
@@ -66,6 +68,7 @@ drop policy if exists "Allow public insert team_members" on public.team_members;
 drop policy if exists "Allow public update team_members" on public.team_members;
 drop policy if exists "Allow public delete team_members" on public.team_members;
 
+drop policy if exists "Service role only team_members" on public.team_members;
 create policy "Service role only team_members"
   on public.team_members for all
   to service_role
@@ -74,11 +77,18 @@ create policy "Service role only team_members"
 
 revoke select, insert, update, delete on table public.team_members from anon, authenticated;
 
+-- Do not rely on project-specific default grants for the server importer and Edge Function.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.participants, public.teams,
+  public.team_members, public.event_results to service_role;
+grant select, insert, delete on public.app_sessions to service_role;
+
 -- 5. audit_logs (if present): Service role only.
 do $$
 begin
   if to_regclass('public.audit_logs') is not null then
     execute 'alter table public.audit_logs enable row level security';
+    execute 'grant select, insert, delete on public.audit_logs to service_role';
     execute 'revoke select, insert, update, delete on table public.audit_logs from anon, authenticated';
     execute 'drop policy if exists "Allow public read audit_logs" on public.audit_logs';
     execute 'drop policy if exists "Allow public insert audit_logs" on public.audit_logs';

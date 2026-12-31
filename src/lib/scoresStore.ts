@@ -55,108 +55,28 @@ function normalizeAdminName(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-export function verifyAdminPasscode(role: AdminRole, passcode: string): boolean {
-  const clean = passcode.trim();
-  if (!clean || isProtectedBackendRequired()) return false;
-  const envVal =
-    role === "Faculty"
-      ? (import.meta.env.VITE_ADMIN_FACULTY_PASSCODE as string | undefined)
-      : (import.meta.env.VITE_ADMIN_COORD_PASSCODE as string | undefined);
-  const expected = envVal?.trim();
-  if (!expected) return false;
-  return expected.toLowerCase() === clean.toLowerCase();
-}
-
-export function verifyMasterAdminPasscode(passcode: string): boolean {
-  const clean = passcode.trim();
-  if (!clean || isProtectedBackendRequired()) return false;
-  const expected = (import.meta.env.VITE_MASTER_ADMIN_PASSCODE as string | undefined)?.trim();
-  if (!expected) return false;
-  return expected === clean;
-}
-
-export function authenticateAdmin(
-  role: AdminRole,
-  rawName: string,
-  passcode: string
-): { ok: true; session: AdminSession } | { ok: false; error: string } {
-  const trimmed = rawName.trim().replace(/\s+/g, " ");
-  if (!trimmed) {
-    return {
-      ok: false,
-      error:
-        role === "Faculty"
-          ? "Please enter a faculty name or admin ID."
-          : `Please enter your ${role.toLowerCase()} name.`,
-    };
-  }
-
-  if (
-    (role === "Faculty" || role === "Admin") &&
-    trimmed.toLowerCase() === MASTER_ADMIN_ID
-  ) {
-    if (!verifyMasterAdminPasscode(passcode)) {
-      return { ok: false, error: "Invalid Admin password." };
-    }
-    return {
-      ok: true,
-      session: {
-        name: MASTER_ADMIN_ID,
-        role: "Admin",
-        loggedInAt: new Date().toISOString(),
-      },
-    };
-  }
-
-  if (!verifyAdminPasscode(role, passcode)) {
-    return { ok: false, error: `Invalid ${role} password.` };
-  }
-
-  if (role === "Coordinator") {
-    const target = normalizeAdminName(trimmed);
-    let canonicalName: string | null = null;
-    for (const ev of eventsData) {
-      const match = ev.coordinators.find(
-        (c) => normalizeAdminName(c.name) === target
-      );
-      if (match) {
-        canonicalName = match.name;
-        break;
-      }
-    }
-    if (!canonicalName) {
-      return {
-        ok: false,
-        error: "Coordinator name not matched to any event. Check admin-credentials.txt.",
-      };
-    }
-    return {
-      ok: true,
-      session: {
-        name: canonicalName,
-        role,
-        loggedInAt: new Date().toISOString(),
-      },
-    };
-  }
-
-  return {
-    ok: true,
-    session: {
-      name: trimmed,
-      role,
-      loggedInAt: new Date().toISOString(),
-    },
-  };
-}
-
 export async function authenticateAdminWithBackend(
   role: AdminRole,
   rawName: string,
   passcode: string
 ): Promise<{ ok: true; session: AdminSession } | { ok: false; error: string }> {
-  if (!isProtectedBackendRequired()) {
-    return authenticateAdmin(role, rawName, passcode);
+  if (import.meta.env.DEV && !isProtectedBackendRequired()) {
+    try {
+      const response = await fetch("/api/lookup", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dev_staff_login", role, name: rawName, passcode }),
+      });
+      const data = await response.json();
+      if (response.ok && data.session) {
+        if (role === "Coordinator" && !getEventsForAdmin(data.session).length)
+          return { ok: false, error: "No events assigned to this coordinator." };
+        setApiToken(null);
+        return { ok: true, session: data.session };
+      }
+      return { ok: false, error: "Invalid staff credentials." };
+    } catch {
+      return { ok: false, error: "Development login unavailable." };
+    }
   }
   const res = await callBackendApi<{
     token?: string;
@@ -224,7 +144,7 @@ export function readAdminSession(): AdminSession | null {
   try {
     window.localStorage.removeItem(ADMIN_SESSION_KEY);
     const raw = window.sessionStorage.getItem(ADMIN_SESSION_KEY);
-    if (!raw) return null;
+    if (!raw || (import.meta.env.PROD && !getApiToken())) return null;
     const parsed = JSON.parse(raw) as AdminSession;
     return parsed?.name && parsed?.role ? parsed : null;
   } catch {

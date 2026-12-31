@@ -65,10 +65,32 @@ async function insertNew(db, rows) {
   return inserted;
 }
 
+// A narrowly scoped credential lets Netlify insert registrations without a database service key.
+async function importBatch(env, rows) {
+  if (!env.TRACES_IMPORT_TOKEN) return insertNew(participantClient(env), rows);
+  const endpoint = env.VITE_TRACES_API_URL || (env.SUPABASE_URL || env.VITE_SUPABASE_URL) + "/functions/v1/traces-api";
+  const key = env.VITE_SUPABASE_ANON_KEY;
+  let inserted = 0;
+  for (let i = 0; i < rows.length; i += 250) {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: key, Authorization: "Bearer " + key,
+        "x-traces-token": env.TRACES_IMPORT_TOKEN },
+      body: JSON.stringify({ action: "import_registrations", rows: rows.slice(i, i+250) }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw Error("Registration import failed (HTTP " + response.status + ")");
+    const result = await response.json();
+    if (!result.ok || !Number.isInteger(result.inserted)) throw Error("Registration import failed");
+    inserted += result.inserted;
+  }
+  return inserted;
+}
+
 export async function syncRegistrations(env) {
   const registrations = await readRegistrations(env);
   const rows = prepareRegistrations(registrations);
-  const inserted = await insertNew(participantClient(env), rows);
+  const inserted = await importBatch(env, rows);
   return { inserted, existing: rows.length - inserted, skipped: registrations.length - rows.length };
 }
 
@@ -77,6 +99,7 @@ export async function importMissingParticipant(db, env, participantId, dob) {
   const rows = prepareRegistrations(await readRegistrations(env));
   const match = rows.find(row => row.participant_id === participantId && row.dob === dob);
   if (!match) return false;
-  await insertNew(db, [match]);
+  if (env.TRACES_IMPORT_TOKEN) await importBatch(env, [match]);
+  else await insertNew(db, [match]);
   return true;
 }

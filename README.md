@@ -104,7 +104,9 @@ Open the local URL printed by Vite (default: **http://localhost:5173/**; if port
 
 Deploy the repo including `netlify/functions` and the shared modules under `netlify/`. The published Netlify function `import-participants` runs every five minutes. Vite also imports on server start and every five minutes while running. Point development credentials at a test project if you want to isolate local imports.
 
-Set the Google credentials listed above and `SUPABASE_URL` or `VITE_SUPABASE_URL` in the Functions environment. Use the server-only `SUPABASE_SERVICE_ROLE_KEY` for protected deployments. In direct mode the existing anon key works if participant inserts and reads are allowed. Never expose a service-role key through a VITE-prefixed variable.
+Set the Google credentials listed above, the Supabase URL, the public anon key and the server-only `TRACES_IMPORT_TOKEN` in the Netlify Functions environment. Keep the import token outside the browser bundle. The importer can add new IDs only.
+
+Production requires the `traces-api` Edge Function, including its shared college module, and the database migrations under `supabase/migrations`. For local work against the protected project set `VITE_ENABLE_BACKEND_SECURITY=true`. Provision the Admin, Faculty, Coordinator and Importer bcrypt hashes in `private.traces_credentials` separately. The Importer credential must match the Netlify Functions token. Do not commit plaintext credentials or put them in VITE variables. Revoke outstanding staff sessions when rotating credentials.
 
 A missing ID at sign-in triggers an immediate import for a matching sheet ID and DOB. The website verifies the saved Supabase row before signing in. Only new IDs are inserted. A sheet edit or deletion never updates or deletes an existing participant. Review skipped registrations for missing or invalid dates, missing names and duplicate IDs. The function logs aggregate counts only.
 

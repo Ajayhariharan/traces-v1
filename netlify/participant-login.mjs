@@ -23,7 +23,9 @@ export async function loginParticipant(input, env) {
         body: JSON.stringify({ action: "participant_login", participantId, dob }),
       });
       let response = await authenticate();
-      if (response.status === 401 && env.SUPABASE_SERVICE_ROLE_KEY) {
+      if (response.status === 401 && env.TRACES_IMPORT_TOKEN) {
+        if (await importMissingParticipant(null, env, participantId, dob)) response = await authenticate();
+      } else if (response.status === 401 && env.SUPABASE_SERVICE_ROLE_KEY) {
         const db = participantClient(env);
         const { data, error } = await db.from("participants").select("participant_id").eq("participant_id", participantId).maybeSingle();
         if (error) return unavailable;

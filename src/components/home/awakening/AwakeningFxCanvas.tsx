@@ -17,7 +17,9 @@ interface Fragment {
   life: number;
   maxLife: number;
   color: string;
+  edgeColor?: string;
   isSpark: boolean;
+  shape?: { x: number; y: number }[];
 }
 
 interface TrailBolt {
@@ -153,25 +155,63 @@ export function AwakeningFxCanvas({
         });
       }
 
-      // Gravity-affected stone fragments & electric sparks
-      const count = isMobile ? 14 : 28;
-      for (let i = 0; i < count; i++) {
-        const isSpark = i % 2 === 0;
+      // Gravity-affected scattered rock chunks & electric sparks
+      const sparkCount = isMobile ? 12 : 22;
+      for (let i = 0; i < sparkCount; i++) {
         const ang = -Math.PI + Math.random() * Math.PI;
-        const spd = isSpark ? 3.5 + Math.random() * 7.5 : 2 + Math.random() * 5.2;
-        const maxLife = isSpark ? 0.35 + Math.random() * 0.35 : 0.65 + Math.random() * 0.55;
+        const spd = 4.2 + Math.random() * 8.5;
+        const maxLife = 0.4 + Math.random() * 0.45;
         fragments.push({
-          x: x + (Math.random() - 0.5) * 28,
-          y: y + (Math.random() - 0.5) * 10,
+          x: x + (Math.random() - 0.5) * 42,
+          y: y + (Math.random() - 0.5) * 12,
           vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 1.5,
+          vy: Math.sin(ang) * spd - 2.0,
           rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 0.28,
-          size: isSpark ? 1.8 + Math.random() * 2.2 : 3.2 + Math.random() * 4.5,
+          vrot: (Math.random() - 0.5) * 0.3,
+          size: 2 + Math.random() * 2.6,
           life: maxLife,
           maxLife,
-          color: isSpark ? (Math.random() < 0.35 ? "#FFD166" : "#7DEBFF") : "#64748B",
-          isSpark,
+          color: Math.random() < 0.35 ? "#FFD166" : "#7DEBFF",
+          isSpark: true,
+        });
+      }
+
+      const rockCount = isMobile ? 18 : 32;
+      const rockPalette = [
+        { fill: "#334155", edge: "#94A3B8" },
+        { fill: "#1E293B", edge: "#64748B" },
+        { fill: "#3F3A47", edge: "#A78B9C" },
+        { fill: "#475569", edge: "#CBD5E1" },
+      ];
+      for (let i = 0; i < rockCount; i++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const spread = 0.15 + Math.random() * 0.85;
+        const ang = side < 0 ? -Math.PI + spread * 1.15 : -spread * 1.15;
+        const spd = 2.8 + Math.random() * (isMobile ? 6.5 : 9.5);
+        const maxLife = 0.85 + Math.random() * 0.85;
+        const size = (isMobile ? 4.5 : 6) + Math.random() * (isMobile ? 7.5 : 11);
+        const sides = 5 + Math.floor(Math.random() * 3);
+        const shape: { x: number; y: number }[] = [];
+        for (let s = 0; s < sides; s++) {
+          const theta = (Math.PI * 2 * s) / sides + (Math.random() - 0.5) * 0.35;
+          const r = size * (0.62 + Math.random() * 0.45);
+          shape.push({ x: Math.cos(theta) * r, y: Math.sin(theta) * r });
+        }
+        const tone = rockPalette[Math.floor(Math.random() * rockPalette.length)]!;
+        fragments.push({
+          x: x + (Math.random() - 0.5) * 56,
+          y: y + (Math.random() - 0.5) * 14,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - (2.4 + Math.random() * 3.8),
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.24,
+          size,
+          life: maxLife,
+          maxLife,
+          color: tone.fill,
+          edgeColor: tone.edge,
+          isSpark: false,
+          shape,
         });
       }
     };
@@ -297,6 +337,19 @@ export function AwakeningFxCanvas({
         ctx.fillStyle = f.color;
         if (f.isSpark) {
           ctx.fillRect(-f.size, -0.9, f.size * 2, 1.8);
+        } else if (f.shape && f.shape.length > 2) {
+          ctx.beginPath();
+          ctx.moveTo(f.shape[0]!.x, f.shape[0]!.y);
+          for (let s = 1; s < f.shape.length; s++) {
+            ctx.lineTo(f.shape[s]!.x, f.shape[s]!.y);
+          }
+          ctx.closePath();
+          ctx.fill();
+          if (f.edgeColor) {
+            ctx.strokeStyle = f.edgeColor;
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+          }
         } else {
           ctx.fillRect(-f.size * 0.5, -f.size * 0.35, f.size, f.size * 0.7);
         }

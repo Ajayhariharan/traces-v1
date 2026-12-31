@@ -23,10 +23,6 @@ const CORS = {
 };
 
 const MASTER_ADMIN_ID = (Deno.env.get("MASTER_ADMIN_ID") ?? "imxeus@gmail.com").toLowerCase();
-const MASTER_ADMIN_PASSCODE = Deno.env.get("MASTER_ADMIN_PASSCODE") ?? "";
-const FACULTY_PASSCODE = Deno.env.get("ADMIN_FACULTY_PASSCODE") ?? "";
-const COORD_PASSCODE = Deno.env.get("ADMIN_COORD_PASSCODE") ?? "";
-
 // Canonical coordinator name (lowercased) -> assigned event slugs
 const COORDINATOR_EVENTS: Record<string, string[]> = {
   "janice ann amal sherin v": ["solo-singing"],
@@ -165,6 +161,28 @@ Deno.serve(async (req) => {
     return saved.data ? directory(saved.data) : conflict();
   }
 
+  async function validCredential(purpose: string, supplied: string) {
+    if (!supplied || supplied.length > 72) return false;
+    const { data, error } = await db.rpc("traces_check_credential", { purpose_name: purpose, supplied });
+    return !error && data === true;
+  }
+
+  // Registration imports run in Netlify Functions. They may only add new IDs.
+  if (action === "import_registrations") {
+    if (!await validCredential("Importer", token)) return json({ok:false, error:"Forbidden"},403);
+    if (!Array.isArray(payload.rows) || payload.rows.length > 250) return json({ok:false,error:"Invalid batch"},400);
+    const rows = payload.rows.map(r => ({
+      participant_id:r.participant_id, full_name:r.full_name, dob:r.dob,
+      college_name:r.college_name, department:r.department, year_of_study:r.year_of_study,
+      gender:r.gender, mobile:r.mobile, sheet_event_titles:r.sheet_event_titles,
+      accommodation_required:r.accommodation_required, payment_status:r.payment_status,
+    }));
+    const { data, error } = await db.from("participants")
+      .upsert(rows, { onConflict:"participant_id", ignoreDuplicates:true }).select("participant_id");
+    if (error) return json({ok:false,error:"Registration import failed"},500);
+    return json({ok:true, inserted:data.length});
+  }
+
   // --- Public Endpoints ---
   if (action === "public_visitor_count") {
     const increment = Boolean(payload.increment);
@@ -201,16 +219,16 @@ Deno.serve(async (req) => {
     let assigned: string[] = [];
 
     if ((role === "Faculty" || role === "Admin") && rawName.toLowerCase() === MASTER_ADMIN_ID) {
-      if (!MASTER_ADMIN_PASSCODE || passcode !== MASTER_ADMIN_PASSCODE) {
+      if (!await validCredential("Admin", passcode)) {
         return json({ ok: false, error: "Invalid Admin password." }, 401);
       }
       resolvedRole = "Admin";
     } else if (role === "Faculty") {
-      if (!FACULTY_PASSCODE || passcode.toLowerCase() !== FACULTY_PASSCODE.toLowerCase()) {
+      if (!await validCredential("Faculty", passcode)) {
         return json({ ok: false, error: "Invalid Faculty password." }, 401);
       }
     } else if (role === "Coordinator") {
-      if (!COORD_PASSCODE || passcode.toLowerCase() !== COORD_PASSCODE.toLowerCase()) {
+      if (!await validCredential("Coordinator", passcode)) {
         return json({ ok: false, error: "Invalid Coordinator password." }, 401);
       }
       const events = COORDINATOR_EVENTS[norm(rawName)];
@@ -302,6 +320,7 @@ Deno.serve(async (req) => {
         locked_at: lock ? new Date().toISOString() : null,
       })
       .eq("participant_id", session.actor_id)
+      .eq("is_locked", false)
       .select("*")
       .single();
     if (error) return json({ ok: false, error: error.message }, 500);

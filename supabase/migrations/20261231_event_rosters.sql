@@ -77,6 +77,9 @@ begin
        or jsonb_array_length(ids) not between lo and hi then
       raise exception 'Invalid participant count for %', event_slug;
     end if;
+    if new.is_locked and not (ids ? new.leader_id) then
+      raise exception 'The team leader is required for %', event_slug;
+    end if;
     if (select count(distinct participant_id) from public.team_members
         where team_id = new.id and ids ? participant_id) <> jsonb_array_length(ids) then
       raise exception 'Choose distinct current team members for %', event_slug;

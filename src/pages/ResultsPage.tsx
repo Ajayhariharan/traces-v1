@@ -32,7 +32,7 @@ export function ResultsPage({
   onGajaData?: (data: ResultsGajaData) => void;
 }) {
   const { collegeName } = companion;
-  const { directory, refresh: refreshColleges, available } = useCollegeDirectory();
+  const { directory, refresh: refreshColleges } = useCollegeDirectory();
   const resolve = useMemo(() => collegeResolver(directory.groups), [directory.groups]);
   const [store, setStore] = useState<ScoreStoreMap>({});
   const [unavailable, setUnavailable] = useState(false);
@@ -62,7 +62,8 @@ export function ResultsPage({
     const refresh = async () => {
       if (busy || document.hidden) return;
       busy = true;
-      const [fresh] = await Promise.all([syncScoresFromSupabase().catch(() => null), refreshColleges()]);
+      void refreshColleges();
+      const fresh = await syncScoresFromSupabase().catch(() => null);
       busy = false;
       if (active) {
         setStore(fresh ?? {});
@@ -114,8 +115,7 @@ export function ResultsPage({
   return (
     <main className="min-h-screen w-full px-4 pt-24 pb-28 sm:px-8 lg:px-12">
       <div className="mx-auto w-full max-w-6xl space-y-6">
-        {available === false && !sampling && <p role="status">College name corrections could not be refreshed. Standings may be provisional.</p>}
-        {unavailable && !sampling && <p role="alert">Unable to load published results from Supabase.</p>}
+        {unavailable && !sampling && <p role="alert">Results are temporarily unavailable. Please try again shortly.</p>}
         <section className="profile-celtic-card p-6 text-center sm:p-10">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#D4B074]/55 bg-[#0f6b56]/20 text-[#FFD166]">
             <Trophy className="h-7 w-7" />

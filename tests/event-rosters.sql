@@ -12,7 +12,7 @@ begin
   select tid, 'TEST' || i from generate_series(1,8) i;
 
   lineup := '{"wall-painting":["TEST1","TEST2","TEST3","TEST4"],
-              "paper-dressing":["TEST5","TEST6","TEST7","TEST8"]}';
+              "paper-dressing":["TEST1","TEST6","TEST7","TEST8"]}';
   for bad in select value from jsonb_array_elements('[
     [], ["TEST1","TEST2","TEST3"],
     ["TEST1","TEST2","TEST3","TEST4","TEST5"],
@@ -32,6 +32,13 @@ begin
   update public.teams set selected_events = '["wall-painting","paper-dressing"]',
     event_rosters = lineup where id = tid;
   assert (select not is_locked and event_rosters = lineup from public.teams where id = tid);
+  begin
+    update public.teams set is_locked = true,
+      event_rosters = jsonb_set(lineup, '{paper-dressing}', '["TEST5","TEST6","TEST7","TEST8"]') where id = tid;
+    raise exception 'Accepted lineup without team leader';
+  exception when raise_exception then
+    if sqlerrm not like 'The team leader is required%' then raise; end if;
+  end;
   update public.teams set is_locked = true where id = tid;
   assert (select is_locked and event_rosters = lineup from public.teams where id = tid);
   assert (select count(*) = 8 from public.team_members where team_id = tid);

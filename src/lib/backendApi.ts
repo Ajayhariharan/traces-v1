@@ -9,10 +9,7 @@ export function getBackendApiUrl(): string | null {
 }
 
 export function isProtectedBackendRequired(): boolean {
-  return (
-    Boolean(import.meta.env.PROD) &&
-    import.meta.env.VITE_ENABLE_BACKEND_SECURITY === "true"
-  );
+  return import.meta.env.PROD || import.meta.env.VITE_ENABLE_BACKEND_SECURITY === "true";
 }
 
 export function getApiToken(): string | null {

@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { callBackendApi, getApiToken } from "@/lib/backendApi";
 import type { SavedDirectory, useCollegeDirectory } from "@/lib/collegeDirectory";
 import { canGroup, cleanName, collegeKey, collegeResolver, type CollegeEdit } from "../../supabase/functions/_shared/colleges";
@@ -66,9 +66,10 @@ export function CollegeManager({ names, adminName, directory, available, refresh
   }
   const target = options.find(n => collegeKey(n) === collegeKey(official) && !chosen.includes(n));
   return <details className="rounded-2xl border border-emerald-900 bg-slate-900 p-4 text-sm text-slate-200">
-    <summary className="cursor-pointer font-semibold text-emerald-200">Manage college names · {groups.length} saved · {suggestions.length} possible matches</summary>
+    <summary className="cursor-pointer font-semibold text-emerald-200">Manage college names · {groups.length} saved · {suggestions.length} possible matches
+      {available === false && <span className="ml-2 text-amber-200">Directory offline</span>}</summary>
     <p className="my-3 text-xs text-slate-300">Case, spacing, commas and periods are handled automatically. Select one name to rename it or several to merge. Changes apply to past and future standings. Original records stay intact.</p>
-    {available === false && <p role="alert">Shared directory unavailable. Saving is disabled. <button className={button} onClick={refresh}>Retry</button></p>}
+    {available === false && <p role="alert">College name corrections could not be refreshed. Standings may be provisional. Saving is disabled. <button className={button} onClick={refresh}>Retry</button></p>}
     <fieldset disabled={busy} className="min-w-0 space-y-3">
       {suggestions.map(([short, full]) => <button key={full} className={button} onClick={() => { select([short, full]); rename(full); }}>Review {short} / {full}</button>)}
       <input className={input} aria-label="Filter college names" placeholder="Find a college or abbreviation" value={query} onChange={e=>search(e.target.value)} />

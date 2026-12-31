@@ -1,4 +1,5 @@
 import { Calendar, MapPin, Mic2, Sparkles, Star } from "lucide-react";
+import { eventsData } from "@/data/events";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
 import type { PageRoute } from "@/types/navigation";
@@ -126,7 +127,7 @@ export function SpecialAppearancePage({
             onClick={() => onNavigatePage("events")}
             className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#D4B074]/45 bg-[#071011]/85 px-5 text-xs font-semibold text-[#F2ECE1] hover:border-[#6EE7B7]"
           >
-            <span>Explore All 22 Missions</span>
+            <span>Explore All {eventsData.length} Missions</span>
           </button>
         </div>
       </div>

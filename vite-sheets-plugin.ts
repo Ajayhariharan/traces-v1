@@ -194,6 +194,9 @@ export function tracesSheetsApiPlugin(): Plugin {
           for await (const chunk of req) chunks.push(chunk as Buffer);
           const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as {
             action?: string;
+            role?: string;
+            name?: string;
+            passcode?: string;
             adminId?: string;
             adminPassword?: string;
             participantId?: string;
@@ -208,6 +211,22 @@ export function tracesSheetsApiPlugin(): Plugin {
             res.end(JSON.stringify(login.body));
             return;
           }
+          if (body.action === "dev_staff_login") {
+            const name = String(body.name ?? "").trim().replace(/\s+/g, " ");
+            const master = name.toLowerCase() === (env.MASTER_ADMIN_ID || "imxeus@gmail.com").toLowerCase();
+            const role = body.role === "Faculty" && master ? "Admin" : body.role;
+            const expected = role === "Admin" && master ? env.MASTER_ADMIN_PASSCODE
+              : role === "Faculty" ? env.ADMIN_FACULTY_PASSCODE
+              : role === "Coordinator" ? env.ADMIN_COORD_PASSCODE : "";
+            if (env.VITE_ENABLE_BACKEND_SECURITY === "true" || !name || !expected ||
+                !safeEqual(String(body.passcode ?? "").trim(), expected)) {
+              res.statusCode = 401;
+              res.end(JSON.stringify({ error: "Invalid staff credentials." }));
+              return;
+            }
+            res.end(JSON.stringify({ session: { role, name, loggedInAt: new Date().toISOString() } }));
+            return;
+          }
           const email = env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
           const privateKey = env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY;
           const sheetId = env.GOOGLE_SHEETS_SPREADSHEET_ID;
@@ -215,69 +234,6 @@ export function tracesSheetsApiPlugin(): Plugin {
           if (!email || !privateKey || !sheetId) {
             res.statusCode = 503;
             res.end(JSON.stringify({ error: "Google Sheet service account not configured in .env.local." }));
-            return;
-          }
-
-          if (body.action === "admin_list") {
-            const adminId = String(body.adminId ?? "").trim().toLowerCase();
-            const adminPassword = String(body.adminPassword ?? "").trim();
-            const expectedPass = String(
-              env.MASTER_ADMIN_PASSCODE || env.VITE_MASTER_ADMIN_PASSCODE || "imxeus95"
-            ).trim();
-            if (adminId !== "imxeus@gmail.com" || !adminPassword || !safeEqual(adminPassword, expectedPass)) {
-              res.statusCode = 401;
-              res.end(JSON.stringify({ error: "Unauthorized admin credentials" }));
-              return;
-            }
-
-            const token = await getAccessToken(email, privateKey);
-            const url = new URL(
-              `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}`
-            );
-            url.searchParams.set("valueRenderOption", "FORMATTED_VALUE");
-            const sRes = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
-            if (!sRes.ok) {
-              res.statusCode = 503;
-              res.end(JSON.stringify({ error: `Google Sheets API error (${sRes.status})` }));
-              return;
-            }
-            const data = (await sRes.json()) as { values?: unknown[][] };
-            const rawList = parseRows(data.values ?? []);
-            const participants = rawList.map((p) => {
-              const teamMembers = p.teamName
-                ? rawList
-                    .filter(
-                      (m) =>
-                        m.teamName &&
-                        m.teamName.toLowerCase() === p.teamName.toLowerCase() &&
-                        m.collegeName.toLowerCase() === p.collegeName.toLowerCase()
-                    )
-                    .map((m) => ({
-                      participantId: m.participantId,
-                      fullName: m.fullName,
-                      department: m.department,
-                      yearOfStudy: m.yearOfStudy,
-                    }))
-                : [];
-              return {
-                participantId: p.participantId,
-                fullName: p.fullName,
-                dob: p.dob || undefined,
-                gender: p.gender,
-                collegeName: p.collegeName,
-                department: p.department,
-                yearOfStudy: p.yearOfStudy,
-                maskedMobile: p.phoneLast10 ? `+91 ${p.phoneLast10}` : "Not provided",
-                email: p.email || undefined,
-                eventTitles: p.eventTitles,
-                teamName: p.teamName || "",
-                teamMembers,
-                accommodationRequired: p.accommodationRequired,
-                paymentStatus: p.paymentStatus,
-              };
-            });
-            res.statusCode = 200;
-            res.end(JSON.stringify({ authenticated: true, participants }));
             return;
           }
 

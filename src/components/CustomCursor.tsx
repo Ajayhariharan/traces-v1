@@ -9,6 +9,30 @@ const INTERACTIVE_SELECTOR =
 const TEXT_INPUT_SELECTOR =
   'input[type="text"], input[type="search"], input[type="email"], input[type="password"], input:not([type]), textarea, [contenteditable="true"]';
 
+// Native scrollbar hit tests target the scroll container itself. Its client
+// box excludes the scrollbar, including a left-hand scrollbar in RTL layouts.
+function overScrollbar(e: MouseEvent) {
+  const el = e.target;
+  if (!(el instanceof HTMLElement)) return false;
+  if (el === document.documentElement || el === document.body) {
+    const root = document.documentElement;
+    return e.clientX >= root.clientWidth || e.clientY >= root.clientHeight;
+  }
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  if (!w || !h || (w === el.clientWidth && h === el.clientHeight)) return false;
+  const style = getComputedStyle(el);
+  const rect = el.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * w / rect.width;
+  const y = (e.clientY - rect.top) * h / rect.height;
+  const inVertical = /^(auto|scroll)$/.test(style.overflowY) &&
+    ((x >= parseFloat(style.borderLeftWidth) && x < el.clientLeft) ||
+     (x >= el.clientLeft + el.clientWidth && x < w - parseFloat(style.borderRightWidth)));
+  const inHorizontal = /^(auto|scroll)$/.test(style.overflowX) &&
+    y >= el.clientTop + el.clientHeight && y < h - parseFloat(style.borderBottomWidth);
+  return inVertical || inHorizontal;
+}
+
 interface Spark {
   x: number;
   y: number;
@@ -338,7 +362,24 @@ export function CustomCursor({ pointerRef, portalTarget }: {
       }
     };
 
+    let nativeScroll = false;
+    const syncScrollbar = (e: PointerEvent) => {
+      // Browsers can consume pointerup during a native thumb drag.
+      const hide = (nativeScroll && !!e.buttons) || overScrollbar(e);
+      if (hide !== nativeScroll) {
+        nativeScroll = hide;
+        dot.style.visibility = canvas.style.visibility = hide ? "hidden" : "";
+        if (hide) {
+          setVisible(false);
+          sparks.length = arcs.length = 0;
+          ctx.clearRect(0, 0, width, height);
+        }
+      }
+      return hide;
+    };
+
     const onPointerMove = (e: PointerEvent) => {
+      if (syncScrollbar(e)) return;
       if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") {
         setVisible(false);
         return;
@@ -474,7 +515,7 @@ export function CustomCursor({ pointerRef, portalTarget }: {
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0 || isTextInput || reducedMotion) return;
+      if (syncScrollbar(e) || e.button !== 0 || isTextInput || reducedMotion) return;
       emitClickThunder(e.clientX, e.clientY);
       if (strikeTimer !== null) window.clearTimeout(strikeTimer);
       isStriking = true;
@@ -490,6 +531,7 @@ export function CustomCursor({ pointerRef, portalTarget }: {
     };
 
     const onWindowBlur = () => {
+      setVisible(false);
       isStriking = false;
       isHovering = false;
       setCursorStateClass("idle");

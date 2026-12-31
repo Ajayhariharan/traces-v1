@@ -13,7 +13,7 @@ const input = { participantId: " test001 ", dob: "03/04/2001" };
 
 test("login works without a Sheet and returns the app profile without DOB", async t => {
   Object.assign(process.env, env, { VITE_ENABLE_BACKEND_SECURITY: "false" });
-  const fetchMock = t.mock.method(globalThis, "fetch", async () => Response.json([row]));
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => Response.json({ ok:true, participant:row, token:"test-token" }));
   const response = await handler({ httpMethod: "POST", body: JSON.stringify({ action: "participant_login", ...input }) });
   assert.equal(response.statusCode, 200);
   const result = JSON.parse(response.body);
@@ -24,8 +24,9 @@ test("login works without a Sheet and returns the app profile without DOB", asyn
   assert.equal("dob" in result.participant, false);
   assert.equal(fetchMock.mock.callCount(), 1);
   const url = new URL(fetchMock.mock.calls[0].arguments[0]);
-  assert.equal(url.pathname, "/rest/v1/participants");
-  assert.equal(url.searchParams.get("participant_id"), "eq.TEST001");
+  assert.equal(url.pathname, "/functions/v1/traces-api");
+  assert.equal(result.token, "test-token");
+  assert.equal(JSON.parse(fetchMock.mock.calls[0].arguments[1].body).participantId,"TEST001");
 });
 
 test("invalid IDs, mismatched dates, missing dates and phone numbers fail", async t => {
