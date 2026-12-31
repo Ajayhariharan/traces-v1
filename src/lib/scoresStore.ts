@@ -1,3 +1,4 @@
+import { standings, type Attempt } from "./connectX";
 import { eventsData, type EventItem } from "@/data/events";
 import { teamData } from "@/data/team";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -15,6 +16,9 @@ export interface AdminSession {
 }
 
 export interface TeamScoreEntry {
+  attempts?: Attempt[];
+  suddenDeath?: number;
+  verified?: boolean;
   id: string;
   teamName: string;
   collegeName: string;
@@ -306,10 +310,71 @@ export async function syncScoresFromSupabase(assigned?: Set<string>): Promise<Sc
   return merged;
 }
 
+export function calcTleR1Total(rubrics?: number[]): number {
+  return (
+    (Number(rubrics?.[0]) || 0) * 2 +
+    (Number(rubrics?.[1]) || 0) * 10 +
+    (Number(rubrics?.[2]) || 0) * 7 +
+    (Number(rubrics?.[3]) || 0) * 5 +
+    (Number(rubrics?.[4]) || 0) * 3
+  );
+}
+
+// Encoded turn state in rubrics[5..7] (non-negative so normalizeRubrics preserves negative points):
+// 0 = unset, 1 = SAFE Correct (+5), 2 = SAFE Incorrect (0),
+// 3 = RISK Correct (+10), 4 = RISK Incorrect (-5),
+// 5 = DANGER Correct (+20), 6 = DANGER Incorrect (-10)
+export function tleTurnPoints(code?: number): number {
+  switch (Number(code) || 0) {
+    case 1: return 5;
+    case 2: return 0;
+    case 3: return 10;
+    case 4: return -5;
+    case 5: return 20;
+    case 6: return -10;
+    default: return 0;
+  }
+}
+
+export function calcTleR2Total(rubrics?: number[]): number {
+  return (
+    tleTurnPoints(rubrics?.[5]) +
+    tleTurnPoints(rubrics?.[6]) +
+    tleTurnPoints(rubrics?.[7])
+  );
+}
+
+export function calcTleCumulativeTotal(rubrics?: number[]): number {
+  return calcTleR1Total(rubrics) + calcTleR2Total(rubrics);
+}
+
 export function autoRankEntries(
   entries: TeamScoreEntry[],
   eventSlug?: string
 ): TeamScoreEntry[] {
+  if (eventSlug === "connect-x") return standings(entries).map(row => row.entry);
+  if (eventSlug === "think-like-eleven") {
+    const sorted = [...entries].sort((a, b) => {
+      const cumDiff = calcTleCumulativeTotal(b.rubrics) - calcTleCumulativeTotal(a.rubrics);
+      if (cumDiff !== 0) return cumDiff;
+      return calcTleR1Total(b.rubrics) - calcTleR1Total(a.rubrics);
+    });
+    return sorted.map((entry, idx) => {
+      const cum = calcTleCumulativeTotal(entry.rubrics);
+      const hasActivity = cum !== 0 || [0,1,2,3,4,5,6,7].some((i) => (Number(entry.rubrics?.[i]) || 0) > 0);
+      return {
+        ...entry,
+        rank:
+          idx === 0 && hasActivity
+            ? 1
+            : idx === 1 && hasActivity
+              ? 2
+              : idx === 2 && hasActivity
+                ? 3
+                : null,
+      };
+    });
+  }
   if (eventSlug === "wall-painting") {
     const r1Sum = (e: TeamScoreEntry) =>
       [0, 1, 2, 3].reduce((sum, i) => sum + (Number(e.rubrics?.[i]) || 0), 0);

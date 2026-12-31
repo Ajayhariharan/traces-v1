@@ -241,7 +241,7 @@ export const eventsData: EventItem[] = [
       "The performance must be completely live and played by the participants.",
     ],
     rulebooks: [{ label: "Instrumentals Rulebook", url: "/rulebooks/instrumentals.pdf" }],
-    coordinators: [],
+    coordinators: [{ name: "Sriram S" }],
     feeInr: 531,
   },
   {
@@ -1039,10 +1039,12 @@ export const eventsData: EventItem[] = [
       },
       {
         name: "Praveen Kumar R",
+        photoUrl: "/coordinators/praveen-kumar-r.jpg",
         gender: "male",
       },
       {
         name: "Shashika S S",
+        photoUrl: "/coordinators/shashika-ss.jpg",
         gender: "female",
       },
     ]),
@@ -1062,7 +1064,7 @@ export const eventsData: EventItem[] = [
     startIso: "2027-01-24T11:00:00+05:30",
     endIso: "2027-01-24T13:30:00+05:30",
     timeDisplay: "11:00 AM",
-    venue: "Mechanical Seminar Hall",
+    venue: "IT Seminar Hall",
     format: "Auction Quiz with Special Rounds",
     rules: [
       "Each team starts with 1,000 virtual X-Points (XP) and cannot borrow or share XP.",
@@ -1079,10 +1081,12 @@ export const eventsData: EventItem[] = [
       },
       {
         name: "Meghaa K V",
+        photoUrl: "/coordinators/meghaa-kv.jpg",
         gender: "female",
       },
       {
         name: "Mohit B",
+        photoUrl: "/coordinators/mohit-b.jpg",
         gender: "male",
       },
     ]),

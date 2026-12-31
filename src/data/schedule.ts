@@ -245,7 +245,7 @@ export const scheduleData: ScheduleSlot[] = [
     title: "Connect X",
     club: "Quizzard",
     categorySlug: "other-competitions",
-    venue: "Mechanical Seminar Hall",
+    venue: "IT Seminar Hall",
     eventSlug: "connect-x",
   },
   {

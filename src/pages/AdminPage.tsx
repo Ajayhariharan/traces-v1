@@ -1,3 +1,5 @@
+import { ConnectXPanel } from "@/components/ConnectXPanel";
+import { publicationError } from "@/lib/connectX";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -69,6 +71,9 @@ import {
 import {
   type AdminSession,
   autoRankEntries,
+  calcTleCumulativeTotal,
+  calcTleR1Total,
+  calcTleR2Total,
   getCollegeLeaderboard,
   getEventsForAdmin,
   RANK_POINTS,
@@ -76,6 +81,7 @@ import {
   type ScoreStoreMap,
   syncScoresFromSupabase,
   type TeamScoreEntry,
+  tleTurnPoints,
 } from "@/lib/scoresStore";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import type { PageRoute } from "@/types/navigation";
@@ -209,6 +215,45 @@ const WALL_PAINTING_R2_RUBRICS = [
 
 const WALL_PAINTING_R1_QUALIFY_MIN = 25;
 
+const TARANG_RUBRICS = [
+  { label: "Technical Proficiency (30)", max: 30 },
+  { label: "Rhythm & Musicality (25)", max: 25 },
+  { label: "Expressions & Abhinaya (25)", max: 25 },
+  { label: "Choreography, Grace & Presentation (20)", max: 20 },
+] as const;
+
+const GROOVEX_RUBRICS = [
+  { label: "Dance Technique & Execution (30)", max: 30 },
+  { label: "Choreography & Creativity (25)", max: 25 },
+  { label: "Musicality & Rhythm (20)", max: 20 },
+  { label: "Expression, Stage Presence & Presentation (25)", max: 25 },
+] as const;
+
+const DYNAMIX_RUBRICS = [
+  { label: "Synchronization & Coordination (30)", max: 30 },
+  { label: "Choreography & Creativity (25)", max: 25 },
+  { label: "Dance Technique & Musicality (20)", max: 20 },
+  { label: "Teamwork, Stage Presence & Presentation (25)", max: 25 },
+] as const;
+
+const THINK_LIKE_ELEVEN_R1_RUBRICS = [
+  { label: "Direct Qs Correct (+2)", mult: 2 },
+  { label: "Clue 1 Correct (+10)", mult: 10 },
+  { label: "Clue 2 Correct (+7)", mult: 7 },
+  { label: "Clue 3 Correct (+5)", mult: 5 },
+  { label: "Clue 4 Correct (+3)", mult: 3 },
+] as const;
+
+function calcThinkLikeElevenR1Total(rubrics: number[]): number {
+  return (
+    (Number(rubrics[0]) || 0) * 2 +
+    (Number(rubrics[1]) || 0) * 10 +
+    (Number(rubrics[2]) || 0) * 7 +
+    (Number(rubrics[3]) || 0) * 5 +
+    (Number(rubrics[4]) || 0) * 3
+  );
+}
+
 function normalizeRubrics(rubrics?: number[], count = RUBRIC_COUNT): number[] {
   return Array.from({ length: count }, (_, idx) => {
     const val = Number(rubrics?.[idx]);
@@ -262,6 +307,7 @@ export function AdminPage({
 
   const [store, setStore] = useState<ScoreStoreMap>({});
   const [wallPaintingRound, setWallPaintingRound] = useState<1 | 2>(1);
+  const [tleRound, setTleRound] = useState<1 | 2>(1);
   const [selectedSlug, setSelectedSlug] = useState<string>(
     () => getEventsForAdmin(admin)[0]?.slug ?? eventsData[0]?.slug ?? ""
   );
@@ -634,7 +680,7 @@ export function AdminPage({
           e.rubrics,
           activeEvent.slug === "the-word-rush"
             ? 7
-            : activeEvent.slug === "wall-painting"
+            : activeEvent.slug === "wall-painting" || activeEvent.slug === "think-like-eleven"
               ? 9
               : RUBRIC_COUNT
         ),
@@ -907,7 +953,11 @@ export function AdminPage({
   const isMovieVerse = activeEvent.slug === "movie-verse";
   const isFrameByFrame = activeEvent.slug === "frame-by-frame";
   const isWallPainting = activeEvent.slug === "wall-painting";
-  const rubricCount = isWordRush ? 7 : isWallPainting ? 9 : RUBRIC_COUNT;
+  const isTarang = activeEvent.slug === "tarang";
+  const isGroovex = activeEvent.slug === "groovex";
+  const isDynamix = activeEvent.slug === "dynamix";
+  const isThinkLikeEleven = activeEvent.slug === "think-like-eleven";
+  const rubricCount = isWordRush ? 7 : isWallPainting || isThinkLikeEleven ? 9 : RUBRIC_COUNT;
   const isTamil50Event = isSorpor || isKavipoma || isPaperDressing || isSoloSinging || isGroupSinging || isInstrumentals || isMovieVerse || isFrameByFrame || isWallPainting;
   const activeRubrics = useMemo(
     () =>
@@ -940,8 +990,16 @@ export function AdminPage({
                                     ? WALL_PAINTING_R1_RUBRICS
                                     : WALL_PAINTING_R2_RUBRICS
                                   ).map((r) => ({ label: r.label, max: r.max as number | undefined }))
-                                : RUBRIC_LABELS.map((label) => ({ label, max: undefined as number | undefined })),
-    [isSorpor, isKavipoma, isTamilodu, isSymmetry, isPaperDressing, isFacePainting, isThreePicStory, isSoloSinging, isGroupSinging, isInstrumentals, isMovieVerse, isFrameByFrame, isWallPainting, wallPaintingRound]
+                                : isTarang
+                                  ? TARANG_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                                  : isGroovex
+                                    ? GROOVEX_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                                : isDynamix
+                                  ? DYNAMIX_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                                  : isThinkLikeEleven && tleRound === 1
+                                    ? THINK_LIKE_ELEVEN_R1_RUBRICS.map((r) => ({ label: r.label, max: undefined as number | undefined }))
+                                    : RUBRIC_LABELS.map((label) => ({ label, max: undefined as number | undefined })),
+    [isSorpor, isKavipoma, isTamilodu, isSymmetry, isPaperDressing, isFacePainting, isThreePicStory, isSoloSinging, isGroupSinging, isInstrumentals, isMovieVerse, isFrameByFrame, isWallPainting, wallPaintingRound, isTarang, isGroovex, isDynamix, isThinkLikeEleven, tleRound]
   );
 
   const liveRankMap = useMemo(() => {
@@ -985,11 +1043,13 @@ export function AdminPage({
           ? nextRubrics[0] ?? 0
           : isWordRush
             ? sumRubrics(nextRubrics.slice(0, 5))
-            : isWallPainting
-              ? sumRubrics(nextRubrics.slice(4, 9)) > 0
-                ? sumRubrics(nextRubrics.slice(4, 9))
-                : sumRubrics(nextRubrics.slice(0, 4))
-              : sumRubrics(nextRubrics);
+            : isThinkLikeEleven
+              ? calcTleCumulativeTotal(nextRubrics)
+              : isWallPainting
+                ? sumRubrics(nextRubrics.slice(4, 9)) > 0
+                  ? sumRubrics(nextRubrics.slice(4, 9))
+                  : sumRubrics(nextRubrics.slice(0, 4))
+                : sumRubrics(nextRubrics);
         return {
           ...row,
           rubrics: nextRubrics,
@@ -1000,6 +1060,14 @@ export function AdminPage({
   };
 
   const commitScores = async (nextStore: ScoreStoreMap) => {
+    const connect = nextStore["connect-x"];
+    if (connect?.published && connect !== store["connect-x"]) {
+      const issue = publicationError(connect.entries);
+      if (issue) {
+        setDataError(issue);
+        return false;
+      }
+    }
     const ok = await saveScoreStore(store, nextStore).catch(() => false);
     if (!ok) {
       setDataError("Score changes could not be saved. Refresh to check the current scores.");
@@ -1025,13 +1093,15 @@ export function AdminPage({
           ? Number(rubrics[0] ?? 0)
           : isWordRush
             ? sumRubrics(rubrics.slice(0, 5))
-            : isWallPainting
-              ? sumRubrics(rubrics.slice(4, 9)) > 0
-                ? sumRubrics(rubrics.slice(4, 9))
-                : sumRubrics(rubrics.slice(0, 4))
-              : hasRubricScores
-                ? sumRubrics(rubrics)
-                : row.score,
+            : isThinkLikeEleven
+              ? calcTleCumulativeTotal(rubrics)
+              : isWallPainting
+                ? sumRubrics(rubrics.slice(4, 9)) > 0
+                  ? sumRubrics(rubrics.slice(4, 9))
+                  : sumRubrics(rubrics.slice(0, 4))
+                : hasRubricScores
+                  ? sumRubrics(rubrics)
+                  : row.score,
         locked: toggledToLocked,
       };
     });
@@ -1051,15 +1121,17 @@ export function AdminPage({
               ? Number(rubrics[0] ?? 0)
               : isWordRush
                 ? sumRubrics(rubrics.slice(0, 5))
-                : isWallPainting
-                  ? sumRubrics(rubrics.slice(4, 9)) > 0
-                    ? sumRubrics(rubrics.slice(4, 9))
-                    : sumRubrics(rubrics.slice(0, 4))
-                  : hasRubricScores
-                    ? sumRubrics(rubrics)
-                    : Number.isFinite(Number(e.score))
-                      ? Number(e.score)
-                      : 0,
+                : isThinkLikeEleven
+                  ? calcTleCumulativeTotal(rubrics)
+                  : isWallPainting
+                    ? sumRubrics(rubrics.slice(4, 9)) > 0
+                      ? sumRubrics(rubrics.slice(4, 9))
+                      : sumRubrics(rubrics.slice(0, 4))
+                    : hasRubricScores
+                      ? sumRubrics(rubrics)
+                      : Number.isFinite(Number(e.score))
+                        ? Number(e.score)
+                        : 0,
             locked: Boolean(e.locked),
             escapeStatus: e.escapeStatus?.trim() || "",
             remarks: e.remarks?.trim() || "",
@@ -1141,8 +1213,8 @@ export function AdminPage({
           "College",
           ...(isInstrumentals ? ["Instrument(s) Name"] : []),
           ...activeRubrics.map((r) => r.label),
-          isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : isSymmetry ? "Total (16)" : isFacePainting ? "Total (100)" : isThreePicStory ? "Total (12)" : "Total Pts",
-          isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isThreePicStory ? "Rank" : "Auto Place",
+          isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : isSymmetry ? "Total (16)" : isFacePainting || isTarang || isGroovex || isDynamix ? "Total (100)" : isThreePicStory ? "Total (12)" : "Total Pts",
+          isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isTarang || isGroovex || isDynamix || isThreePicStory ? "Rank" : "Auto Place",
         ];
     const escapeCsv = (v: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = draftEntries.map((row, idx) => {
@@ -1291,6 +1363,18 @@ export function AdminPage({
   };
 
   const persistCurrentEvent = (published: boolean) => {
+    if (activeEvent.slug === "connect-x") {
+      const names = draftEntries.map(t => t.teamName.trim().toLowerCase()).filter(Boolean);
+      if (!names.length || new Set(names).size !== names.length) {
+        setStatusNotice("Enter distinct Connect X team names.");
+        return;
+      }
+      const issue = published && publicationError(calculatedPreview);
+      if (issue) {
+        setStatusNotice(issue);
+        return;
+      }
+    }
     if (admin.role === "Coordinator" && store[activeEvent.slug]?.published) {
       setStatusNotice(
         `Scores for ${activeEvent.title} are already published and locked for Coordinators.`
@@ -1311,15 +1395,17 @@ export function AdminPage({
               ? Number(rubrics[0] ?? 0)
               : isWordRush
                 ? sumRubrics(rubrics.slice(0, 5))
-                : isWallPainting
-                  ? sumRubrics(rubrics.slice(4, 9)) > 0
-                    ? sumRubrics(rubrics.slice(4, 9))
-                    : sumRubrics(rubrics.slice(0, 4))
-                  : hasRubricScores
-                    ? sumRubrics(rubrics)
-                    : Number.isFinite(Number(e.score))
-                      ? Number(e.score)
-                      : 0,
+                : isThinkLikeEleven
+                  ? calcTleCumulativeTotal(rubrics)
+                  : isWallPainting
+                    ? sumRubrics(rubrics.slice(4, 9)) > 0
+                      ? sumRubrics(rubrics.slice(4, 9))
+                      : sumRubrics(rubrics.slice(0, 4))
+                    : hasRubricScores
+                      ? sumRubrics(rubrics)
+                      : Number.isFinite(Number(e.score))
+                        ? Number(e.score)
+                        : 0,
             escapeStatus: e.escapeStatus?.trim() || "",
             remarks: e.remarks?.trim() || "",
           };
@@ -2494,6 +2580,7 @@ export function AdminPage({
                       type="button"
                       disabled={isCoordinatorPublishedLocked}
                       onClick={handleAddRow}
+                      hidden={activeEvent.slug === "connect-x"}
                       className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <Plus className="h-3.5 w-3.5 shrink-0" />
@@ -2519,15 +2606,53 @@ export function AdminPage({
               ) : null}
 
               {/* Excel-like Jury Entry Data Table */}
-              {(() => {
+              {activeEvent.slug === "connect-x" ? (
+                <ConnectXPanel teams={draftEntries} change={next => { setStatusNotice(null); setDraftEntries(next); }}
+                  dirty={draftEdited.current}
+                  locked={isCoordinatorPublishedLocked} published={!!activeSheet?.published}
+                  save={persistCurrentEvent} add={handleAddRow} />
+              ) : (() => {
                 const q = tableSearch.trim().toLowerCase();
+                // Compute Top 10 & sudden-death tie status for Think Like Eleven Round 1
+                const tleQualifyMap = new Map<string, "qualified" | "tie" | "not">();
+                if (isThinkLikeEleven) {
+                  const scored = draftEntries
+                    .filter((r) => r.teamName.trim())
+                    .map((r) => ({
+                      id: r.id,
+                      r1: calcThinkLikeElevenR1Total(normalizeRubrics(r.rubrics, 9)),
+                      override: r.escapeStatus ?? "",
+                    }))
+                    .sort((a, b) => b.r1 - a.r1);
+                  const cutoff = scored.length >= 10 ? scored[9].r1 : -1;
+                  const countAbove = cutoff > 0 ? scored.filter((s) => s.r1 > cutoff).length : 0;
+                  const countAtCutoff = cutoff > 0 ? scored.filter((s) => s.r1 === cutoff).length : 0;
+                  const hasTieAt10 = cutoff > 0 && countAbove + countAtCutoff > 10;
+                  scored.forEach((s, i) => {
+                    if (s.override === "Qualified") {
+                      tleQualifyMap.set(s.id, "qualified");
+                    } else if (s.override === "Not Qualified") {
+                      tleQualifyMap.set(s.id, "not");
+                    } else if (s.r1 <= 0) {
+                      tleQualifyMap.set(s.id, "not");
+                    } else if (hasTieAt10 && s.r1 === cutoff) {
+                      tleQualifyMap.set(s.id, "tie");
+                    } else if (i < 10) {
+                      tleQualifyMap.set(s.id, "qualified");
+                    } else {
+                      tleQualifyMap.set(s.id, "not");
+                    }
+                  });
+                }
                 const baseRows =
                   isWallPainting && wallPaintingRound === 2
                     ? draftEntries.filter((r) => {
                         const wpRubrics = normalizeRubrics(r.rubrics, 9);
                         return sumRubrics(wpRubrics.slice(0, 4)) > WALL_PAINTING_R1_QUALIFY_MIN;
                       })
-                    : draftEntries;
+                    : isThinkLikeEleven && tleRound === 2
+                      ? draftEntries.filter((r) => tleQualifyMap.get(r.id) === "qualified")
+                      : draftEntries;
                 const visibleRows = q
                   ? baseRows.filter(
                       (r) =>
@@ -2596,6 +2721,28 @@ export function AdminPage({
                                 onClick={() => setWallPaintingRound(r)}
                                 className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
                                   wallPaintingRound === r
+                                    ? "bg-indigo-600 text-white shadow-sm"
+                                    : "text-slate-400 hover:text-slate-200"
+                                }`}
+                              >
+                                Round {r}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                        {isThinkLikeEleven ? (
+                          <div
+                            role="group"
+                            aria-label="Think Like Eleven round selector"
+                            className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5"
+                          >
+                            {([1, 2] as const).map((r) => (
+                              <button
+                                key={r}
+                                type="button"
+                                onClick={() => setTleRound(r)}
+                                className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                                  tleRound === r
                                     ? "bg-indigo-600 text-white shadow-sm"
                                     : "text-slate-400 hover:text-slate-200"
                                 }`}
@@ -2769,6 +2916,34 @@ export function AdminPage({
                                   Remarks
                                 </th>
                               </>
+                            ) : isThinkLikeEleven && tleRound === 2 ? (
+                              <>
+                                <th className="w-24 border-r border-slate-800 bg-sky-500/10 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300">
+                                  Round 1 Carry
+                                </th>
+                                {[1, 2, 3].map((t) => (
+                                  <Fragment key={t}>
+                                    <th className="min-w-[138px] border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-indigo-300">
+                                      Turn {t} Level
+                                    </th>
+                                    <th className="w-20 border-r border-slate-800 bg-slate-900 px-2 py-2.5 text-center text-[10.5px] font-bold text-sky-300">
+                                      Turn {t} Score
+                                    </th>
+                                  </Fragment>
+                                ))}
+                                <th className="w-24 border-r border-slate-800 bg-indigo-500/10 px-2 py-2.5 text-center font-bold text-indigo-300">
+                                  Round 2 Total
+                                </th>
+                                <th className="w-28 border-r border-slate-800 bg-amber-500/10 px-2.5 py-2.5 text-center font-bold text-amber-300">
+                                  Cumulative Total
+                                </th>
+                                <th className="w-24 border-r border-slate-800 px-2.5 py-2.5 text-center">
+                                  Rank
+                                </th>
+                                <th className="min-w-[140px] border-r border-slate-800 px-2.5 py-2.5 text-center">
+                                  Remarks
+                                </th>
+                              </>
                             ) : (
                               <>
                                 {isInstrumentals ? (
@@ -2785,11 +2960,32 @@ export function AdminPage({
                                   </th>
                                 ))}
                                 <th className="w-24 border-r border-slate-800 bg-amber-500/10 px-2.5 py-2.5 text-center font-bold text-amber-300">
-                                  {isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : isSymmetry ? "Total (16)" : isFacePainting ? "Total (100)" : isThreePicStory ? "Total (12)" : "Total Pts"}
+                                  {isThinkLikeEleven
+                                    ? "Round 1 Total"
+                                    : isTamil50Event
+                                      ? "Total (50)"
+                                      : isTamilodu
+                                        ? "Total (70)"
+                                        : isSymmetry
+                                          ? "Total (16)"
+                                          : isFacePainting || isTarang || isGroovex || isDynamix
+                                            ? "Total (100)"
+                                            : isThreePicStory
+                                              ? "Total (12)"
+                                              : "Total Pts"}
                                 </th>
-                                <th className="w-24 border-r border-slate-800 px-2.5 py-2.5 text-center">
-                                  {isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isThreePicStory ? "Rank" : "Position"}
+                                <th className="w-32 border-r border-slate-800 px-2.5 py-2.5 text-center">
+                                  {isThinkLikeEleven && tleRound === 1
+                                    ? "Status (Qualified / Not)"
+                                    : isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isTarang || isGroovex || isDynamix || isThreePicStory || isThinkLikeEleven
+                                      ? "Rank"
+                                      : "Position"}
                                 </th>
+                                {isThinkLikeEleven && tleRound === 1 ? (
+                                  <th className="min-w-[140px] border-r border-slate-800 px-2.5 py-2.5 text-center">
+                                    Remarks
+                                  </th>
+                                ) : null}
                               </>
                             )}
                             <th className="w-20 px-2 py-2.5 text-center">Actions</th>
@@ -3101,6 +3297,86 @@ export function AdminPage({
                                         />
                                       </td>
                                     </>
+                                  ) : isThinkLikeEleven && tleRound === 2 ? (
+                                    (() => {
+                                      const r1Carry = calcTleR1Total(rubrics);
+                                      const r2Total = calcTleR2Total(rubrics);
+                                      const cumTotal = r1Carry + r2Total;
+                                      return (
+                                        <>
+                                          <td className="border-r border-slate-800 bg-sky-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-sky-300 tabular-nums">
+                                            {r1Carry}
+                                          </td>
+                                          {[5, 6, 7].map((tIdx) => {
+                                            const code = Number(rubrics[tIdx]) || 0;
+                                            const pts = tleTurnPoints(code);
+                                            const ptsCls =
+                                              pts > 0
+                                                ? "text-emerald-300"
+                                                : pts < 0
+                                                  ? "text-rose-300"
+                                                  : "text-slate-400";
+                                            return (
+                                              <Fragment key={tIdx}>
+                                                <td className="border-r border-slate-800 p-0">
+                                                  <select
+                                                    disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                                    value={code}
+                                                    onChange={(e) =>
+                                                      updateRubric(row.id, tIdx, e.target.value)
+                                                    }
+                                                    style={{ colorScheme: "dark" }}
+                                                    className="h-9 w-full bg-slate-950 px-1.5 text-center text-[10.5px] font-semibold text-white focus:bg-sky-500/15 focus:ring-1 focus:ring-sky-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                                  >
+                                                    <option value={0} className="bg-slate-900 text-slate-400">—</option>
+                                                    <option value={1} className="bg-slate-900 text-emerald-300">SAFE · Correct (+5)</option>
+                                                    <option value={2} className="bg-slate-900 text-slate-300">SAFE · Wrong (0)</option>
+                                                    <option value={3} className="bg-slate-900 text-emerald-300">RISK · Correct (+10)</option>
+                                                    <option value={4} className="bg-slate-900 text-rose-300">RISK · Wrong (-5)</option>
+                                                    <option value={5} className="bg-slate-900 text-emerald-300">DANGER · Correct (+20)</option>
+                                                    <option value={6} className="bg-slate-900 text-rose-300">DANGER · Wrong (-10)</option>
+                                                  </select>
+                                                </td>
+                                                <td className={`border-r border-slate-800 px-2 py-1.5 text-center font-mono text-xs font-bold tabular-nums ${ptsCls}`}>
+                                                  {code === 0 ? "—" : pts > 0 ? `+${pts}` : pts}
+                                                </td>
+                                              </Fragment>
+                                            );
+                                          })}
+                                          <td className="border-r border-slate-800 bg-indigo-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-indigo-300 tabular-nums">
+                                            {r2Total > 0 ? `+${r2Total}` : r2Total}
+                                          </td>
+                                          <td className="border-r border-slate-800 bg-amber-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-amber-300 tabular-nums">
+                                            {cumTotal}
+                                          </td>
+                                          <td className="border-r border-slate-800 px-2 py-1.5 text-center">
+                                            <div
+                                              className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
+                                            >
+                                              {autoRank === 1
+                                                ? "1st (+30)"
+                                                : autoRank === 2
+                                                  ? "2nd (+20)"
+                                                  : autoRank === 3
+                                                    ? "3rd (+10)"
+                                                    : "—"}
+                                            </div>
+                                          </td>
+                                          <td className="border-r border-slate-800 p-0">
+                                            <input
+                                              type="text"
+                                              disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                              value={row.remarks ?? ""}
+                                              placeholder="Remarks"
+                                              onChange={(e) =>
+                                                updateEntry(row.id, "remarks", e.target.value)
+                                              }
+                                              className="h-9 w-full bg-transparent px-2.5 text-xs text-slate-200 placeholder:text-slate-600 focus:bg-indigo-500/10 focus:ring-1 focus:ring-indigo-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                            />
+                                          </td>
+                                        </>
+                                      );
+                                    })()
                                   ) : (
                                     <>
                                       {isInstrumentals ? (
@@ -3159,14 +3435,53 @@ export function AdminPage({
                                         );
                                       })}
                                       <td className="border-r border-slate-800 bg-amber-500/5 px-2.5 py-1.5 text-center font-mono text-xs font-bold text-amber-300 tabular-nums">
-                                        {isWallPainting
-                                          ? wallPaintingRound === 1
-                                            ? sumRubrics(rubrics.slice(0, 4))
-                                            : sumRubrics(rubrics.slice(4, 9))
-                                          : row.score}
+                                        {isThinkLikeEleven
+                                          ? calcThinkLikeElevenR1Total(rubrics)
+                                          : isWallPainting
+                                            ? wallPaintingRound === 1
+                                              ? sumRubrics(rubrics.slice(0, 4))
+                                              : sumRubrics(rubrics.slice(4, 9))
+                                            : row.score}
                                       </td>
                                       <td className="border-r border-slate-800 px-2 py-1.5 text-center">
-                                        {isWallPainting && wallPaintingRound === 1 ? (
+                                        {isThinkLikeEleven && tleRound === 1 ? (
+                                          (() => {
+                                            const qState = tleQualifyMap.get(row.id) ?? "not";
+                                            const autoLabel =
+                                              qState === "qualified"
+                                                ? "Auto: Qualified"
+                                                : qState === "tie"
+                                                  ? "Auto: Tie (SD)"
+                                                  : "Auto: Not";
+                                            const toneCls =
+                                              qState === "qualified"
+                                                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                                                : qState === "tie"
+                                                  ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                                                  : "border-rose-500/35 bg-rose-500/10 text-rose-300";
+                                            return (
+                                              <select
+                                                disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                                value={row.escapeStatus ?? ""}
+                                                onChange={(e) =>
+                                                  updateEntry(row.id, "escapeStatus", e.target.value)
+                                                }
+                                                style={{ colorScheme: "dark" }}
+                                                className={`h-7 w-full rounded border px-1.5 text-center text-[10px] font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${toneCls}`}
+                                              >
+                                                <option value="" className="bg-slate-900 text-slate-200">
+                                                  {autoLabel}
+                                                </option>
+                                                <option value="Qualified" className="bg-slate-900 text-emerald-300">
+                                                  Qualified
+                                                </option>
+                                                <option value="Not Qualified" className="bg-slate-900 text-rose-300">
+                                                  Not Qualified
+                                                </option>
+                                              </select>
+                                            );
+                                          })()
+                                        ) : isWallPainting && wallPaintingRound === 1 ? (
                                           (() => {
                                             const r1Total = sumRubrics(rubrics.slice(0, 4));
                                             if (r1Total > WALL_PAINTING_R1_QUALIFY_MIN) {
@@ -3203,6 +3518,20 @@ export function AdminPage({
                                           </div>
                                         )}
                                       </td>
+                                      {isThinkLikeEleven && tleRound === 1 ? (
+                                        <td className="border-r border-slate-800 p-0">
+                                          <input
+                                            type="text"
+                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                            value={row.remarks ?? ""}
+                                            placeholder="Remarks / disputes"
+                                            onChange={(e) =>
+                                              updateEntry(row.id, "remarks", e.target.value)
+                                            }
+                                            className="h-9 w-full bg-transparent px-2.5 text-xs text-slate-200 placeholder:text-slate-600 focus:bg-indigo-500/10 focus:ring-1 focus:ring-indigo-400 focus:outline-none focus:ring-inset disabled:cursor-not-allowed disabled:opacity-60"
+                                          />
+                                        </td>
+                                      ) : null}
                                     </>
                                   )}
                                   <td className="px-1.5 py-1.5 text-center">
@@ -3398,7 +3727,7 @@ export function AdminPage({
               ) : null}
 
               {/* Action Bar (hidden for Coordinators — Publish Results is on the Welcome Card) */}
-              {admin.role !== "Coordinator" ? (
+              {admin.role !== "Coordinator" && activeEvent.slug !== "connect-x" ? (
                 <div className="flex flex-col gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs text-slate-400">
                     {activeSheet?.updatedBy

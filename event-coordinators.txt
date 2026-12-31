@@ -1,27 +1,27 @@
 TRACES'27 — EVENT COORDINATORS REPORT
 ======================================
 Total Events: 22
-Events WITH Coordinators: 18
-Events WITHOUT Coordinators: 4
+Events WITH Coordinators: 19
+Events WITHOUT Coordinators: 3
 
 ------------------------------------------------------------
-EVENTS WITHOUT COORDINATORS (4)
+EVENTS WITHOUT COORDINATORS (3)
 ------------------------------------------------------------
-1. Instrumentals (slug: instrumentals | Day 2 | Both | Music)
+1. Movie Verse (slug: movie-verse | Day 1 | Team | Visual Arts)
    Coordinators: NONE
 
-2. Movie Verse (slug: movie-verse | Day 1 | Team | Visual Arts)
+2. The Literary Escape Room (slug: the-literary-escape-room | Day 1 | Team | English)
    Coordinators: NONE
 
-3. The Literary Escape Room (slug: the-literary-escape-room | Day 1 | Team | English)
-   Coordinators: NONE
-
-4. The Word Rush (slug: the-word-rush | Day 2 | Team | English)
+3. The Word Rush (slug: the-word-rush | Day 2 | Team | English)
    Coordinators: NONE
 
 ------------------------------------------------------------
-EVENTS WITH COORDINATORS (18)
+EVENTS WITH COORDINATORS (19)
 ------------------------------------------------------------
+- Instrumentals (slug: instrumentals | Day 2 | Both | Music)
+  Coordinators: Sriram S
+
 - Solo Singing (slug: solo-singing | Day 1 | Solo | Music)
   Coordinators: Janice Ann Amal Sherin V
 

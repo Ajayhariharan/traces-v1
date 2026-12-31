@@ -30,6 +30,7 @@ const COORD_PASSCODE = Deno.env.get("ADMIN_COORD_PASSCODE") ?? "";
 const COORDINATOR_EVENTS: Record<string, string[]> = {
   "janice ann amal sherin v": ["solo-singing"],
   "saranya s": ["group-singing"],
+  "sriram s": ["instrumentals"],
   "madhumithaa p": ["dynamix"],
   "jifan jinersha j c": ["dynamix"],
   "valliyammai pl": ["dynamix"],
