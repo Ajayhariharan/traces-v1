@@ -38,7 +38,7 @@ export function GajaPet(props: PetProps) {
   return <ActivePet {...props} memory={memory} save={save} />;
 }
 
-// Preserve Gaja's roaming position across page/tab switches and modal toggles
+// Preserve Aira's roaming position across page/tab switches and modal toggles
 let savedRoam: { x: number; direction: number; altitude: number; hover: { x: number; baseAltitude: number } | null } | null = null;
 
 function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory, save }:
@@ -99,7 +99,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
     visited.current = true;
     save({ visits: memory.visits + 1 });
     if (memory.mode === "Playful") {
-      greet.current("Vanakkam! I’m Gaja.", "Home");
+      greet.current("Vanakkam! I’m Aira.", "Home");
     }
   }, [ready]);
 
@@ -574,7 +574,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
       <div
         role="button"
         tabIndex={0}
-        aria-label={open ? "Close Gaja options" : "Open Gaja options"}
+        aria-label={open ? "Close Aira options" : "Open Aira options"}
         aria-expanded={open}
         onClick={() => {
           if (dragged.current) {
@@ -621,7 +621,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
               const info = realmFor(id);
               greet.current(`${info?.realmName ?? id.toUpperCase()} · ${p[0]}!`, p[1]);
             } else {
-              greet.current("Classic Gaja!", "Home");
+              greet.current("Classic Aira!", "Home");
             }
           }}
           close={() => setOpen(false)}

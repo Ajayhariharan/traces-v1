@@ -45,7 +45,7 @@ const ALL_PRELOAD_ASSETS: { src: string; weight: number }[] = [
   { src: "/brand/runestone-card.png", weight: 2 },
   { src: "/brand/mission-scroll.png", weight: 1 },
   { src: "/brand/dossier-scroll.png", weight: 1 },
-  // Meet Our Team & Gaja assets
+  // Meet Our Team & Aira assets
   { src: "/assets/creators/ajay-card.jpg", weight: 2 },
   { src: "/assets/team-convergence/scene-brotherhood.jpg", weight: 2 },
   { src: "/assets/team-convergence/valkyrie-deviga.jpg", weight: 2 },

@@ -59,7 +59,7 @@ export function GajaPanel({ companion, memory, save, perform, onSelectRealm, clo
       setCard(await journeyCard({...stats, sample:!!demo, level, stage:stages[level-1],
         name:demo ? "Sample journey" : companion.name || "Festival visitor",
         team:stats.team || companion.team || companion.collegeName || "TRACES ’27",
-        nickname:memory.nick || "Gaja", charm:memory.charm, realm}));
+        nickname:memory.nick || "Aira", charm:memory.charm, realm}));
     } catch { setCardError(true); }
     finally { setMaking(false); }
   }
@@ -67,7 +67,7 @@ export function GajaPanel({ companion, memory, save, perform, onSelectRealm, clo
   const upcoming = missions.find(m => (getEventWindow(m)?.end ?? 0) > now);
   const conflict = missions.find(a => missions.some(b => eventsOverlap(a,b)));
   const button = "rounded-lg bg-white/5 px-2 py-2.5 text-cyan-100 hover:bg-cyan-200/15 aria-pressed:bg-cyan-200 aria-pressed:text-slate-950";
-  return <section aria-label="Gaja companion" data-lenis-prevent
+  return <section aria-label="Aira companion" data-lenis-prevent
     className="absolute bottom-full left-1/2 w-72 max-w-[96vw] overflow-y-auto rounded-2xl border border-amber-200/40 bg-slate-950/95 p-3 text-xs leading-relaxed text-amber-100 shadow-2xl"
     style={{ top:"var(--panel-top)", bottom:"var(--panel-bottom)", transform: "translateX(calc(-50% + var(--picker)))", maxHeight: "var(--menu-height)" }}>
     {card ? <>
@@ -78,10 +78,10 @@ export function GajaPanel({ companion, memory, save, perform, onSelectRealm, clo
       </div>
     </> : <>
     <div className="flex items-center justify-between">
-      <strong className="truncate font-display text-base">{memory.nick || "Gaja"}</strong>
+      <strong className="truncate font-display text-base">{memory.nick || "Aira"}</strong>
       <button
         type="button"
-        aria-label="Close Gaja menu"
+        aria-label="Close Aira menu"
         className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-sm font-bold text-cyan-200 transition hover:bg-white/10 hover:text-white"
         onClick={close}
       >
@@ -113,7 +113,7 @@ export function GajaPanel({ companion, memory, save, perform, onSelectRealm, clo
       {tab === "Style" && <>
         <select aria-label="Realm style" className="w-full rounded-lg bg-slate-800 p-2" value={memory.realm}
           onChange={e => onSelectRealm ? onSelectRealm(e.target.value) : save({realm:e.target.value})}>
-          <option value="">Classic Gaja</option>
+          <option value="">Classic Aira</option>
           {YGGDRASIL_REALMS.map(r => <option key={r.id} value={r.id}>{r.realmName} · {powers[r.id][0]}</option>)}
         </select>
         {memory.followSite && !demo && <button className={button+" w-full"} onClick={() => {close();companion.navigate("clubs");}}>Visit Nine Realms</button>}

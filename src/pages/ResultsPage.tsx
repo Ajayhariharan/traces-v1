@@ -123,7 +123,7 @@ export function ResultsPage({
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[#CFD9D2]">
             {demo
-              ? `Gaja is cheering for ${tracked}. Each round adds one registered competition. Sample scores disappear on refresh.`
+              ? `Aira is cheering for ${tracked}. Each round adds one registered competition. Sample scores disappear on refresh.`
               : hasPublished
                 ? `Showing official published scores across ${publishedEvents.length} of ${eventsData.length} missions.`
                 : `Official intercollegiate trophy standings and mission-wise winners will be published here live during ${siteConfig.dates.display} once verified by judges.`}

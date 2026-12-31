@@ -8,7 +8,7 @@ import { reactionPose, type Reaction } from "./gajaReactions";
 
 type Stop = [PageRoute, string, string, Reaction];
 const stops: Stop[] = [
-  ["home", "Vanakkam, I’m Gaja!", "Scroll down for the opening story. I’ll meet you at the bottom.", "Home"],
+  ["home", "Vanakkam, I’m Aira!", "Scroll down for the opening story. I’ll meet you at the bottom.", "Home"],
   ["about", "About & highlights", "Find festival highlights and campus news here.", "Back"],
   ["clubs", "Nine Realms", "Each realm is a club with its own competitions.", "Nine Realms"],
   ["events", "Missions", "Choose competitions here. Once locked in Cart, they can’t be changed.", "Missions"],
@@ -343,7 +343,7 @@ export function GajaTour({tour,signedIn,menuOpen,onExit}: {
       </button>
       {playing || tour.hidden ? team && <button className={action+" pointer-events-auto fixed bottom-28 left-4"}
         onClick={()=>setPlaying(!playing)}>{playing ? "Pause story" : "Continue story"}</button> :
-      <aside ref={speech} aria-label="Gaja website tour"
+      <aside ref={speech} aria-label="Aira website tour"
         className={"fixed flex flex-col items-start gap-1 "+(menuOpen ? "bottom-3 left-2" : "bottom-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] left-3 sm:left-6")}>
         <div id="gaja-speech" hidden={compact} role="status" className="relative max-w-[min(15rem,85vw)] rounded-2xl rounded-bl-sm border border-[#e6bf66]/60 bg-[#050b19]/95 px-3 py-2 text-[13px] leading-[1.4] text-[#fff0c7] shadow-lg">
           {lesson ? <>{lesson.text}
