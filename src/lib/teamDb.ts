@@ -19,6 +19,8 @@ export interface TeamRecord {
   leaderId: string;
   collegeName: string;
   selectedEvents: string[];
+  eventRosters: Record<string, string[]>;
+  embeddedRosters?: boolean;
   isLocked: boolean;
   lockedAt?: string;
   members: TeamMemberRecord[];
@@ -48,16 +50,58 @@ export function isSoloEventSlug(slug: string): boolean {
   return ev?.mode === "solo";
 }
 
-/**
- * Combine the logged-in user's personal solo events with the team's team events.
- */
-export function mergeSoloAndTeamSlugs(
-  personalSlugs: string[],
-  team: TeamRecord | null
-): string[] {
-  const soloOnly = personalSlugs.filter((slug) => isSoloEventSlug(slug));
-  const teamOnly = (team?.selectedEvents ?? []).filter((slug) => isTeamEventSlug(slug));
-  return Array.from(new Set([...soloOnly, ...teamOnly]));
+// Older teams tables have only the selected_events JSONB array. Keep its slug
+// entries intact and store one metadata object alongside them until migration.
+function readTeamEvents(row: Record<string, unknown>) {
+  const entries: unknown[] = Array.isArray(row.selected_events) ? row.selected_events : [];
+  const selectedEvents = entries.filter((entry): entry is string =>
+    typeof entry === "string" && isTeamEventSlug(entry));
+  const embeddedRosters = !("event_rosters" in row);
+  const metadata = entries.find(entry => entry && typeof entry === "object" && "event_rosters" in entry);
+  const raw = embeddedRosters ? (metadata as { event_rosters?: unknown })?.event_rosters : row.event_rosters;
+  const eventRosters: TeamRecord["eventRosters"] = {};
+  if (raw && typeof raw === "object") {
+    for (const [slug, ids] of Object.entries(raw)) {
+      if (selectedEvents.includes(slug) && Array.isArray(ids) && ids.every(id => typeof id === "string")) {
+        eventRosters[slug] = ids;
+      }
+    }
+  }
+  return { selectedEvents, eventRosters, embeddedRosters };
+}
+
+function storedEvents(team: TeamRecord) {
+  return team.embeddedRosters && Object.keys(team.eventRosters).length
+    ? [...team.selectedEvents, { event_rosters: team.eventRosters }]
+    : team.selectedEvents;
+}
+
+function validateLineups(team: TeamRecord, locking: boolean) {
+  const members = new Set(team.members.map(m => m.participantId));
+  for (const slug of team.selectedEvents) {
+    const ids = team.eventRosters[slug];
+    if (!ids && !locking) continue;
+    const event = eventsData.find(e => e.slug === slug);
+    if (!event || !ids || ids.length < event.teamSize.min || ids.length > event.teamSize.max ||
+        new Set(ids).size !== ids.length || ids.some(id => !members.has(id))) {
+      throw new Error("Choose a valid lineup of current team members.");
+    }
+  }
+}
+
+export function eventMembers(team: TeamRecord, slug: string) {
+  const ids = team.eventRosters[slug];
+  const limits = eventsData.find(e => e.slug === slug)?.teamSize;
+  if (!team.isLocked || !team.selectedEvents.includes(slug) || !limits || !Array.isArray(ids)
+      || ids.length < limits.min || ids.length > limits.max) return [];
+  const selected = team.members.filter(m => ids.includes(m.participantId));
+  return selected.length === ids.length ? selected : [];
+}
+
+export function memberEvents(team: TeamRecord | null | undefined, participantId: string) {
+  return team?.selectedEvents.filter(slug => isTeamEventSlug(slug) &&
+    eventMembers(team, slug).some(m => m.participantId.toUpperCase() === participantId.toUpperCase())
+  ) ?? [];
 }
 
 /**
@@ -240,7 +284,7 @@ export async function fetchTeamForParticipant(
         teamName: String(t.team_name ?? ""),
         leaderId: String(t.leader_id ?? ""),
         collegeName: String(t.college_name ?? ""),
-        selectedEvents: Array.isArray(t.selected_events) ? (t.selected_events as string[]) : [],
+        ...readTeamEvents(t),
         isLocked: Boolean(t.is_locked),
         lockedAt: typeof t.locked_at === "string" ? t.locked_at : undefined,
         members: Array.isArray(t.team_members)
@@ -313,9 +357,7 @@ export async function fetchTeamForParticipant(
       teamName: String(teamRow.team_name),
       leaderId: String(teamRow.leader_id).toUpperCase(),
       collegeName: String(teamRow.college_name || "Participating College"),
-      selectedEvents: Array.isArray(teamRow.selected_events)
-        ? (teamRow.selected_events as string[])
-        : [],
+      ...readTeamEvents(teamRow),
       isLocked: Boolean(teamRow.is_locked),
       lockedAt: teamRow.locked_at ? String(teamRow.locked_at) : undefined,
       members,
@@ -397,7 +439,7 @@ export async function createTeamWithMembers(
       teamName: cleanName,
       leaderId,
       collegeName: leader.collegeName || "Participating College",
-      selectedEvents: [],
+      ...readTeamEvents(res.data.team),
       isLocked: false,
       members: allMembers,
     };
@@ -463,7 +505,7 @@ export async function createTeamWithMembers(
         teamName: cleanName,
         leaderId,
         collegeName: leader.collegeName || "Participating College",
-        selectedEvents: [],
+        ...readTeamEvents(insertedTeam),
         isLocked: false,
         members: allMembers,
       };
@@ -625,6 +667,8 @@ export async function removeMemberFromTeam(
   const updated: TeamRecord = {
     ...team,
     members: team.members.filter((m) => m.participantId.toUpperCase() !== pid),
+    eventRosters: Object.fromEntries(Object.entries(team.eventRosters)
+      .filter(([, ids]) => !ids.some(id => id.toUpperCase() === pid))),
   };
   await syncParticipantTeamColumnsInSupabase(updated, pid);
   void recordAuditLog({
@@ -697,15 +741,21 @@ export async function renameTeam(
  */
 export async function updateTeamSelectedEvents(
   team: TeamRecord,
-  teamEventSlugs: string[]
+  teamEventSlugs: string[],
+  selections?: TeamRecord["eventRosters"]
 ): Promise<TeamRecord> {
   const cleanSlugs = Array.from(new Set(teamEventSlugs.filter(isTeamEventSlug)));
-  const updated: TeamRecord = { ...team, selectedEvents: cleanSlugs };
+  const eventRosters = Object.fromEntries(Object.entries(selections ?? team.eventRosters)
+    .filter(([slug]) => cleanSlugs.includes(slug)));
+  const updated: TeamRecord = { ...team, selectedEvents: cleanSlugs, eventRosters };
+  if (selections) validateLineups(updated, false);
+  const selectedEvents = storedEvents(updated);
 
   if (getApiToken() && isUuid(team.id)) {
     const res = await callBackendApi("team_update_events", {
       teamId: team.id,
-      selectedEvents: cleanSlugs,
+      selectedEvents,
+      ...(selections ? { eventRosters } : {}),
     });
     if (res.ok) return updated;
   }
@@ -714,10 +764,11 @@ export async function updateTeamSelectedEvents(
   const supabase = getSupabaseClient();
   if (supabase && isUuid(team.id)) {
     const { data, error } = await supabase.from("teams").update({
-          selected_events: cleanSlugs,
+          selected_events: selectedEvents,
+          ...(selections && !team.embeddedRosters ? { event_rosters: eventRosters } : {}),
           updated_at: new Date().toISOString(),
         })
-      .eq("id", team.id).select("id").single();
+      .eq("id", team.id).eq("is_locked", false).select("id").single();
     if (!error && data) return updated;
   }
   throw new Error("Team update failed.");
@@ -726,24 +777,30 @@ export async function updateTeamSelectedEvents(
 /**
  * Mark a team's selected events as locked in Supabase when the Team Leader locks the cart.
  */
-export async function lockTeamRecord(team: TeamRecord): Promise<TeamRecord> {
+export async function lockTeamRecord(team: TeamRecord, eventRosters: TeamRecord["eventRosters"]): Promise<TeamRecord> {
   const now = new Date().toISOString();
-  const updated: TeamRecord = { ...team, isLocked: true, lockedAt: now };
+  const updated: TeamRecord = { ...team, eventRosters, isLocked: true, lockedAt: now };
+  validateLineups(updated, true);
 
   if (getApiToken() && isUuid(team.id)) {
-    const res = await callBackendApi("team_lock", { teamId: team.id });
-    if (res.ok) return updated;
+    const res = await callBackendApi<{ team: Record<string, unknown> }>("team_lock", { teamId: team.id, eventRosters });
+    if (res.ok && res.data?.team) {
+      const saved = { ...updated, ...readTeamEvents(res.data.team) };
+      validateLineups(saved, true);
+      return saved;
+    }
   }
   if (getApiToken() || isProtectedBackendRequired()) throw new Error("Team update failed.");
 
   const supabase = getSupabaseClient();
   if (supabase && isUuid(team.id)) {
     const { data, error } = await supabase.from("teams").update({
+          ...(team.embeddedRosters ? { selected_events: storedEvents(updated) } : { event_rosters: eventRosters }),
           is_locked: true,
           locked_at: now,
           updated_at: now,
         })
-      .eq("id", team.id).select("id").single();
+      .eq("id", team.id).eq("is_locked", false).select("id").single();
     if (!error && data) return updated;
   }
   throw new Error("Team update failed.");
@@ -847,7 +904,7 @@ export async function fetchAllTeamsFromSupabase(): Promise<TeamRecord[]> {
         teamName: String(t.team_name ?? ""),
         leaderId: String(t.leader_id ?? ""),
         collegeName: String(t.college_name ?? ""),
-        selectedEvents: Array.isArray(t.selected_events) ? (t.selected_events as string[]) : [],
+        ...readTeamEvents(t),
         isLocked: Boolean(t.is_locked),
         lockedAt: typeof t.locked_at === "string" ? t.locked_at : undefined,
         members: Array.isArray(t.team_members)
@@ -905,17 +962,12 @@ export async function fetchAllTeamsFromSupabase(): Promise<TeamRecord[]> {
 
     const result: TeamRecord[] = (teamRows as Array<Record<string, unknown>>).map((row) => {
       const id = String(row.id ?? "");
-      const rawEvents = Array.isArray(row.selected_events)
-        ? row.selected_events.map((s) => String(s))
-        : [];
       return {
         id,
         teamName: String(row.team_name ?? "Team"),
         leaderId: String(row.leader_id ?? ""),
         collegeName: String(row.college_name ?? "Participating College"),
-        selectedEvents: rawEvents.filter((slug) =>
-          eventsData.some((e) => e.slug === slug && e.mode !== "solo")
-        ),
+        ...readTeamEvents(row),
         isLocked: Boolean(row.is_locked),
         lockedAt: typeof row.locked_at === "string" ? row.locked_at : undefined,
         members: membersByTeam.get(id) ?? [],

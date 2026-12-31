@@ -3,7 +3,7 @@ import type { LoggedInParticipant } from "@/components/LoginModal";
 import { callBackendApi, getApiToken, isProtectedBackendRequired } from "./backendApi";
 import { readSelf } from "./localDb";
 import { getSupabaseClient } from "./supabase";
-import { isSoloEventSlug, mergeSoloAndTeamSlugs, type TeamRecord } from "./teamDb";
+import { isSoloEventSlug } from "./teamDb";
 
 async function saveSelections(id: string, events: string[], lock = false) {
   if (getApiToken()) {
@@ -17,7 +17,7 @@ async function saveSelections(id: string, events: string[], lock = false) {
   return result?.data?.participant_id === id;
 }
 
-export function useSoloMissions(id: string | null, team: TeamRecord | null) {
+export function useSoloMissions(id: string | null) {
   const [profile, setProfile] = useState<LoggedInParticipant | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "saving" | "loadError" | "saveError">("loading");
   const [reload, setReload] = useState(0);
@@ -52,14 +52,14 @@ export function useSoloMissions(id: string | null, team: TeamRecord | null) {
     const request = ++revision.current;
     saving.current = true;
     setStatus("saving");
-    const next = mergeSoloAndTeamSlugs(events, team);
+    const next = events.filter(isSoloEventSlug);
     const ok = await saveSelections(id, next, lock).catch(() => false);
     if (request !== revision.current) return false;
     saving.current = false;
     if (ok) setProfile({ ...participant, selectedEvents: next, isLocked: lock });
     setStatus(ok ? "ready" : "saveError");
     return ok;
-  }, [id, team, participant]);
+  }, [id, participant]);
 
   return { participant, solo, changeSolo, status, retry: () => setReload(n => n + 1) };
 }

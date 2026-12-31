@@ -3,6 +3,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { CustomCursor } from "@/components/CustomCursor";
 import { TouchRipple } from "@/components/TouchRipple";
 import { useAdaptiveQuality } from "@/lib/adaptiveQuality";
+import { EventRosterDialog } from "@/components/EventRosterDialog";
 import { EventModal } from "@/components/EventModal";
 import { type SharedPointer } from "@/components/LightingCursor";
 import { OdinforceIntro } from "@/components/OdinforceIntro";
@@ -24,7 +25,7 @@ import {
   fetchTeamForParticipant,
   isSoloEventSlug,
   isTeamEventSlug,
-  mergeSoloAndTeamSlugs,
+  memberEvents,
   type TeamRecord,
   updateTeamSelectedEvents,
 } from "@/lib/teamDb";
@@ -115,12 +116,13 @@ export default function App() {
     readStoredParticipant()
   );
   const [team, setTeam] = useState<TeamRecord | null>(null);
-  const { participant, solo: personalMissionSlugs, changeSolo, status: missionStatus, retry } = useSoloMissions(participantId, team);
+  const { participant, solo: personalMissionSlugs, changeSolo, status: missionStatus, retry } = useSoloMissions(participantId);
   const missionsLoading = missionStatus !== "ready" && missionStatus !== "saveError";
   const [page, setPage] = useState<PageRoute>(() => {
     return pathToRoute(window.location.pathname);
   });
 
+  const [cursorTarget, setCursorTarget] = useState<HTMLDialogElement | null>(null);
   const pointerRef = useRef<SharedPointer>({ x: -200, y: -200, active: false });
 
   useEffect(() => {
@@ -211,7 +213,11 @@ export default function App() {
       team.leaderId.trim().toUpperCase() === participant.participantId.trim().toUpperCase()
   );
 
-  const selectedMissionSlugs = mergeSoloAndTeamSlugs(personalMissionSlugs, team);
+  const assigned = memberEvents(team, participantId ?? "");
+  const personalSchedule = [...personalMissionSlugs, ...assigned];
+  const selectedMissionSlugs = team && isTeamLeader
+    ? [...personalMissionSlugs, ...team.selectedEvents]
+    : personalSchedule;
 
   const [teamError, setTeamError] = useState(false);
   useEffect(() => {
@@ -231,6 +237,18 @@ export default function App() {
     });
     return () => { active = false; };
   }, [participant]);
+
+  const [rosterEvent, setRosterEvent] = useState<EventItem | null>(null);
+  useEffect(() => setRosterEvent(null), [page, team?.id, participantId]);
+
+  const removeTeamMission = useCallback((slug: string) => {
+    if (!team || !isTeamLeader || team.isLocked) return;
+    const remaining = team.selectedEvents.filter(s => s !== slug);
+    void updateTeamSelectedEvents(team, remaining).then(updated => {
+      setTeam(updated);
+      setTeamError(false);
+    }).catch(() => setTeamError(true));
+  }, [team, isTeamLeader]);
 
   const handleToggleMission = useCallback(
     (ev: EventItem): { ok: boolean; error?: string } => {
@@ -256,10 +274,8 @@ export default function App() {
             error: "Your team's missions are already confirmed & locked.",
           };
         }
-        const currentTeamSlugs = team.selectedEvents.filter(isTeamEventSlug);
-        if (currentTeamSlugs.includes(ev.slug)) {
-          const nextSlugs = currentTeamSlugs.filter((s) => s !== ev.slug);
-          void updateTeamSelectedEvents(team, nextSlugs).then(setTeam).catch(() => setTeamError(true));
+        if (team.selectedEvents.includes(ev.slug)) {
+          removeTeamMission(ev.slug);
           return { ok: true };
         }
         const clash = findClashingMission(ev, selectedMissionSlugs);
@@ -269,8 +285,7 @@ export default function App() {
             error: `Cannot add "${ev.title}" — overlaps with "${clash.title}" (Day ${clash.day}, ${formatTimeRange(clash)}).`,
           };
         }
-        const nextSlugs = [...currentTeamSlugs, ev.slug];
-        void updateTeamSelectedEvents(team, nextSlugs).then(setTeam).catch(() => setTeamError(true));
+        setRosterEvent(ev);
         return { ok: true };
       }
 
@@ -288,7 +303,7 @@ export default function App() {
         changeSolo(currentSoloSlugs.filter((s) => s !== ev.slug));
         return { ok: true };
       }
-      const clash = findClashingMission(ev, selectedMissionSlugs);
+      const clash = findClashingMission(ev, personalSchedule);
       if (clash) {
         return {
           ok: false,
@@ -298,21 +313,19 @@ export default function App() {
       changeSolo([...currentSoloSlugs, ev.slug]);
       return { ok: true };
     },
-    [participant, team, isTeamLeader, personalMissionSlugs, selectedMissionSlugs, changeSolo, missionsLoading]
+    [participant, team, isTeamLeader, personalMissionSlugs, selectedMissionSlugs, changeSolo, missionsLoading, removeTeamMission]
   );
 
   const handleRemoveMission = useCallback(
     (slug: string) => {
       if (isTeamEventSlug(slug)) {
-        if (!team || !isTeamLeader || team.isLocked) return;
-        const nextSlugs = team.selectedEvents.filter((s) => s !== slug);
-        void updateTeamSelectedEvents(team, nextSlugs).then(setTeam).catch(() => setTeamError(true));
+        removeTeamMission(slug);
         return;
       }
       if (participant?.isLocked) return;
       changeSolo(personalMissionSlugs.filter((s) => s !== slug));
     },
-    [participant, team, isTeamLeader, personalMissionSlugs, changeSolo]
+    [participant, personalMissionSlugs, changeSolo, removeTeamMission]
   );
 
   const handleResetMissions = useCallback(() => {
@@ -391,7 +404,7 @@ export default function App() {
   const tour = useGajaTour(page, showIntro, navigateTo);
   const canGuide = !showIntro && !selectedEvent;
   const guidedNavigate = tour.active ? tour.follow : navigateTo;
-  const confirmed = [...new Set([...(participant?.isLocked ? personalMissionSlugs : []), ...(team?.isLocked ? team.selectedEvents : [])])];
+  const confirmed = [...new Set([...(participant?.isLocked ? personalMissionSlugs : []), ...assigned])];
   const companion = {
     replay: tour.replay,
     showEvent: setSelectedEvent,
@@ -401,7 +414,7 @@ export default function App() {
     team: team?.teamName || participant?.teamName,
     collegeName: participant?.collegeName,
     confirmed,
-    slugs: [...new Set([...confirmed, ...selectedMissionSlugs])],
+    slugs: [...new Set([...confirmed, ...personalSchedule])],
     navigate: navigateTo,
     page,
   };
@@ -489,6 +502,7 @@ export default function App() {
             isTeamLeader={isTeamLeader}
             onTeamChanged={setTeam}
             selectedSlugs={selectedMissionSlugs}
+            onOpenRoster={setRosterEvent}
             onRemoveMission={handleRemoveMission}
             onResetMissions={handleResetMissions}
             onSelectEvent={setSelectedEvent}
@@ -530,7 +544,7 @@ export default function App() {
               team={team}
               isTeamLeader={isTeamLeader}
               onTeamChanged={setTeam}
-              selectedSlugs={selectedMissionSlugs}
+              selectedSlugs={personalSchedule}
               onToggleMission={handleToggleMission}
               onResetMissions={handleResetMissions}
               onSelectEvent={setSelectedEvent}
@@ -728,11 +742,28 @@ export default function App() {
       {/* Fixed Bottom-Left Circular Gold Helpline Button */}
       <HelplineButton onJumpToContact={() => navigateTo("contact")} />
 
+      {rosterEvent && team && (selectedMissionSlugs.includes(rosterEvent.slug) || (isTeamLeader && !team.isLocked)) && (
+        <EventRosterDialog
+          event={rosterEvent}
+          onCursorTarget={setCursorTarget}
+          team={team}
+          onCancel={() => setRosterEvent(null)}
+          onSave={isTeamLeader && !team.isLocked ? async ids => {
+            const slug = rosterEvent.slug;
+            const updated = await updateTeamSelectedEvents(team, [...team.selectedEvents, slug], {
+              ...team.eventRosters, [slug]: ids,
+            });
+            setTeam(updated);
+            setRosterEvent(null);
+          } : undefined}
+        />
+      )}
+
       {/* Event Details Modal */}
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
 
       {/* Thor lightning + trailing sparks cursor (desktop fine pointer) & touch ripple (mobile) */}
-      {showIntro ? null : <CustomCursor pointerRef={pointerRef} />}
+      {showIntro ? null : <CustomCursor pointerRef={pointerRef} portalTarget={cursorTarget} />}
       {showIntro ? null : <TouchRipple />}
 
       {/* Minimal floating right-edge portfolio scrollbar */}

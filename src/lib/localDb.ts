@@ -45,13 +45,17 @@ export type LockedRegistrationMap = Record<string, LockedParticipantRecord>;
 export function lockedRegistrations(rows: SupabaseParticipantRow[]): LockedRegistrationMap {
   const records: LockedRegistrationMap = {};
   for (const row of rows) {
-    if (!row.is_locked) continue;
+    // Team confirmations are independent of the participant's solo cart.
+    const lockedSlugs = (row.selected_events ?? []).filter(slug =>
+      row.is_locked || eventsData.some(e => e.slug === slug && e.mode !== "solo")
+    );
+    if (!row.is_locked && !lockedSlugs.length) continue;
     const id = row.participant_id.trim().toUpperCase();
     records[id] = {
       participantId: id, fullName: row.full_name, collegeName: row.college_name,
       department: row.department ?? "", yearOfStudy: row.year_of_study ?? "",
       teamName: row.team_name || `${row.full_name} (${id})`, teamMembers: row.team_members ?? [],
-      lockedSlugs: row.selected_events ?? [], lockedAt: row.locked_at ?? "",
+      lockedSlugs, lockedAt: row.locked_at ?? "",
       maskedMobile: row.mobile ?? "", gender: row.gender ?? undefined,
       sheetEventTitles: row.sheet_event_titles ?? [],
       accommodationRequired: row.accommodation_required ?? undefined,

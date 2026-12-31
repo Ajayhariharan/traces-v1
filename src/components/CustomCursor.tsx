@@ -1,4 +1,4 @@
-import { type MutableRefObject, useEffect, useRef, useState } from "react";
+import { type MutableRefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ThorCharacter } from "./cursor/ThorCharacter";
 import type { SharedPointer } from "./LightingCursor";
@@ -59,7 +59,10 @@ function buildLightningPoints(
   return pts;
 }
 
-export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<SharedPointer> }) {
+export function CustomCursor({ pointerRef, portalTarget }: {
+  pointerRef?: MutableRefObject<SharedPointer>;
+  portalTarget?: HTMLElement | null;
+}) {
   const [enabled, setEnabled] = useState(false);
   const dotRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -73,7 +76,7 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) return;
     const dot = dotRef.current;
     const canvas = canvasRef.current;
@@ -519,7 +522,7 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [enabled, pointerRef]);
+  }, [enabled, pointerRef, portalTarget]);
 
   if (!enabled || typeof document === "undefined") return null;
 
@@ -534,6 +537,6 @@ export function CustomCursor({ pointerRef }: { pointerRef?: MutableRefObject<Sha
         <ThorCharacter />
       </div>
     </>,
-    document.body
+    portalTarget ?? document.body
   );
 }

@@ -246,6 +246,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, participant: data ?? null });
   }
 
+  const soloEvents = new Set(["solo-singing", "tarang", "groovex", "one-man-show", "3-pic-story", "symmetry"]);
   if (action === "participant_save_solo") {
     const session = await requireSession(["Participant"]);
     if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
@@ -257,7 +258,7 @@ Deno.serve(async (req) => {
     if (existing?.is_locked) {
       return json({ ok: false, error: "Solo missions are already locked." }, 403);
     }
-    const selected = Array.isArray(payload.selectedEvents) ? payload.selectedEvents : [];
+    const selected = Array.isArray(payload.selectedEvents) ? payload.selectedEvents.filter(s => soloEvents.has(s)) : [];
     const lock = Boolean(payload.lock);
     const { data, error } = await db
       .from("participants")
@@ -347,9 +348,19 @@ Deno.serve(async (req) => {
     const rows = (data ?? []) as Array<{ selected_events?: string[] }>;
     if (session.role === "Coordinator") {
       const allowed = new Set(session.assigned_events);
+      const { data: teams, error: teamError } = await db.from("teams")
+        .select("event_rosters").eq("is_locked", true);
+      if (teamError) return json({ ok: false, error: teamError.message }, 500);
+      const assigned = new Set<string>();
+      for (const team of teams ?? []) {
+        for (const slug of allowed) {
+          for (const id of team.event_rosters[slug] ?? []) assigned.add(id);
+        }
+      }
       return json({
         ok: true,
-        participants: rows.filter((r) => (r.selected_events ?? []).some((s) => allowed.has(s))),
+        participants: (data ?? []).filter(r => assigned.has(r.participant_id) ||
+          (r.selected_events ?? []).some((s: string) => soloEvents.has(s) && allowed.has(s))),
       });
     }
     return json({ ok: true, participants: rows });
@@ -363,7 +374,7 @@ Deno.serve(async (req) => {
     const { data, error } = await db
       .from("teams")
       .select(
-        "id,team_name,leader_id,college_name,selected_events,is_locked,locked_at,created_at,team_members(participant_id,full_name,department,year_of_study,role,added_at)"
+        "id,team_name,leader_id,college_name,selected_events,event_rosters,is_locked,locked_at,created_at,team_members(participant_id,full_name,department,year_of_study,role,added_at)"
       )
       .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
@@ -373,7 +384,15 @@ Deno.serve(async (req) => {
       const allowed = new Set(session.assigned_events);
       return json({
         ok: true,
-        teams: rows.filter((t) => (t.selected_events ?? []).some((s) => allowed.has(s))),
+        teams: (data ?? []).filter(t => t.is_locked).map(t => {
+          const selected_events = (t.selected_events as string[]).filter(s => allowed.has(s));
+          const ids = new Set(selected_events.flatMap(s => t.event_rosters[s] ?? []));
+          return {
+            ...t, selected_events,
+            event_rosters: Object.fromEntries(selected_events.map(s => [s, t.event_rosters[s]])),
+            team_members: t.team_members.filter((m: { participant_id: string }) => ids.has(m.participant_id)),
+          };
+        }).filter(t => t.selected_events.length > 0),
       });
     }
     return json({ ok: true, teams: rows });
@@ -630,12 +649,16 @@ Deno.serve(async (req) => {
     if (team.is_locked) return json({ ok: false, error: "Team cart is locked." }, 403);
     const patch =
       action === "team_lock"
-        ? { is_locked: true }
-        : { selected_events: Array.isArray(payload.selectedEvents) ? payload.selectedEvents : [] };
+        ? { is_locked: true, locked_at: new Date().toISOString(), event_rosters: payload.eventRosters ?? {} }
+        : {
+            selected_events: Array.isArray(payload.selectedEvents) ? payload.selectedEvents : [],
+            ...(payload.eventRosters != null ? { event_rosters: payload.eventRosters } : {}),
+          };
     const { data: updated, error } = await db
       .from("teams")
       .update(patch)
       .eq("id", teamId)
+      .eq("is_locked", false)
       .select("*")
       .single();
     if (error) return json({ ok: false, error: error.message }, 500);

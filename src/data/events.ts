@@ -644,7 +644,7 @@ export const eventsData: EventItem[] = [
     description:
       "Sketch your concept in the preliminary round and bring a bold, theme-driven mural to life on an assigned campus wall.",
     mode: "team",
-    teamSize: { min: 3, max: 4 },
+    teamSize: { min: 4, max: 4 },
     day: 1,
     startIso: "2027-01-23T15:00:00+05:30",
     endIso: "2027-01-23T17:30:00+05:30",
@@ -653,7 +653,7 @@ export const eventsData: EventItem[] = [
     format: "2 Rounds (30 min Prelim Sketch + 2.5 hr Wall Final)",
     duration: "Prelim 30 min · Final 2.5 hours",
     rules: [
-      "3–4 members per team; theme is revealed 15 minutes before the event.",
+      "4 members per team; theme is revealed 15 minutes before the event.",
       "Preliminary Round (30 min): sketch the proposed mural design using provided materials.",
       "Final Round (2.5 hr): paint the preliminary design on the assigned wall and explain it to the judge.",
       "Use only organiser-provided materials; the preliminary sketch is the only reference allowed.",
@@ -778,7 +778,7 @@ export const eventsData: EventItem[] = [
     description:
       "Design and construct an original outfit directly on your team model using newspapers provided by the organisers and your own craft supplies.",
     mode: "team",
-    teamSize: { min: 3, max: 4 },
+    teamSize: { min: 4, max: 4 },
     day: 2,
     startIso: "2027-01-24T12:00:00+05:30",
     endIso: "2027-01-24T13:30:00+05:30",
@@ -787,7 +787,7 @@ export const eventsData: EventItem[] = [
     format: "Single round (Open Theme)",
     duration: "75 minutes",
     rules: [
-      "Each team must consist of 3–4 members (including the model who wears the dress).",
+      "Each team must consist of 4 members (including the model who wears the dress).",
       "Open theme; dress must be completed within 75 minutes.",
       "Organisers provide newspaper only; teams may bring plain colour papers and craft materials (scissors, glue, tape, sticks, etc.).",
       "Pre-made flowers, crowns, accessories, or any ready-made items are strictly prohibited.",

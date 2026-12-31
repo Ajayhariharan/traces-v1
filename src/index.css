@@ -923,6 +923,63 @@ body::-webkit-scrollbar {
   transition: opacity 0.3s ease;
 }
 
+.cart-roster {
+  margin-top: 0.8rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid #513b21;
+  border-radius: 5px;
+  background: linear-gradient(125deg, #143c33f2, #0b211eef 75%);
+  box-shadow: inset 0 0 0 1px #daa95d88, inset 0 2px 8px #0006, 0 1px 0 #fff3caad;
+}
+
+.cart-roster-rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #dcb37099, #dcb37044);
+}
+
+html:has(.roster-dialog[open]) {
+  overflow: hidden;
+}
+
+.roster-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: contain;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .roster-dialog::backdrop {
+    cursor: none;
+  }
+}
+
+.roster-dialog,
+.roster-list {
+  scrollbar-width: thin;
+  scrollbar-color: #c9a76e #20332e;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .roster-list {
+    scroll-behavior: smooth;
+  }
+
+  @supports (animation-timeline: view()) {
+    .roster-list > label:not(:has(:disabled)),
+    .roster-list > li {
+      animation: roster-row linear both;
+      animation-timeline: view(block);
+    }
+  }
+}
+
+@keyframes roster-row {
+  from { opacity: 0.45; transform: translateY(6px); }
+  14%, 86% { opacity: 1; transform: translateY(0); }
+  to { opacity: 0.45; transform: translateY(-6px); }
+}
+
 /* Custom concentric cursor (ported from aj portfolio) */
 @media (hover: hover) and (pointer: fine) {
   html,

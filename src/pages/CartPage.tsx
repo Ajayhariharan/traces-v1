@@ -5,12 +5,14 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock,
+  ChevronRight,
   FileText,
   Lock,
   LogIn,
   MapPin,
   ShoppingBag,
   Trash2,
+  UsersRound,
   X,
 } from "lucide-react";
 import type { LoggedInParticipant } from "@/components/LoginModal";
@@ -27,6 +29,7 @@ export function CartPage({
   isTeamLeader = false,
   onTeamChanged,
   selectedSlugs,
+  onOpenRoster,
   onRemoveMission,
   onSelectEvent,
   onNavigatePage,
@@ -38,6 +41,7 @@ export function CartPage({
   isTeamLeader?: boolean;
   onTeamChanged?: (team: TeamRecord | null) => void;
   selectedSlugs: string[];
+  onOpenRoster: (event: EventItem) => void;
   onRemoveMission: (slug: string) => void;
   onResetMissions: () => void;
   onSelectEvent: (ev: EventItem) => void;
@@ -52,7 +56,7 @@ export function CartPage({
   useEffect(() => {
     setLockNotice(null);
     setConfirmMode(null);
-  }, [participant?.participantId]);
+  }, [participant?.participantId, team?.id]);
 
   if (!participant) {
     return (
@@ -96,6 +100,11 @@ export function CartPage({
   const isTeamLocked = Boolean(team?.isLocked);
   const soloMissions = missions.filter((m) => m.mode === "solo");
   const teamMissions = missions.filter((m) => m.mode !== "solo");
+  const rosters = team?.eventRosters ?? {};
+  const incomplete = teamMissions.find(ev => {
+    const count = rosters[ev.slug]?.length ?? 0;
+    return count < ev.teamSize.min || count > ev.teamSize.max;
+  });
   const canEditAny = !isSoloLocked || (Boolean(team && isTeamLeader) && !isTeamLocked);
   const allRelevantLocked =
     (soloCount === 0 || isSoloLocked) &&
@@ -127,10 +136,10 @@ export function CartPage({
   };
 
   const handleConfirmLockTeam = async () => {
-    if (!team || !isTeamLeader || teamCount === 0 || isTeamLocked || teamLockBusy) return;
+    if (!team || !isTeamLeader || teamCount === 0 || isTeamLocked || incomplete || teamLockBusy) return;
     setTeamLockBusy(true);
     try {
-      const updated = await lockTeamRecord(team);
+      const updated = await lockTeamRecord(team, rosters);
       onTeamChanged?.(updated);
       const teamSlugs = teamMissions.map((m) => m.slug);
       void recordAuditLog({
@@ -153,7 +162,7 @@ export function CartPage({
       );
     } catch {
       setConfirmMode(null);
-      setLockNotice("Could not confirm team missions. Please try again.");
+      setLockNotice("Could not confirm the lineup. Refresh to check your team and try again.");
     } finally {
       setTeamLockBusy(false);
     }
@@ -246,11 +255,11 @@ export function CartPage({
               {isTeamLeader && team && (teamCount > 0 || isTeamLocked) ? (
                 <button
                   type="button"
-                  disabled={isTeamLocked}
+                  disabled={isTeamLocked || !!incomplete || teamLockBusy}
                   onClick={() => {
                     if (!isTeamLocked) setConfirmMode("team");
                   }}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold shadow-md transition ${
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold shadow-md transition disabled:opacity-70 ${
                     isTeamLocked
                       ? "cursor-not-allowed border-[#0b4f40] bg-[#16382f] text-[#A7F3D0]"
                       : "cursor-pointer border-[#5e4226] bg-[#1b140d] text-[#6EE7B7] hover:bg-[#2a2015]"
@@ -272,6 +281,12 @@ export function CartPage({
             </div>
           </div>
         </section>
+        {isTeamLeader && !isTeamLocked && incomplete && (
+          <p role="status" className="rounded-lg border border-amber-300/40 bg-black/70 p-3 text-sm text-amber-100">
+            Choose participants on each team card before locking. Still needed for {incomplete.title}.
+            {modeFilter === "solo" && <button className="ml-2 underline" onClick={() => setModeFilter("team")}>Show team events</button>}
+          </p>
+        )}
 
         {allRelevantLocked ? (
           <div
@@ -364,6 +379,7 @@ export function CartPage({
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {visibleMissions.map((ev) => {
+              const ids = rosters[ev.slug] ?? [];
               const cardLocked = ev.mode === "solo" ? isSoloLocked : isTeamLocked;
               return (
               <article
@@ -427,6 +443,21 @@ export function CartPage({
                         {ev.club} Club
                       </p>
                     ) : null}
+
+                    {team && ev.mode !== "solo" && (
+                      <button type="button" aria-haspopup="dialog"
+                        aria-label={`${ids.length} participants for ${ev.title}`}
+                        disabled={teamLockBusy} onClick={() => onOpenRoster(ev)}
+                        className="cart-roster flex w-full items-center gap-2 text-[#efd099] transition-colors hover:text-[#fff2cc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b4f40]">
+                        <UsersRound size={15} aria-hidden="true" />
+                        <span className="font-mono-hud text-[11px] font-bold tracking-[0.1em] uppercase">
+                          Participants
+                        </span>
+                        <span className="cart-roster-rule" aria-hidden="true" />
+                        <span className="font-mono-hud text-sm font-bold tabular-nums">{ids.length}</span>
+                        <ChevronRight size={15} aria-hidden="true" />
+                      </button>
+                    )}
 
                     <div className="mt-3 space-y-1.5 text-xs font-semibold text-[#2e231c]">
                       <p className="flex items-center gap-2">
@@ -531,7 +562,11 @@ export function CartPage({
             <div className="mt-4 max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-3">
               {(confirmMode === "solo" ? soloMissions : teamMissions).map((ev) => (
                 <div key={ev.slug} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate font-semibold text-[#F2ECE1]">{ev.title}</span>
+                  <span className="font-semibold text-[#F2ECE1]">{ev.title}
+                    {confirmMode === "team" && <span className="block font-normal">{team?.members
+                      .filter(m => rosters[ev.slug]?.includes(m.participantId))
+                      .map(m => m.fullName).join(", ")}</span>}
+                  </span>
                   <span className="shrink-0 font-mono-hud text-[10px] text-[#D4B074] uppercase">
                     Day {ev.day}
                   </span>

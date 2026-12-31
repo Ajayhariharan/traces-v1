@@ -61,6 +61,9 @@ import {
   renameTeam,
   type TeamRecord,
   unlockTeamRecord,
+  memberEvents,
+  eventMembers,
+  isSoloEventSlug,
   updateTeamSelectedEvents,
 } from "@/lib/teamDb";
 import {
@@ -384,7 +387,7 @@ export function AdminPage({
       }
       const registrations = rows.map(row => {
         const team = members.get(row.participant_id.toUpperCase());
-        const selected = new Set([...(row.selected_events ?? []), ...(team?.selectedEvents ?? [])]);
+        const selected = new Set([...(row.selected_events ?? []).filter(isSoloEventSlug), ...memberEvents(team, row.participant_id)]);
         return {
           ...row,
           team_name: team?.teamName ?? row.team_name,
@@ -392,7 +395,7 @@ export function AdminPage({
         };
       });
       setSupabaseParticipants(admin.role === "Coordinator" ? registrations.filter(row =>
-        members.has(row.participant_id.toUpperCase()) || row.selected_events?.some(slug => visibleSlugSet.has(slug))
+        row.selected_events?.some(slug => visibleSlugSet.has(slug))
       ) : registrations);
       setLoadFailed(false);
       setStore(scores);
@@ -530,19 +533,6 @@ export function AdminPage({
         a.fullName.localeCompare(b.fullName)
     );
 
-    if (admin.role === "Coordinator") {
-      const teamSlugsByPid = new Map<string, string[]>();
-      for (const t of allTeams) {
-        for (const m of t.members) {
-          teamSlugsByPid.set(m.participantId.trim().toUpperCase(), t.selectedEvents);
-        }
-      }
-      return allRows.filter((r) => {
-        const pid = r.participantId.trim().toUpperCase();
-        const combinedSlugs = new Set([...r.lockedSlugs, ...(teamSlugsByPid.get(pid) ?? [])]);
-        return Array.from(combinedSlugs).some((s) => visibleSlugSet.has(s));
-      });
-    }
     return allRows;
   }, [supabaseParticipants, allTeams, admin.role, visibleSlugSet]);
 
@@ -593,20 +583,17 @@ export function AdminPage({
 
     if (activeEvent.mode !== "solo") {
       for (const team of allTeams) {
-        if (!team.selectedEvents.includes(activeEvent.slug)) continue;
-        const teamLocked =
-          team.isLocked ||
-          team.members.some((m) => participantById.get(m.participantId.trim().toUpperCase())?.isLocked);
-        if (!teamLocked) continue;
+        const lineup = eventMembers(team, activeEvent.slug);
+        if (!lineup.length) continue;
 
         const key = `team::${team.teamName.trim().toLowerCase()}`;
         map.set(key, {
           key,
           teamName: team.teamName.trim(),
           collegeName: team.collegeName.trim() || "Participating College",
-          participantNames: team.members.map((m) => m.fullName),
-          participantIds: team.members.map((m) => m.participantId.trim().toUpperCase()),
-          members: team.members.map((m) => ({
+          participantNames: lineup.map((m) => m.fullName),
+          participantIds: lineup.map((m) => m.participantId.trim().toUpperCase()),
+          members: lineup.map((m) => ({
             participantId: m.participantId.trim().toUpperCase(),
             fullName: m.fullName,
             collegeName:
@@ -617,35 +604,18 @@ export function AdminPage({
       }
     }
 
-    for (const row of unifiedParticipants) {
-      if (!row.isLocked || !row.lockedSlugs.includes(activeEvent.slug)) continue;
-      const pid = row.participantId.trim().toUpperCase();
-      const cleanTeam = row.teamName.trim();
-      const defaultSolo = `${row.fullName.trim()} (${pid})`.toLowerCase();
-      const isCustomTeam =
-        activeEvent.mode !== "solo" &&
-        Boolean(cleanTeam && cleanTeam.toLowerCase() !== defaultSolo);
-      const key = isCustomTeam ? `team::${cleanTeam.toLowerCase()}` : `solo::${pid}`;
-
-      let group = map.get(key);
-      if (!group) {
-        group = {
+    if (activeEvent.mode === "solo") {
+      for (const row of unifiedParticipants) {
+        if (!row.isLocked || !row.lockedSlugs.includes(activeEvent.slug)) continue;
+        const pid = row.participantId.trim().toUpperCase();
+        const key = `solo::${pid}`;
+        map.set(key, {
           key,
-          teamName: isCustomTeam ? cleanTeam : `${row.fullName} (${pid})`,
-          collegeName: row.collegeName.trim() || "Participating College",
-          participantNames: [],
-          participantIds: [],
-          members: [],
-        };
-        map.set(key, group);
-      }
-      if (!group.participantIds.includes(pid)) {
-        group.participantNames.push(row.fullName);
-        group.participantIds.push(pid);
-        group.members.push({
-          participantId: pid,
-          fullName: row.fullName,
-          collegeName: row.collegeName.trim() || "Participating College",
+          teamName: `${row.fullName} (${pid})`,
+          collegeName: row.collegeName,
+          participantNames: [row.fullName],
+          participantIds: [pid],
+          members: [{ participantId: pid, fullName: row.fullName, collegeName: row.collegeName }],
         });
       }
     }
@@ -799,35 +769,11 @@ export function AdminPage({
           gender: editingParticipant.gender,
           maskedMobile: editForm.maskedMobile,
           sheetEventTitles: editingParticipant.sheetEventTitles,
-          lockedSlugs: editForm.lockedSlugs,
+          lockedSlugs: editForm.lockedSlugs.filter(isSoloEventSlug),
           lockedAt: editingParticipant.lockedAt || new Date().toISOString(),
           accommodationRequired: editingParticipant.accommodationRequired,
           paymentStatus: editingParticipant.paymentStatus,
         });
-
-        const memberTeam = allTeams.find(
-          (t) =>
-            t.leaderId.toUpperCase() === pid ||
-            t.members.some((m) => m.participantId.toUpperCase() === pid)
-        );
-        let removedTeamSlugs = new Set<string>();
-        if (memberTeam) {
-          const nextTeamEvents = memberTeam.selectedEvents.filter((slug) => {
-            const ev = eventsData.find((e) => e.slug === slug);
-            const isTeamCapable = ev ? ev.mode === "team" || ev.mode === "both" : false;
-            return isTeamCapable && saved.lockedSlugs.includes(slug);
-          });
-          if (
-            nextTeamEvents.length !== memberTeam.selectedEvents.length ||
-            nextTeamEvents.some((s, i) => s !== memberTeam.selectedEvents[i])
-          ) {
-            removedTeamSlugs = new Set(
-              memberTeam.selectedEvents.filter((s) => !nextTeamEvents.includes(s))
-            );
-            const updatedTeam = await updateTeamSelectedEvents(memberTeam, nextTeamEvents);
-            setAllTeams((prev) => prev.map((t) => (t.id === updatedTeam.id ? updatedTeam : t)));
-          }
-        }
 
         await syncAllFromSupabase();
         void recordAuditLog({
@@ -1653,7 +1599,7 @@ export function AdminPage({
             return {
               ...p,
               team_name: updated.teamName,
-              selected_events: Array.from(new Set([...personalOnly, ...updated.selectedEvents])),
+              selected_events: Array.from(new Set([...personalOnly, ...memberEvents(updated, p.participant_id)])),
             };
           })
         );
@@ -2184,6 +2130,11 @@ export function AdminPage({
                                                   className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-500/30"
                                                 >
                                                   {ev?.title ?? slug}
+                                                  <span className="block text-slate-200">
+                                                    {team.isLocked
+                                                      ? eventMembers(team, slug).map(m => m.fullName).join(", ")
+                                                      : "Awaiting lineup"}
+                                                  </span>
                                                 </span>
                                               );
                                             })
@@ -2847,7 +2798,7 @@ export function AdminPage({
                         <tbody className="divide-y divide-slate-800 bg-slate-950/80">
                           {visibleRows.map((row, idx) => {
                             const cleanName = row.teamName.trim().toLowerCase();
-                            const matchedTeam = allTeams.find(
+                            const matchedTeam = activeEvent.mode !== "solo" && allTeams.find(
                               (t) => t.teamName.trim().toLowerCase() === cleanName
                             );
                             const matchedPerformer = lockedPerformers.find(
@@ -2866,7 +2817,7 @@ export function AdminPage({
                               yearOfStudy: string;
                               mobile: string;
                             }> = matchedTeam
-                              ? [...matchedTeam.members]
+                              ? eventMembers(matchedTeam, activeEvent.slug)
                                   .sort((a, b) =>
                                     a.role === "leader" ? -1 : b.role === "leader" ? 1 : 0
                                   )
@@ -2954,7 +2905,7 @@ export function AdminPage({
                                     <td className="border-r border-slate-800 px-2.5 py-1.5 text-center text-xs text-slate-300">
                                       {(() => {
                                         const firstId =
-                                          matchedTeam?.members[0]?.participantId ??
+                                          rowMembers[0]?.participantId ??
                                           matchedPerformer?.participantIds[0] ??
                                           "";
                                         const info = firstId
@@ -4301,7 +4252,7 @@ export function AdminPage({
                         department: tm.department ?? "",
                         yearOfStudy: tm.yearOfStudy ?? "",
                         maskedMobile: "Not provided",
-                        lockedSlugs: teamEntry.team.selectedEvents,
+                        lockedSlugs: memberEvents(teamEntry.team, tpid),
                         sheetEventTitles: [],
                         isLocked: teamEntry.team.isLocked,
                       }
@@ -4411,7 +4362,7 @@ export function AdminPage({
                         >
                           <input
                             type="checkbox"
-                            disabled={!isMasterAdmin}
+                            disabled={!isMasterAdmin || ev.mode !== "solo"}
                             checked={checked}
                             onChange={() => {
                               setEditClashError(null);

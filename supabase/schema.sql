@@ -1,11 +1,13 @@
 -- TRACES'27 — Supabase Postgres Schema
--- Run this in your Supabase Dashboard -> SQL Editor to initialize / upgrade the database.
+-- For new installations, apply the migrations in order after this base schema.
+-- Existing installations should apply only outstanding migrations.
 
 create table if not exists public.teams (
   id uuid primary key default gen_random_uuid(),
   team_name text not null,
   leader_id text not null,
   college_name text not null,
+  event_rosters jsonb not null default '{}'::jsonb,
   selected_events jsonb not null default '[]'::jsonb,
   is_locked boolean not null default false,
   locked_at timestamptz,
