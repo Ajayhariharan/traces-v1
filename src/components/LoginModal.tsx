@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, BadgeCheck, KeyRound, LogIn, ShieldCheck, User, X } from "lucide-react";
+import { AlertCircle, BadgeCheck, Eye, EyeOff, KeyRound, LogIn, ShieldCheck, User, X } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
 import {
@@ -57,6 +57,7 @@ export function LoginModal({
   const [secret, setSecret] = useState("");
   const [adminRole, setAdminRole] = useState<AdminRole>("Faculty");
   const [adminName, setAdminName] = useState("");
+  const [showPasscode, setShowPasscode] = useState(false);
   const [adminPasscode, setAdminPasscode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,9 +122,15 @@ export function LoginModal({
   const handleSubmitAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const result = await authenticateAdminWithBackend(adminRole, adminName, adminPasscode);
+    if (loading) return;
+    setLoading(true);
+    setShowPasscode(false);
+    const result = await authenticateAdminWithBackend(adminRole, adminName, adminPasscode)
+      .finally(() => setLoading(false));
     if (!result.ok) {
-      setError(result.error);
+      setError(/^Invalid (Admin|Coordinator|Faculty) password/i.test(result.error)
+        ? "Passcodes changed. Use the latest " + (adminRole === "Coordinator" ? "coordinator" : "admin") + " passcode."
+        : result.error);
       return;
     }
     setAdminName("");
@@ -256,6 +263,9 @@ export function LoginModal({
                     key={role}
                     type="button"
                     onClick={() => {
+                      if (loading || role === adminRole) return;
+                      setShowPasscode(false);
+                      setAdminPasscode("");
                       setAdminRole(role);
                       setError(null);
                     }}
@@ -319,13 +329,19 @@ export function LoginModal({
                   <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#D4B074]" />
                   <input
                     id="adm-code"
-                    type="password"
+                    type={showPasscode ? "text" : "password"}
+                    autoComplete="current-password"
                     required
                     value={adminPasscode}
                     onChange={(e) => setAdminPasscode(e.target.value)}
-                    placeholder="Enter access passcode"
-                    className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-3 pl-9 text-xs text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#D4B074] focus:outline-none"
+                    placeholder="Current passcode"
+                    className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/88 pr-9 pl-9 text-xs text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#D4B074] focus:outline-none"
                   />
+                  <button type="button" aria-label={showPasscode ? "Hide passcode" : "Show passcode"}
+                    className="absolute right-0 top-0 grid h-9 w-9 place-items-center"
+                    onClick={() => setShowPasscode(value => !value)}>
+                    {showPasscode ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
               </div>
 
@@ -340,11 +356,11 @@ export function LoginModal({
               ) : null}
 
               <button
-                type="submit"
+                type="submit" disabled={loading}
                 className="mt-1 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#D4B074]/70 bg-[#D4B074]/22 text-xs font-bold tracking-wider text-[#FFF3CC] uppercase transition hover:bg-[#D4B074]/35"
               >
                 <ShieldCheck className="h-4 w-4" />
-                <span>Enter Admin Portal</span>
+                <span>{loading ? "Signing in..." : "Enter Admin Portal"}</span>
               </button>
             </form>
           )}

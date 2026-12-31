@@ -59,7 +59,9 @@ function buildFractalBolt(
  */
 export function AwakeningFxCanvas({
   controllerRef,
+  lite,
 }: {
+  lite: boolean;
   controllerRef: React.MutableRefObject<FxController | null>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -72,7 +74,7 @@ export function AwakeningFxCanvas({
 
     const isMobile = window.innerWidth < 768;
     const q = document.documentElement.dataset.quality;
-    const dprCap = q === "LITE" ? 1 : q === "BALANCED" ? 1.25 : 1.5;
+    const dprCap = lite ? 1 : q === "BALANCED" ? 1.25 : 1.5;
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     let width = Math.max(1, window.innerWidth);
     let height = Math.max(1, window.innerHeight);
@@ -136,7 +138,7 @@ export function AwakeningFxCanvas({
       impactBurstLife = 0.24;
 
       // Radial branching electric arcs at contact surface
-      const arcCount = isMobile ? 7 : 11;
+      const arcCount = lite ? 3 : isMobile ? 7 : 11;
       for (let i = 0; i < arcCount; i++) {
         const ang = (Math.PI * 2 * i) / arcCount + (Math.random() - 0.5) * 0.4;
         const len = 70 + Math.random() * (isMobile ? 90 : 170);
@@ -156,7 +158,7 @@ export function AwakeningFxCanvas({
       }
 
       // Gravity-affected scattered rock chunks & electric sparks
-      const sparkCount = isMobile ? 12 : 22;
+      const sparkCount = lite ? 8 : isMobile ? 12 : 22;
       for (let i = 0; i < sparkCount; i++) {
         const ang = -Math.PI + Math.random() * Math.PI;
         const spd = 4.2 + Math.random() * 8.5;
@@ -176,7 +178,7 @@ export function AwakeningFxCanvas({
         });
       }
 
-      const rockCount = isMobile ? 18 : 32;
+      const rockCount = lite ? 10 : isMobile ? 18 : 32;
       const rockPalette = [
         { fill: "#334155", edge: "#94A3B8" },
         { fill: "#1E293B", edge: "#64748B" },
@@ -372,6 +374,7 @@ export function AwakeningFxCanvas({
 
     controllerRef.current = {
       setPhase: (next, hx, hy) => {
+        if (lite && (next === "charge" || next === "flight")) return;
         mode = next;
         if (typeof hx === "number" && typeof hy === "number") {
           hammerPos = { x: hx, y: hy };
@@ -404,7 +407,7 @@ export function AwakeningFxCanvas({
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       controllerRef.current = null;
     };
-  }, [controllerRef]);
+  }, [controllerRef, lite]);
 
   return (
     <canvas

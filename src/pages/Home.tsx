@@ -1248,7 +1248,7 @@ export function Home({
         </div>
 
         {/* Dedicated procedural lightning & impact fragment canvas for Awakening */}
-        {!staticEffects && !reducedMotion ? <AwakeningFxCanvas controllerRef={awakeningFxRef} /> : null}
+        {!reducedMotion ? <AwakeningFxCanvas lite={staticEffects} controllerRef={awakeningFxRef} /> : null}
 
         {/* Bottom edge gradient on initial scene */}
         <div
