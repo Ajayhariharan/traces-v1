@@ -78,6 +78,7 @@ export function ledger(team: TeamScoreEntry) {
 
 export function standings(teams: TeamScoreEntry[]) {
   const rows = teams
+    .filter(team => !team.absent)
     .map((team) => ({ team, ...ledger(team) }))
     .sort((a, b) => b.score - a.score || (a.team.suddenDeath ?? 0) - (b.team.suddenDeath ?? 0));
   return rows.map(({ team, score, ...totals }, i) => {

@@ -82,6 +82,9 @@ function validateLineups(team: TeamRecord, locking: boolean) {
     const ids = team.eventRosters[slug];
     if (!ids && !locking) continue;
     const event = eventsData.find(e => e.slug === slug);
+    if (locking && !ids?.some(id => id.toUpperCase() === team.leaderId.toUpperCase())) {
+      throw new Error("The team leader must participate in every team event.");
+    }
     if (!event || !ids || ids.length < event.teamSize.min || ids.length > event.teamSize.max ||
         new Set(ids).size !== ids.length || ids.some(id => !members.has(id))) {
       throw new Error("Choose a valid lineup of current team members.");

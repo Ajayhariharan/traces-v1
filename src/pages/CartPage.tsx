@@ -103,7 +103,8 @@ export function CartPage({
   const rosters = team?.eventRosters ?? {};
   const incomplete = teamMissions.find(ev => {
     const count = rosters[ev.slug]?.length ?? 0;
-    return count < ev.teamSize.min || count > ev.teamSize.max;
+    return count < ev.teamSize.min || count > ev.teamSize.max ||
+      !rosters[ev.slug]?.some(id => id.toUpperCase() === team?.leaderId.toUpperCase());
   });
   const canEditAny = !isSoloLocked || (Boolean(team && isTeamLeader) && !isTeamLocked);
   const allRelevantLocked =
@@ -283,7 +284,7 @@ export function CartPage({
         </section>
         {isTeamLeader && !isTeamLocked && incomplete && (
           <p role="status" className="rounded-lg border border-amber-300/40 bg-black/70 p-3 text-sm text-amber-100">
-            Choose participants on each team card before locking. Still needed for {incomplete.title}.
+            Choose participants, including the team leader, on each team card before locking. Still needed for {incomplete.title}.
             {modeFilter === "solo" && <button className="ml-2 underline" onClick={() => setModeFilter("team")}>Show team events</button>}
           </p>
         )}

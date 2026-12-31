@@ -153,7 +153,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         notified.current.add("finale");
         greet.current("All your missions scored!", "Finale");
       } else if (newWin) greet.current("You won " + newWin.title + "!", "Award");
-      else if (gap > 0 && gap <= 30) greet.current(gap + " points to tie the leader!", "So close");
+      else if (gap > 0 && gap <= 30) greet.current(Number(gap.toFixed(2)) + " points to tie the leader!", "So close");
       else pointToResult();
     }, 4300);
     return () => clearTimeout(timer);

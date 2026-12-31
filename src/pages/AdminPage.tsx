@@ -1,3 +1,5 @@
+import { useCollegeDirectory } from "@/lib/collegeDirectory";
+import { CollegeManager } from "@/components/CollegeManager";
 import { ConnectXPanel } from "@/components/ConnectXPanel";
 import { publicationError } from "@/lib/connectX";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -336,6 +338,8 @@ export function AdminPage({
     () => getEventsForAdmin(admin)[0]?.slug ?? eventsData[0]?.slug ?? ""
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const colleges = useCollegeDirectory();
+  const { groups } = colleges.directory;
   const [collegeSearch, setCollegeSearch] = useState("");
   const [participantSearch, setParticipantSearch] = useState("");
   const [participantFilter, setParticipantFilter] = useState<"all" | "locked" | "unlocked">("all");
@@ -436,6 +440,7 @@ export function AdminPage({
   };
 
   const syncAllFromSupabase = async () => {
+    void colleges.refresh();
     const version = ++syncVersion.current;
     setDataLoading(true);
     setDataError(null);
@@ -532,7 +537,7 @@ export function AdminPage({
   );
 
   const collegeGroups = useMemo(() => {
-    const all = getLockedRegistrationsByCollege(lockedDb);
+    const all = getLockedRegistrationsByCollege(lockedDb, groups);
     const scoped =
       admin.role === "Admin" || admin.role === "Faculty"
         ? all
@@ -567,7 +572,7 @@ export function AdminPage({
             )
         )
     );
-  }, [lockedDb, collegeSearch, admin.role, visibleSlugSet]);
+  }, [lockedDb, groups, collegeSearch, admin.role, visibleSlugSet]);
 
   const unifiedParticipants = useMemo(() => {
     const map = new Map<string, UnifiedParticipantRow>();
@@ -960,7 +965,7 @@ export function AdminPage({
     };
   }, [store, visibleEvents, collegeGroups]);
 
-  const overallLeaderboard = useMemo(() => getCollegeLeaderboard(store), [store]);
+  const overallLeaderboard = useMemo(() => getCollegeLeaderboard(store, groups), [store, groups]);
 
   const isEscapeRoom = activeEvent.slug === "the-literary-escape-room";
   const isWordRush = activeEvent.slug === "the-word-rush";
@@ -1045,7 +1050,7 @@ export function AdminPage({
 
   const calculatedPreview = useMemo(() => {
     const valid = draftEntries.filter((e) => e.teamName.trim());
-    return autoRankEntries(valid, activeEvent.slug);
+    return autoRankEntries(valid, activeEvent.slug).filter(e => !e.absent);
   }, [draftEntries, activeEvent.slug]);
 
   const updateEntry = <K extends keyof TeamScoreEntry>(
@@ -1397,7 +1402,7 @@ export function AdminPage({
 
   const persistCurrentEvent = (published: boolean) => {
     if (activeEvent.slug === "connect-x") {
-      const names = draftEntries.map(t => t.teamName.trim().toLowerCase()).filter(Boolean);
+      const names = draftEntries.filter(t => !t.absent).map(t => t.teamName.trim().toLowerCase()).filter(Boolean);
       if (!names.length || new Set(names).size !== names.length) {
         setStatusNotice("Enter distinct Connect X team names.");
         return;
@@ -1447,7 +1452,7 @@ export function AdminPage({
       activeEvent.slug
     );
 
-    if (published && cleaned.length === 0) {
+    if (published && !cleaned.some(e => !e.absent)) {
       setStatusNotice("Add at least one scored team or participant before publishing.");
       return;
     }
@@ -1469,7 +1474,7 @@ export function AdminPage({
       const scoreSummary = cleaned
         .map(
           (e) =>
-            `${e.teamName} (${e.collegeName}): ${e.score} pts${e.rank ? ` [Rank #${e.rank}]` : ""}`
+            e.absent ? `${e.teamName} (${e.collegeName}): absent` : `${e.teamName} (${e.collegeName}): ${e.score} pts${e.rank ? ` [Rank #${e.rank}]` : ""}`
         )
         .join("; ");
       void recordAuditLog({
@@ -1519,6 +1524,10 @@ export function AdminPage({
   const handleTogglePublishEvent = (slug: string, nextPublished: boolean) => {
     const sheet = store[slug];
     if (!sheet || sheet.entries.length === 0) return;
+    if (nextPublished && !sheet.entries.some(e => !e.absent)) {
+      setStatusNotice("Mark at least one entry present before publishing.");
+      return;
+    }
     if (admin.role === "Coordinator" && sheet.published) {
       setStatusNotice("Published scores are locked for Coordinators. Contact Master Admin to unpublish.");
       return;
@@ -1561,7 +1570,7 @@ export function AdminPage({
     const pendingTitles = visibleEvents
       .filter((ev) => {
         const sheet = store[ev.slug];
-        return Boolean(sheet && sheet.entries.length > 0 && !sheet.published);
+        return Boolean(sheet && sheet.entries.some(e => !e.absent) && !sheet.published);
       })
       .map((ev) => ev.title);
 
@@ -1581,7 +1590,7 @@ export function AdminPage({
         const publishedTitles: string[] = [];
         for (const ev of visibleEvents) {
           const sheet = nextStore[ev.slug];
-          if (sheet && sheet.entries.length > 0 && !sheet.published) {
+          if (sheet && sheet.entries.some(e => !e.absent) && !sheet.published) {
             nextStore[ev.slug] = {
               ...sheet,
               published: true,
@@ -2638,6 +2647,24 @@ export function AdminPage({
                 </div>
               ) : null}
 
+              <details className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">
+                <summary className="cursor-pointer font-semibold">
+                  Attendance · Mark absent ({draftEntries.filter(e => e.absent).length} absent)
+                </summary>
+                <p className="my-2 text-xs text-slate-300">
+                  Check only no-shows. They are excluded from rankings and college averages.
+                  Present entries with zero points still count. Save the draft or publish to keep changes.
+                </p>
+                <div className="max-h-60 overflow-y-auto" data-lenis-prevent>
+                  {draftEntries.filter(e => e.teamName.trim()).map(e => (
+                    <label key={e.id} className="flex items-center gap-3 py-2">
+                      <input type="checkbox" checked={!!e.absent} disabled={isCoordinatorPublishedLocked}
+                        onChange={ev => updateEntry(e.id, "absent", ev.target.checked)} />
+                      <span>{e.teamName} · {e.collegeName}</span>
+                    </label>
+                  ))}
+                </div>
+              </details>
               {/* Excel-like Jury Entry Data Table */}
               {activeEvent.slug === "connect-x" ? (
                 <ConnectXPanel teams={draftEntries} change={next => { setStatusNotice(null); setDraftEntries(next); }}
@@ -2650,7 +2677,7 @@ export function AdminPage({
                 const tleQualifyMap = new Map<string, "qualified" | "tie" | "not">();
                 if (isThinkLikeEleven) {
                   const scored = draftEntries
-                    .filter((r) => r.teamName.trim())
+                    .filter((r) => !r.absent && r.teamName.trim())
                     .map((r) => ({
                       id: r.id,
                       r1: calcThinkLikeElevenR1Total(normalizeRubrics(r.rubrics, 9)),
@@ -2677,15 +2704,16 @@ export function AdminPage({
                     }
                   });
                 }
+                const presentRows = draftEntries.filter(r => !r.absent);
                 const baseRows =
                   isWallPainting && wallPaintingRound === 2
-                    ? draftEntries.filter((r) => {
+                    ? presentRows.filter((r) => {
                         const wpRubrics = normalizeRubrics(r.rubrics, 9);
                         return sumRubrics(wpRubrics.slice(0, 4)) > WALL_PAINTING_R1_QUALIFY_MIN;
                       })
                     : isThinkLikeEleven && tleRound === 2
-                      ? draftEntries.filter((r) => tleQualifyMap.get(r.id) === "qualified")
-                      : draftEntries;
+                      ? presentRows.filter((r) => tleQualifyMap.get(r.id) === "qualified")
+                      : presentRows;
                 const visibleRows = q
                   ? baseRows.filter(
                       (r) =>
@@ -2851,12 +2879,28 @@ export function AdminPage({
                             onClick={() => {
                               requestConfirmation({
                                 title: "Clear All Draft Rows",
-                                message: `Clear all draft rows for ${activeEvent.title}? This resets all entered rubric scores in the table.`,
+                                message: `Clear all draft rows for ${activeEvent.title}? This resets all entered rubric scores and removes the saved draft.`,
                                 confirmLabel: "Clear All",
                                 tone: "rose",
                                 onConfirm: async () => {
+                                  if (store[activeEvent.slug]) {
+                                    const nextStore: ScoreStoreMap = { ...store };
+                                    delete nextStore[activeEvent.slug];
+                                    if (!(await commitScores(nextStore))) return;
+                                    void recordAuditLog({
+                                      actorName: admin.name,
+                                      actorRole: admin.role,
+                                      action: "SCORES_CLEARED",
+                                      category: "scoring",
+                                      targetLabel: activeEvent.title,
+                                      details: `${admin.name} cleared all draft rows for ${activeEvent.title}.`,
+                                      metadata: { eventSlug: activeEvent.slug },
+                                    });
+                                  }
                                   setDraftEntries([createBlankEntry()]);
                                   setTableSearch("");
+                                  setShowPreview(false);
+                                  setStatusNotice(`Cleared all draft rows for ${activeEvent.title}.`);
                                 },
                               });
                             }}
@@ -3602,23 +3646,37 @@ export function AdminPage({
                                             confirmLabel: "Clear Scores",
                                             tone: "rose",
                                             onConfirm: async () => {
-                                              setDraftEntries((prev) =>
-                                                prev.map((item) =>
-                                                  item.id === row.id
-                                                    ? {
-                                                        ...item,
-                                                        rubrics: Array.from(
-                                                          { length: RUBRIC_COUNT },
-                                                          () => 0
-                                                        ),
-                                                        score: 0,
-                                                        rank: null,
-                                                        escapeStatus: "",
-                                                        remarks: "",
-                                                      }
-                                                    : item
-                                                )
+                                              const nextEntries = draftEntries.map((item) =>
+                                                item.id === row.id
+                                                  ? {
+                                                      ...item,
+                                                      rubrics: Array.from(
+                                                        { length: RUBRIC_COUNT },
+                                                        () => 0
+                                                      ),
+                                                      score: 0,
+                                                      rank: null,
+                                                      escapeStatus: "",
+                                                      remarks: "",
+                                                    }
+                                                  : item
                                               );
+                                              setDraftEntries(nextEntries);
+                                              if (store[activeEvent.slug]) {
+                                                const remaining = nextEntries.filter((e) => e.teamName.trim());
+                                                const nextStore: ScoreStoreMap = { ...store };
+                                                if (remaining.length === 0) {
+                                                  delete nextStore[activeEvent.slug];
+                                                } else {
+                                                  nextStore[activeEvent.slug] = {
+                                                    ...store[activeEvent.slug],
+                                                    entries: remaining,
+                                                    updatedBy: `${admin.name} (${admin.role})`,
+                                                    updatedAt: new Date().toISOString(),
+                                                  };
+                                                }
+                                                await commitScores(nextStore);
+                                              }
                                             },
                                           });
                                         }}
@@ -3820,6 +3878,11 @@ export function AdminPage({
               </div>
             </div>
 
+            {isMasterAdmin && <CollegeManager {...colleges} adminName={admin.name} names={[
+              ...supabaseParticipants.map(p => p.college_name || ""),
+              ...allTeams.map(t => t.collegeName),
+              ...Object.values(store).flatMap(sheet => sheet.entries.map(entry => entry.collegeName)),
+            ]} />}
             {collegeGroups.length === 0 ? (
               <div className="rounded-2xl border border-slate-800 bg-slate-900/95 p-8 text-center text-sm text-slate-400">
                 No participants have confirmed &amp; locked their Mission Cart yet.
@@ -3915,7 +3978,7 @@ export function AdminPage({
                       Overall College Leaderboard (Published Results)
                     </h2>
                     <p className="text-xs text-slate-400">
-                      Points: 1st = 30 · 2nd = 20 · 3rd = 10
+                      Sum of event averages per college. Present entries outside the top three count as zero. 1st = 30 · 2nd = 20 · 3rd = 10
                     </p>
                   </div>
                 </div>
@@ -3954,7 +4017,7 @@ export function AdminPage({
                             {row.thirdCount}
                           </td>
                           <td className="py-3 pl-3 text-right font-bold text-emerald-400">
-                            {row.trophyPoints}
+                            {row.trophyPoints.toFixed(2)}
                           </td>
                           <td className="py-3 pl-3 text-right text-slate-300">{row.totalScore}</td>
                         </tr>

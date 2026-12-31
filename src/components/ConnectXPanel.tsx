@@ -209,7 +209,7 @@ export function ConnectXPanel({ teams, change, locked, published, save, add, dir
         <table className={table}>
           <Header labels={register} />
           <tbody>
-            {teams.map((t, i) => {
+            {teams.filter(t => !t.absent).map((t, i) => {
               const r = rows.find((row) => row.entry.id === t.id);
               return (
                 <tr key={t.id}>

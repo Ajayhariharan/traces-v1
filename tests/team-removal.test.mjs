@@ -80,6 +80,7 @@ test("six Unvoiced participants persist through save, reload and lock on the ori
   assert.deepEqual(reloaded.selectedEvents, ["unvoiced"]);
   assert.deepEqual(reloaded.eventRosters, lineup);
   await assert.rejects(lockTeamRecord(reloaded, { unvoiced: ["P1", "P2", "P3", "P4", "P4"] }));
+  await assert.rejects(lockTeamRecord(reloaded, { unvoiced: ["P2", "P3", "P4", "P5", "P6", "P7"] }), /team leader/);
   await lockTeamRecord(reloaded, reloaded.eventRosters);
   const locked = await fetchTeamForParticipant("P7");
   assert.equal(locked.isLocked, true);

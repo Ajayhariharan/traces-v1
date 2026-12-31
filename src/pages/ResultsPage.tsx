@@ -1,3 +1,5 @@
+import { useCollegeDirectory } from "@/lib/collegeDirectory";
+import { collegeResolver } from "../../supabase/functions/_shared/colleges";
 import { useEffect, useMemo, useState } from "react";
 import { Award, Building2, Clock, Medal, Trophy } from "lucide-react";
 import { siteConfig } from "@/config/site";
@@ -30,6 +32,8 @@ export function ResultsPage({
   onGajaData?: (data: ResultsGajaData) => void;
 }) {
   const { collegeName } = companion;
+  const { directory, refresh: refreshColleges, available } = useCollegeDirectory();
+  const resolve = useMemo(() => collegeResolver(directory.groups), [directory.groups]);
   const [store, setStore] = useState<ScoreStoreMap>({});
   const [unavailable, setUnavailable] = useState(false);
   const [demo, setDemo] = useState<Awaited<ReturnType<typeof loadSampleRounds>>>(null);
@@ -58,7 +62,7 @@ export function ResultsPage({
     const refresh = async () => {
       if (busy || document.hidden) return;
       busy = true;
-      const fresh = await syncScoresFromSupabase().catch(() => null);
+      const [fresh] = await Promise.all([syncScoresFromSupabase().catch(() => null), refreshColleges()]);
       busy = false;
       if (active) {
         setStore(fresh ?? {});
@@ -75,7 +79,7 @@ export function ResultsPage({
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [sampling]);
+  }, [sampling, refreshColleges]);
 
   const displayed = useMemo(() => (demo ? sampleStandings(demo.rounds, demo.round) : store), [demo, store]);
   const publishedEvents = useMemo(() => getPublishedEventResults(displayed), [displayed]);
@@ -93,8 +97,8 @@ export function ResultsPage({
     () => visiblePublishedEvents.filter(({ event }) => event.mode !== "solo"),
     [visiblePublishedEvents]
   );
-  const leaderboard = useMemo(() => getCollegeLeaderboard(displayed), [displayed]);
-  const tracked = demo?.tracked;
+  const leaderboard = useMemo(() => getCollegeLeaderboard(displayed, demo ? [] : directory.groups), [displayed, demo, directory.groups]);
+  const tracked = demo ? demo.tracked : collegeName ? resolve(collegeName).name : undefined;
   const sampleRounds = demo?.rounds.length ?? 0;
   const hasPublished = publishedEvents.length > 0;
 
@@ -110,6 +114,7 @@ export function ResultsPage({
   return (
     <main className="min-h-screen w-full px-4 pt-24 pb-28 sm:px-8 lg:px-12">
       <div className="mx-auto w-full max-w-6xl space-y-6">
+        {available === false && !sampling && <p role="status">College name corrections could not be refreshed. Standings may be provisional.</p>}
         {unavailable && !sampling && <p role="alert">Unable to load published results from Supabase.</p>}
         <section className="profile-celtic-card p-6 text-center sm:p-10">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#D4B074]/55 bg-[#0f6b56]/20 text-[#FFD166]">
@@ -194,10 +199,14 @@ export function ResultsPage({
                   </h3>
                 </div>
                 <span className="font-mono-hud text-[10px] font-semibold text-[#D4B074] uppercase">
-                  1st: 30 pts · 2nd: 20 pts · 3rd: 10 pts
+                  Per entry · 1st: 30 pts · 2nd: 20 pts · 3rd: 10 pts
                 </span>
               </div>
 
+              <p className="mb-3 text-xs text-slate-300">
+                Each college’s points are averaged within each event, then added across events.
+                Every participating team or soloist counts, including those with zero points. Absences are excluded.
+              </p>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[540px] border-collapse text-left text-xs sm:text-sm">
                   <thead>
@@ -232,7 +241,7 @@ export function ResultsPage({
                           {row.thirdCount}
                         </td>
                         <td className="py-3 pl-3 text-right font-mono-hud font-bold text-[#6EE7B7]">
-                          {row.trophyPoints}
+                          {row.trophyPoints.toFixed(2)}
                         </td>
                         <td className="py-3 pl-3 text-right font-mono-hud text-[#CFD9D2]">
                           {row.totalScore}
@@ -335,7 +344,7 @@ export function ResultsPage({
                                             ) : null}
                                         </p>
                                         <p className="truncate text-[11px] text-[#94A3B8]">
-                                          {entry.collegeName}
+                                          {demo ? entry.collegeName : resolve(entry.collegeName).name}
                                           {entry.remarks ? ` · ${entry.remarks}` : ""}
                                         </p>
                                       </div>
@@ -390,7 +399,7 @@ export function ResultsPage({
                   Participating Colleges
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[#CFD9D2]">
-                  Cumulative points across all cultural clusters determine the overall championship
+                  The combined event averages determine the overall championship
                   trophy winner.
                 </p>
               </div>

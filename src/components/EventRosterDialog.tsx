@@ -18,7 +18,11 @@ export function EventRosterDialog({ event, team, onCursorTarget, onCancel, onSav
   const preview = showList || !onSave;
   const [choices, setChoices] = useState(() => team.eventRosters[event.slug] ??
     (team.members.length === min ? team.members.map(m => m.participantId) : []));
-  const ids = choices.filter(id => team.members.some(m => m.participantId === id));
+  const leader = team.members.find(m => m.participantId.toUpperCase() === team.leaderId.toUpperCase());
+  const ids = team.members
+    .filter(m => m === leader || choices.includes(m.participantId))
+    .map(m => m.participantId);
+  const valid = !!leader && ids.length >= min && ids.length <= max;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
 
@@ -34,7 +38,7 @@ export function EventRosterDialog({ event, team, onCursorTarget, onCancel, onSav
   }, [onCursorTarget]);
 
   async function save() {
-    if (!onSave || saving || ids.length < min || ids.length > max) return;
+    if (!onSave || saving || !valid) return;
     setSaving(true);
     setError(false);
     try {
@@ -89,28 +93,30 @@ export function EventRosterDialog({ event, team, onCursorTarget, onCancel, onSav
             {team.members.map(m => {
               const id = m.participantId;
               const checked = ids.includes(id);
-              const disabled = saving || (!checked && ids.length >= max);
+              const disabled = m === leader || saving || (!checked && ids.length >= max);
               return (
                 <label key={id} className={`flex items-center gap-3 rounded-lg border p-2.5 text-sm ${
                   checked ? "border-emerald-400/70 bg-emerald-900/50" : "border-white/15"
-                } ${disabled ? "opacity-50" : "cursor-pointer"}`}>
+                } ${m === leader ? "cursor-default" : disabled ? "opacity-50" : "cursor-pointer"}`}>
                   <input type="checkbox" checked={checked} disabled={disabled}
                     className="size-4 shrink-0 accent-emerald-500"
                     onChange={() => setChoices(checked ? ids.filter(x => x !== id) : [...ids, id])} />
-                  <span>{m.fullName}{m.role === "leader" ? " (Lead)" : ""}
+                  <span>{m.fullName}{m === leader ? " (Team leader, required)" : ""}
                     <span className="block text-xs text-[#bbccc7]">{id}</span>
                   </span>
                 </label>
               );
             })}
           </div>
+          {!leader && <p role="alert">Team leader missing. Refresh your team before saving.</p>}
+          {ids.length > max && <p role="alert">The leader is required. Deselect another member to meet the limit.</p>}
           {team.members.length < min && <p className="mt-3 text-sm text-amber-200">
             Add {min - team.members.length} more members in your profile first.
           </p>}
           {error && <p role="alert" className="mt-3 text-sm text-rose-200">Could not save participants. Check your team and try again.</p>}
           <div className="mt-5 flex justify-end gap-3 text-sm font-bold">
             <button type="button" disabled={saving} className="px-3" onClick={onCancel}>Cancel</button>
-            <button type="button" disabled={saving || ids.length < min || ids.length > max}
+            <button type="button" disabled={saving || !valid}
               className="rounded-lg bg-[#D4B074] px-4 py-3 text-[#16100c] disabled:opacity-40" onClick={save}>
               {saving ? "Saving..." : editing ? "Save participants" : "Add to Cart"}
             </button>

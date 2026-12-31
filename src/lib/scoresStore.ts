@@ -17,6 +17,7 @@ export interface AdminSession {
 }
 
 export interface TeamScoreEntry {
+  absent?: boolean;
   attempts?: Attempt[];
   suddenDeath?: number;
   verified?: boolean;
@@ -353,6 +354,12 @@ export function autoRankEntries(
   entries: TeamScoreEntry[],
   eventSlug?: string
 ): TeamScoreEntry[] {
+  const present = entries.filter(e => !e.absent);
+  const absent = entries.filter(e => e.absent).map(e => ({ ...e, rank: null }));
+  return [...rankPresentEntries(present, eventSlug), ...absent];
+}
+
+function rankPresentEntries(entries: TeamScoreEntry[], eventSlug?: string): TeamScoreEntry[] {
   if (eventSlug === "connect-x") return standings(entries).map(row => row.entry);
   if (eventSlug === "think-like-eleven") {
     const sorted = [...entries].sort((a, b) => {
@@ -480,13 +487,13 @@ export function getPublishedEventResults(store: ScoreStoreMap): PublishedEventRe
   for (const ev of eventsData) {
     const sheet = store[ev.slug];
     if (!sheet || !sheet.published || sheet.entries.length === 0) continue;
-    const sortedEntries = [...sheet.entries].sort((a, b) => {
+    const sortedEntries = sheet.entries.filter(e => !e.absent).sort((a, b) => {
       if (a.rank && b.rank) return a.rank - b.rank;
       if (a.rank) return -1;
       if (b.rank) return 1;
       return b.score - a.score;
     });
-    results.push({ event: ev, sheet, sortedEntries });
+    if (sortedEntries.length) results.push({ event: ev, sheet, sortedEntries });
   }
   return results;
 }
@@ -507,6 +514,8 @@ export function getCollegeLeaderboard(store: ScoreStoreMap, groups: CollegeGroup
   const published = getPublishedEventResults(store);
 
   for (const { sortedEntries } of published) {
+    // Each entry represents one solo performer or one team, regardless of roster size.
+    const averages = new Map<string, { points: number; count: number }>();
     for (const entry of sortedEntries) {
       const { key, name } = resolve(entry.collegeName);
       let row = map.get(key);
@@ -523,20 +532,27 @@ export function getCollegeLeaderboard(store: ScoreStoreMap, groups: CollegeGroup
         map.set(key, row);
       }
       row.totalScore += Number(entry.score) || 0;
-      row.eventsScored += 1;
+      const event = averages.get(key) ?? { points: 0, count: 0 };
+      event.count++;
+      if (entry.rank) event.points += RANK_POINTS[entry.rank] ?? 0;
+      averages.set(key, event);
       if (entry.rank === 1) {
         row.firstCount += 1;
-        row.trophyPoints += RANK_POINTS[1];
       } else if (entry.rank === 2) {
         row.secondCount += 1;
-        row.trophyPoints += RANK_POINTS[2];
       } else if (entry.rank === 3) {
         row.thirdCount += 1;
-        row.trophyPoints += RANK_POINTS[3];
       }
+    }
+    for (const [key, event] of averages) {
+      const row = map.get(key)!;
+      row.eventsScored++;
+      row.trophyPoints += event.points / event.count;
     }
   }
 
+  // Round once after adding all event averages, before comparing displayed totals.
+  for (const row of map.values()) row.trophyPoints = Number(row.trophyPoints.toFixed(2));
   return Array.from(map.values()).sort((a, b) => {
     if (b.trophyPoints !== a.trophyPoints) return b.trophyPoints - a.trophyPoints;
     if (b.firstCount !== a.firstCount) return b.firstCount - a.firstCount;
