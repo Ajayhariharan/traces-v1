@@ -121,6 +121,9 @@ function Sec2RuneTwinkle() {
   );
 }
 
+// Temporary homepage preview. Set to null to resume live registration counts.
+const REGISTRATION_COUNT_OVERRIDE: number | null = 15;
+
 export function Home({
   introActive,
   staticEffects,
@@ -209,7 +212,7 @@ export function Home({
 
   const enterTempleRef = useRef<(() => void) | null>(null);
   const INTRO_OFFSET = 18;
-  const [registeredCount, setRegisteredCount] = useState<number | null>(null);
+  const [registeredCount, setRegisteredCount] = useState<number | null>(REGISTRATION_COUNT_OVERRIDE);
   const [visitorCount, setVisitorCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -270,6 +273,7 @@ export function Home({
   }, []);
 
   useEffect(() => {
+    if (REGISTRATION_COUNT_OVERRIDE !== null) return;
     let active = true;
     const loadCount = async () => {
       let sbCount: number | null = null;
@@ -1079,7 +1083,7 @@ export function Home({
         ref={sec2CountdownRef}
         className={`mt-5 flex flex-col items-center gap-3 will-change-transform sm:mt-6 sm:gap-4 ${reducedMotion ? "" : "opacity-0"}`}
       >
-        {/* Live Visitors & Registrations Stats */}
+        {/* Visitors & Registrations Stats */}
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
           <div
             className={
