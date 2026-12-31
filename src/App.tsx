@@ -94,14 +94,14 @@ function readStoredParticipant(): string | null {
 
 function shouldPlayInitialIntro(): boolean {
   if (typeof window === "undefined") return false;
-  if (["LITE", "REDUCED_MOTION"].includes(detectInitialQuality())) return false;
+  if (detectInitialQuality() === "REDUCED_MOTION") return false;
   return pathToRoute(window.location.pathname) === "home";
 }
 
 export default function App() {
   const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlayInitialIntro());
   const { level } = useAdaptiveQuality();
-  const staticEffects = level === "LITE" || level === "REDUCED_MOTION";
+  const staticEffects = level === "REDUCED_MOTION";
 
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginMode, setLoginMode] = useState<"participant" | "admin">("participant");
@@ -578,7 +578,7 @@ export default function App() {
         return (
           <Home
             introActive={showIntro}
-            staticEffects={staticEffects}
+            lite={level === "LITE"}
             participant={participant}
             onOpenLogin={handleOpenLoginOrDashboard}
             onNavigatePage={navigateTo}

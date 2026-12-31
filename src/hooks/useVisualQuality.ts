@@ -62,7 +62,7 @@ export function useVisualQuality(enabled = true): VisualQualityProfile {
     visualConfig.adaptiveQuality ? detectInitialTier() : "medium"
   );
 
-  const webglAvailable = enabled && tier !== "low" && typeof window.WebGL2RenderingContext !== "undefined";
+  const webglAvailable = enabled && typeof window.WebGL2RenderingContext !== "undefined";
 
   useEffect(() => {
     if (!visualConfig.adaptiveQuality) return;
@@ -75,7 +75,7 @@ export function useVisualQuality(enabled = true): VisualQualityProfile {
   }, []);
 
   useEffect(() => {
-    if (!visualConfig.adaptiveQuality || !webglAvailable) return;
+    if (!visualConfig.adaptiveQuality || !webglAvailable || tier === "low") return;
     let rafId = 0;
     let last = performance.now();
     let sampleSum = 0;

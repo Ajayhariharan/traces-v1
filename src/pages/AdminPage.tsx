@@ -481,7 +481,7 @@ export function AdminPage({
       setSupabaseParticipants([]);
       setStore({});
       setAllTeams([]);
-      setDataError("Unable to load registrations and scores from Supabase.");
+      setDataError("We couldn’t load registrations and scores. Select Refresh to try again.");
     } finally {
       if (version === syncVersion.current) setDataLoading(false);
     }

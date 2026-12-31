@@ -374,7 +374,6 @@ export function AwakeningFxCanvas({
 
     controllerRef.current = {
       setPhase: (next, hx, hy) => {
-        if (lite && (next === "charge" || next === "flight")) return;
         mode = next;
         if (typeof hx === "number" && typeof hy === "number") {
           hammerPos = { x: hx, y: hy };

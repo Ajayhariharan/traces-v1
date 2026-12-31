@@ -268,10 +268,13 @@ export function BifrostEnvironment({
       return true;
     };
 
+    let lastFrame = -Infinity;
     const renderLoop = (nowMs: number) => {
       rafId = window.requestAnimationFrame(renderLoop);
       if (!isVisible || !isTabActive || !checkEffectiveOpacity(nowMs)) return;
 
+      if (quality.tier === "low" && nowMs - lastFrame < 32) return;
+      lastFrame = nowMs;
       const t = clock.getElapsedTime();
       const amp = intensityRef.current;
       pointerCurrent.lerp(pointerTarget, 0.06);
@@ -318,7 +321,35 @@ export function BifrostEnvironment({
       aria-hidden="true"
       className={`bifrost-environment ${className}`}
     >
-      {!shouldUseWebGL ? <div className="bifrost-css-fallback" /> : null}
+      {!shouldUseWebGL && (
+        <div className="bifrost-css-fallback">
+          {!staticEffects && !reducedMotion && (
+            <svg width="100%" height="100%" viewBox="0 0 1200 800" preserveAspectRatio="none" fill="none" opacity={intensity}>
+              {STREAM_CONFIGS.map(({ core, arc, speed, yBase }, i) => {
+                const y = 400 - yBase * 78;
+                const bend = arc * 105;
+                const curve = (offset: number) =>
+                  `M-20 ${y} C340 ${y + offset} 840 ${y - offset} 1220 ${y}`;
+                return (
+                  <g key={i} stroke={core}>
+                    {[12, 2, 1].map((width, layer) => (
+                      <path key={width} d={curve(bend)} strokeWidth={width}
+                        strokeOpacity={[0.055, 0.22, 0.78][layer]}
+                        strokeDasharray={layer === 2 ? "2 23" : undefined}>
+                        <animate attributeName="d" dur={`${12 / speed}s`} repeatCount="indefinite"
+                          values={`${curve(bend)};${curve(-bend)};${curve(bend)}`}
+                          calcMode="spline" keyTimes="0;0.5;1" keySplines=".42 0 .58 1;.42 0 .58 1" />
+                        {layer === 2 && <animate attributeName="stroke-dashoffset" from="250" to="0"
+                          dur={`${4 / speed}s`} repeatCount="indefinite" />}
+                      </path>
+                    ))}
+                  </g>
+                );
+              })}
+            </svg>
+          )}
+        </div>
+      )}
     </div>
   );
 }

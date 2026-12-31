@@ -126,13 +126,13 @@ const REGISTRATION_COUNT_OVERRIDE: number | null = 15;
 
 export function Home({
   introActive,
-  staticEffects,
+  lite,
   participant,
   onOpenLogin,
   onNavigatePage,
 }: {
   introActive: boolean;
-  staticEffects: boolean;
+  lite: boolean;
   participant: LoggedInParticipant | null;
   onOpenLogin: () => void;
   onNavigatePage: (page: PageRoute) => void;
@@ -1181,7 +1181,7 @@ export function Home({
               draggable={false}
               className="absolute inset-0 z-0 h-full w-full object-fill brightness-[1.12]"
             />
-            {!staticEffects && <SkyAtmosphere />}
+            {!reducedMotion && <SkyAtmosphere />}
           </div>
 
           {/* Logo Layer: Original TRACES Logo rises from behind transparent mountain ridge */}
@@ -1248,7 +1248,7 @@ export function Home({
         </div>
 
         {/* Dedicated procedural lightning & impact fragment canvas for Awakening */}
-        {!reducedMotion ? <AwakeningFxCanvas lite={staticEffects} controllerRef={awakeningFxRef} /> : null}
+        {!reducedMotion ? <AwakeningFxCanvas lite={lite} controllerRef={awakeningFxRef} /> : null}
 
         {/* Bottom edge gradient on initial scene */}
         <div
@@ -1550,10 +1550,10 @@ export function Home({
             </div>
 
             {/* Deterministic golden particles for THE FORGING OF TCE */}
-            {!staticEffects && <ForgingParticlesCanvas controllerRef={forgingParticlesRef} />}
+            {!reducedMotion && <ForgingParticlesCanvas controllerRef={forgingParticlesRef} />}
 
             {/* Deterministic golden dust, terrace sparks & dome-tip convergence particles */}
-            {!staticEffects && <AsgardParticlesCanvas controllerRef={asgardParticlesRef} />}
+            {!reducedMotion && <AsgardParticlesCanvas controllerRef={asgardParticlesRef} />}
 
             {/* Preserved editorial caption: TWO DAYS. NINE CLUBS. ONE ARENA. */}
             <div
