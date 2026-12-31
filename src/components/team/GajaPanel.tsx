@@ -35,11 +35,11 @@ export function levelFor(memory: Memory) {
 const stages = ["Baby", "Apprentice", "Warrior", "Guardian", "Divine"];
 const games = ["Feed", "Pet", "Tickle", "Trunk toss", "Hammer"] as const;
 const tabs = ["Play", "Guide", "Style"] as const;
-export function GajaPanel({ companion, memory, save, perform, onSelectRealm, close, pause, preview, message, status, mood, demo, stats, realm, ceremony }: {
+export function GajaPanel({ companion, memory, save, perform, onSelectRealm, close, pause, paused, preview, message, status, mood, demo, stats, realm, ceremony }: {
   stats: {missions:number; medals:number; points:number; team?:string};
   realm: string; ceremony: () => void;
   companion: Companion; memory: Memory; save: (patch: Partial<Memory>) => void;
-  perform: (name: Reaction) => void; onSelectRealm?: (id: string) => void; close: () => void; pause: () => void; preview: () => void;
+  perform: (name: Reaction) => void; onSelectRealm?: (id: string) => void; close: () => void; pause: () => void; paused: boolean; preview: () => void;
   message: string; status: string; mood: string; demo?: boolean;
 }) {
   const [tab, setTab] = useState<typeof tabs[number]>("Play");
@@ -88,7 +88,6 @@ export function GajaPanel({ companion, memory, save, perform, onSelectRealm, clo
         ×
       </button>
     </div>
-    {message && <p role="status" className="mb-2 text-center">{message}</p>}
     <div className="grid grid-cols-3 border-y border-white/10">
       {tabs.map(t => <button key={t} className="py-2 text-center text-slate-300 aria-pressed:text-cyan-200 aria-pressed:underline underline-offset-4" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}
     </div>
@@ -120,7 +119,9 @@ export function GajaPanel({ companion, memory, save, perform, onSelectRealm, clo
         <div className="flex gap-1">{["None","🌸","🌙","🦋"].map(charm => <button key={charm} className={button + " flex-1"} aria-pressed={memory.charm === charm} onClick={() => save({charm})}>{charm}</button>)}</div>
       </>}
     </div>
-    <button className="w-full border-t border-white/10 pt-2 font-bold text-cyan-200" onClick={pause}>Pause roaming</button>
+    <button className="w-full cursor-pointer border-t border-white/10 pt-2 font-bold text-cyan-200 transition hover:text-white" onClick={pause}>
+      {paused ? "Resume roaming" : "Pause roaming"}
+    </button>
     </>}
   </section>;
 }

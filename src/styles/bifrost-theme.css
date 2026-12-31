@@ -12,7 +12,8 @@
   pointer-events: none;
   user-select: none;
   overflow: hidden;
-  background:
+  background-color: #060b0d;
+  background-image:
     radial-gradient(ellipse 85% 60% at 50% 42%, rgba(7, 59, 56, 0.36) 0%, rgba(7, 24, 39, 0.24) 45%, transparent 75%),
     radial-gradient(ellipse 65% 45% at 18% 78%, rgba(51, 119, 255, 0.14) 0%, transparent 65%),
     radial-gradient(ellipse 65% 45% at 84% 24%, rgba(255, 213, 128, 0.08) 0%, transparent 65%),

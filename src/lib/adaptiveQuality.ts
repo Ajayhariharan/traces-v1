@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { createContext, useEffect, useState } from "react";
+
+export const StaticEffectsContext = createContext(false);
 
 export type QualityLevel = "HIGH" | "BALANCED" | "LITE" | "REDUCED_MOTION";
 
@@ -59,11 +61,8 @@ export function detectInitialQuality(): QualityLevel {
 
   if (nav.connection?.saveData) return "LITE";
   if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4) return "LITE";
-  if (typeof nav.hardwareConcurrency === "number" && nav.hardwareConcurrency <= 2) {
-    return "LITE";
-  }
   if (typeof nav.hardwareConcurrency === "number" && nav.hardwareConcurrency <= 4) {
-    return "BALANCED";
+    return "LITE";
   }
   if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 6) {
     return "BALANCED";
@@ -126,14 +125,13 @@ export function useAdaptiveQuality(): QualityConfig {
           samples = [];
 
           if (now - lastChangeAt > COOLDOWN_MS) {
+            if (fps < 28) {
+              setLevel("LITE");
+              return;
+            }
             if (level === "HIGH" && fps < 42) {
               lastChangeAt = now;
               setLevel("BALANCED");
-              return;
-            }
-            if (level === "BALANCED" && fps < 28) {
-              lastChangeAt = now;
-              setLevel("LITE");
               return;
             }
           }

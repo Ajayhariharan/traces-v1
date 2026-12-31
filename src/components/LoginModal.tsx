@@ -7,7 +7,6 @@ import {
   type AdminSession,
   authenticateAdminWithBackend,
   getCoordinatorAdminOptions,
-  getFacultyAdminNames,
 } from "@/lib/scoresStore";
 import { setApiToken } from "@/lib/backendApi";
 
@@ -51,7 +50,6 @@ export function LoginModal({
   onAuthenticated: (p: LoggedInParticipant) => void;
   onAdminAuthenticated?: (admin: AdminSession) => void;
 }) {
-  const facultyOptions = useMemo(() => getFacultyAdminNames(), []);
   const coordinatorOptions = useMemo(() => getCoordinatorAdminOptions(), []);
 
   const [mode, setMode] = useState<"participant" | "admin">(initialMode);
@@ -267,7 +265,7 @@ export function LoginModal({
                         : "border-[#A1D0B5]/25 bg-[#071011]/70 text-[#8FA39A] hover:text-white"
                     }`}
                   >
-                    {role}
+                    {role === "Faculty" ? "Admin" : "Coordinator"}
                   </button>
                 ))}
               </div>
@@ -277,29 +275,21 @@ export function LoginModal({
                   htmlFor="adm-name"
                   className="block text-[11px] font-semibold text-[#E2E8F0]"
                 >
-                  {adminRole === "Faculty" ? "Faculty Name or Admin ID" : "Coordinator Username"}
+                  {adminRole === "Faculty" ? "Admin ID" : "Coordinator Username"}
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6EE7B7]" />
                   {adminRole === "Faculty" ? (
-                    <>
-                      <input
-                        id="adm-name"
-                        type="text"
-                        list="faculty-admin-options"
-                        required
-                        autoComplete="username"
-                        value={adminName}
-                        onChange={(e) => setAdminName(e.target.value)}
-                        placeholder="Select faculty or enter Admin ID"
-                        className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/95 pr-3 pl-9 text-xs text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#D4B074] focus:outline-none"
-                      />
-                      <datalist id="faculty-admin-options">
-                        {facultyOptions.map((name) => (
-                          <option key={name} value={name} />
-                        ))}
-                      </datalist>
-                    </>
+                    <input
+                      id="adm-name"
+                      type="text"
+                      required
+                      autoComplete="off"
+                      value={adminName}
+                      onChange={(e) => setAdminName(e.target.value)}
+                      placeholder="Enter Admin ID"
+                      className="h-9 w-full rounded-lg border border-[#A1D0B5]/35 bg-[#071011]/95 pr-3 pl-9 text-xs text-[#F2ECE1] placeholder:text-[#7f938a] focus:border-[#D4B074] focus:outline-none"
+                    />
                   ) : (
                     <select
                       id="adm-name"
@@ -359,12 +349,13 @@ export function LoginModal({
             </form>
           )}
 
-          <div className="mt-4 flex items-center justify-end border-t border-[#A1D0B5]/25 pt-3 text-[10.5px]">
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#A1D0B5]/25 pt-3 sm:mt-4">
+            <span className="text-[10px] text-[#9FB0A8] sm:text-[11px]">New participant?</span>
             <a
               href={siteConfig.urls.registration}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[#D4B074] hover:underline"
+              className="inline-flex items-center gap-1 rounded-md border border-[#F1D38D]/70 bg-[#D4B074]/25 px-3 py-1 text-[10.5px] font-bold tracking-wide text-[#FFF3CC] shadow-[0_0_14px_rgba(212,176,116,0.32)] transition hover:bg-[#D4B074]/40 hover:shadow-[0_0_18px_rgba(241,211,141,0.48)] sm:rounded-lg sm:px-3.5 sm:py-1.5 sm:text-xs"
             >
               Register →
             </a>
@@ -373,13 +364,22 @@ export function LoginModal({
       </div>
   );
 
+  const participantNote =
+    mode === "participant" ? (
+      <div className="w-full max-w-[460px] rounded-xl border border-[#A1D0B5]/25 bg-[#071011]/85 px-4 py-2.5 text-center text-[11px] leading-relaxed text-[#C7D7D0] shadow-lg backdrop-blur-sm sm:text-xs">
+        <span className="font-semibold text-[#D4B074]">Note:</span>{" "}
+        Register first — a Participant ID will be generated at the end. Use that ID as your username and your Date of Birth (YYYY-MM-DD or DD/MM/YYYY) as your password to sign in.
+      </div>
+    ) : null;
+
   if (asPage) {
     return (
       <main
         aria-labelledby="participant-access-title"
-        className="flex min-h-screen w-full items-center justify-center px-4 pt-24 pb-28 sm:px-8"
+        className="flex min-h-screen w-full flex-col items-center justify-center gap-4 px-4 pt-24 pb-28 sm:px-8"
       >
         {card}
+        {participantNote}
       </main>
     );
   }
@@ -389,10 +389,11 @@ export function LoginModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="participant-access-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/72 p-4 backdrop-blur-[3px]"
       onClick={onClose}
     >
       {card}
+      {participantNote}
     </div>
   );
 }

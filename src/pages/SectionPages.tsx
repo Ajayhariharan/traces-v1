@@ -499,7 +499,7 @@ export function EventsPage({
 
       <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col gap-2.5 px-3 sm:px-5 lg:px-7">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="thor-events__tabs hidden sm:flex" role="tablist" aria-label="Competition clusters">
+          <div className="thor-events__tabs" role="tablist" aria-label="Competition clusters">
             <button
               type="button"
               role="tab"

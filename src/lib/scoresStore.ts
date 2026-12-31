@@ -1,3 +1,4 @@
+import { collegeResolver, type CollegeGroup } from "../../supabase/functions/_shared/colleges";
 import { standings, type Attempt } from "./connectX";
 import { eventsData, type EventItem } from "@/data/events";
 import { teamData } from "@/data/team";
@@ -500,17 +501,18 @@ export interface CollegeStanding {
   eventsScored: number;
 }
 
-export function getCollegeLeaderboard(store: ScoreStoreMap): CollegeStanding[] {
+export function getCollegeLeaderboard(store: ScoreStoreMap, groups: CollegeGroup[] = []): CollegeStanding[] {
+  const resolve = collegeResolver(groups);
   const map = new Map<string, CollegeStanding>();
   const published = getPublishedEventResults(store);
 
   for (const { sortedEntries } of published) {
     for (const entry of sortedEntries) {
-      const key = (entry.collegeName || "Independent").trim().toLowerCase();
+      const { key, name } = resolve(entry.collegeName);
       let row = map.get(key);
       if (!row) {
         row = {
-          collegeName: (entry.collegeName || "Independent").trim(),
+          collegeName: name,
           trophyPoints: 0,
           totalScore: 0,
           firstCount: 0,

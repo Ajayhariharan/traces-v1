@@ -1,3 +1,4 @@
+import { collegeResolver, type CollegeGroup } from "../../supabase/functions/_shared/colleges";
 import type { LoggedInParticipant, TeamMemberSummary } from "@/components/LoginModal";
 import { eventsData } from "@/data/events";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -191,18 +192,19 @@ export interface CollegeRegistrationGroup {
  * Group all locked participants by College -> Teams (each college can have 1 or more teams).
  */
 export function getLockedRegistrationsByCollege(
-  db: LockedRegistrationMap
+  db: LockedRegistrationMap, groups: CollegeGroup[] = []
 ): CollegeRegistrationGroup[] {
+  const resolve = collegeResolver(groups);
   const collegeMap = new Map<
     string,
     { collegeName: string; teams: Map<string, LockedParticipantRecord[]> }
   >();
 
   for (const rec of Object.values(db)) {
-    const colKey = rec.collegeName.trim().toLowerCase();
+    const { key: colKey, name } = resolve(rec.collegeName);
     let col = collegeMap.get(colKey);
     if (!col) {
-      col = { collegeName: rec.collegeName.trim(), teams: new Map() };
+      col = { collegeName: name, teams: new Map() };
       collegeMap.set(colKey, col);
     }
     const teamKey = rec.teamName.trim();

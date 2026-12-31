@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomNav } from "@/components/BottomNav";
 import { CustomCursor } from "@/components/CustomCursor";
 import { TouchRipple } from "@/components/TouchRipple";
-import { useAdaptiveQuality } from "@/lib/adaptiveQuality";
+import { detectInitialQuality, StaticEffectsContext, useAdaptiveQuality } from "@/lib/adaptiveQuality";
 import { EventRosterDialog } from "@/components/EventRosterDialog";
 import { EventModal } from "@/components/EventModal";
 import { type SharedPointer } from "@/components/LightingCursor";
@@ -94,13 +94,14 @@ function readStoredParticipant(): string | null {
 
 function shouldPlayInitialIntro(): boolean {
   if (typeof window === "undefined") return false;
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
+  if (["LITE", "REDUCED_MOTION"].includes(detectInitialQuality())) return false;
   return pathToRoute(window.location.pathname) === "home";
 }
 
 export default function App() {
   const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlayInitialIntro());
-  useAdaptiveQuality();
+  const { level } = useAdaptiveQuality();
+  const staticEffects = level === "LITE" || level === "REDUCED_MOTION";
 
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [loginMode, setLoginMode] = useState<"participant" | "admin">("participant");
@@ -577,6 +578,7 @@ export default function App() {
         return (
           <Home
             introActive={showIntro}
+            staticEffects={staticEffects}
             participant={participant}
             onOpenLogin={handleOpenLoginOrDashboard}
             onNavigatePage={navigateTo}
@@ -586,7 +588,7 @@ export default function App() {
   };
 
   return (
-    <>
+    <StaticEffectsContext.Provider value={staticEffects}>
       {showIntro ? (
         <OdinforceIntro
           onComplete={handleIntroComplete}
@@ -763,12 +765,12 @@ export default function App() {
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
 
       {/* Thor lightning + trailing sparks cursor (desktop fine pointer) & touch ripple (mobile) */}
-      {showIntro ? null : <CustomCursor pointerRef={pointerRef} portalTarget={cursorTarget} />}
-      {showIntro ? null : <TouchRipple />}
+      {showIntro || staticEffects ? null : <CustomCursor pointerRef={pointerRef} portalTarget={cursorTarget} />}
+      {showIntro || staticEffects ? null : <TouchRipple />}
 
       {/* Minimal floating right-edge portfolio scrollbar */}
       {showIntro ? null : <ScrollProgressBar />}
       </div>
-    </>
+    </StaticEffectsContext.Provider>
   );
 }

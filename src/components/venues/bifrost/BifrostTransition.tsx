@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { StaticEffectsContext } from "@/lib/adaptiveQuality";
+import { useContext, useEffect } from "react";
 import { ArrowRight } from "lucide-react";
 import { ThorCharacter } from "@/components/cursor/ThorCharacter";
 import { BifrostTunnel } from "./BifrostTunnel";
@@ -30,7 +31,8 @@ export function BifrostTransition({ phase, origin, onSkip }: BifrostTransitionPr
   const showThor = phase === "summoning" || phase === "lightning" || phase === "bifrost";
   const showLightning = phase === "lightning" || phase === "bifrost";
   const showBeam = phase === "bifrost";
-  const showTunnel = phase === "travelling" || phase === "revealing";
+  const showTunnel = !useContext(StaticEffectsContext) &&
+    (phase === "travelling" || phase === "revealing");
 
   useEffect(() => {
     const prev = document.body.style.overflow;

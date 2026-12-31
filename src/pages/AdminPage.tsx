@@ -236,6 +236,30 @@ const DYNAMIX_RUBRICS = [
   { label: "Teamwork, Stage Presence & Presentation (25)", max: 25 },
 ] as const;
 
+const UNVOICED_RUBRICS = [
+  { label: "Facial Expressions, Gestures & Emotional Delivery (30)", max: 30 },
+  { label: "Creativity & Originality (20)", max: 20 },
+  { label: "Team Coordination & Sync (20)", max: 20 },
+  { label: "Stage Presence & Audience Engagement (20)", max: 20 },
+  { label: "Time Management (10)", max: 10 },
+] as const;
+
+const ONE_MAN_SHOW_RUBRICS = [
+  { label: "Acting and Emotional Expression (30)", max: 30 },
+  { label: "Creativity and Originality (20)", max: 20 },
+  { label: "Character Transformation / Voice Modulation (20)", max: 20 },
+  { label: "Stage Presence and Audience Engagement (20)", max: 20 },
+  { label: "Time Management (10)", max: 10 },
+] as const;
+
+const TALETRIX_RUBRICS = [
+  { label: "Creativity & Originality (30)", max: 30 },
+  { label: "Narrator’s Delivery & Clarity / Team Sync (20)", max: 20 },
+  { label: "Integration of the Five Words (20)", max: 20 },
+  { label: "Acting & Emotional Expression (20)", max: 20 },
+  { label: "Time Management (10)", max: 10 },
+] as const;
+
 const THINK_LIKE_ELEVEN_R1_RUBRICS = [
   { label: "Direct Qs Correct (+2)", mult: 2 },
   { label: "Clue 1 Correct (+10)", mult: 10 },
@@ -956,6 +980,9 @@ export function AdminPage({
   const isTarang = activeEvent.slug === "tarang";
   const isGroovex = activeEvent.slug === "groovex";
   const isDynamix = activeEvent.slug === "dynamix";
+  const isUnvoiced = activeEvent.slug === "unvoiced";
+  const isOneManShow = activeEvent.slug === "one-man-show";
+  const isTaletrix = activeEvent.slug === "taletrix";
   const isThinkLikeEleven = activeEvent.slug === "think-like-eleven";
   const rubricCount = isWordRush ? 7 : isWallPainting || isThinkLikeEleven ? 9 : RUBRIC_COUNT;
   const isTamil50Event = isSorpor || isKavipoma || isPaperDressing || isSoloSinging || isGroupSinging || isInstrumentals || isMovieVerse || isFrameByFrame || isWallPainting;
@@ -996,10 +1023,16 @@ export function AdminPage({
                                     ? GROOVEX_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
                                 : isDynamix
                                   ? DYNAMIX_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
-                                  : isThinkLikeEleven && tleRound === 1
-                                    ? THINK_LIKE_ELEVEN_R1_RUBRICS.map((r) => ({ label: r.label, max: undefined as number | undefined }))
-                                    : RUBRIC_LABELS.map((label) => ({ label, max: undefined as number | undefined })),
-    [isSorpor, isKavipoma, isTamilodu, isSymmetry, isPaperDressing, isFacePainting, isThreePicStory, isSoloSinging, isGroupSinging, isInstrumentals, isMovieVerse, isFrameByFrame, isWallPainting, wallPaintingRound, isTarang, isGroovex, isDynamix, isThinkLikeEleven, tleRound]
+                                  : isUnvoiced
+                                    ? UNVOICED_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                                    : isOneManShow
+                                      ? ONE_MAN_SHOW_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                                      : isTaletrix
+                                        ? TALETRIX_RUBRICS.map((r) => ({ label: r.label, max: r.max as number | undefined }))
+                                        : isThinkLikeEleven && tleRound === 1
+                                          ? THINK_LIKE_ELEVEN_R1_RUBRICS.map((r) => ({ label: r.label, max: undefined as number | undefined }))
+                                          : RUBRIC_LABELS.map((label) => ({ label, max: undefined as number | undefined })),
+    [isSorpor, isKavipoma, isTamilodu, isSymmetry, isPaperDressing, isFacePainting, isThreePicStory, isSoloSinging, isGroupSinging, isInstrumentals, isMovieVerse, isFrameByFrame, isWallPainting, wallPaintingRound, isTarang, isGroovex, isDynamix, isUnvoiced, isOneManShow, isTaletrix, isThinkLikeEleven, tleRound]
   );
 
   const liveRankMap = useMemo(() => {
@@ -1213,8 +1246,8 @@ export function AdminPage({
           "College",
           ...(isInstrumentals ? ["Instrument(s) Name"] : []),
           ...activeRubrics.map((r) => r.label),
-          isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : isSymmetry ? "Total (16)" : isFacePainting || isTarang || isGroovex || isDynamix ? "Total (100)" : isThreePicStory ? "Total (12)" : "Total Pts",
-          isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isTarang || isGroovex || isDynamix || isThreePicStory ? "Rank" : "Auto Place",
+          isTamil50Event ? "Total (50)" : isTamilodu ? "Total (70)" : isSymmetry ? "Total (16)" : isFacePainting || isTarang || isGroovex || isDynamix || isUnvoiced || isOneManShow || isTaletrix ? "Total (100)" : isThreePicStory ? "Total (12)" : "Total Pts",
+          isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isTarang || isGroovex || isDynamix || isUnvoiced || isOneManShow || isTaletrix || isThreePicStory ? "Rank" : "Auto Place",
         ];
     const escapeCsv = (v: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = draftEntries.map((row, idx) => {
@@ -2968,7 +3001,7 @@ export function AdminPage({
                                         ? "Total (70)"
                                         : isSymmetry
                                           ? "Total (16)"
-                                          : isFacePainting || isTarang || isGroovex || isDynamix
+                                          : isFacePainting || isTarang || isGroovex || isDynamix || isUnvoiced || isOneManShow || isTaletrix
                                             ? "Total (100)"
                                             : isThreePicStory
                                               ? "Total (12)"
@@ -2977,11 +3010,11 @@ export function AdminPage({
                                 <th className="w-32 border-r border-slate-800 px-2.5 py-2.5 text-center">
                                   {isThinkLikeEleven && tleRound === 1
                                     ? "Status (Qualified / Not)"
-                                    : isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isTarang || isGroovex || isDynamix || isThreePicStory || isThinkLikeEleven
+                                    : isTamil50Event || isTamilodu || isSymmetry || isFacePainting || isTarang || isGroovex || isDynamix || isUnvoiced || isOneManShow || isTaletrix || isThreePicStory || isThinkLikeEleven
                                       ? "Rank"
                                       : "Position"}
                                 </th>
-                                {isThinkLikeEleven && tleRound === 1 ? (
+                                {(isThinkLikeEleven && tleRound === 1) || isUnvoiced || isOneManShow || isTaletrix ? (
                                   <th className="min-w-[140px] border-r border-slate-800 px-2.5 py-2.5 text-center">
                                     Remarks
                                   </th>
@@ -3518,13 +3551,13 @@ export function AdminPage({
                                           </div>
                                         )}
                                       </td>
-                                      {isThinkLikeEleven && tleRound === 1 ? (
+                                      {(isThinkLikeEleven && tleRound === 1) || isUnvoiced || isOneManShow || isTaletrix ? (
                                         <td className="border-r border-slate-800 p-0">
                                           <input
                                             type="text"
                                             disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
                                             value={row.remarks ?? ""}
-                                            placeholder="Remarks / disputes"
+                                            placeholder="Remarks"
                                             onChange={(e) =>
                                               updateEntry(row.id, "remarks", e.target.value)
                                             }

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { StaticEffectsContext } from "@/lib/adaptiveQuality";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Calendar, ChevronLeft, ChevronRight, MapPin, User, Users, X } from "lucide-react";
 import { YGGDRASIL_REALMS, type RealmVisualConfig } from "@/config/realmVisuals";
 import type { EventItem } from "@/data/events";
@@ -108,10 +109,10 @@ export function YggdrasilExperience({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Continuous 3D globe rotation — does NOT pause on hover
+  const staticEffects = useContext(StaticEffectsContext);
   useEffect(() => {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    if (reduced) return;
+    if (staticEffects || reduced || selectedRealm) return;
 
     let rafId = 0;
     const tick = (now: number) => {
@@ -131,7 +132,7 @@ export function YggdrasilExperience({
       window.cancelAnimationFrame(rafId);
       lastTimeRef.current = null;
     };
-  }, []);
+  }, [staticEffects, selectedRealm]);
 
   // Close open scroll on Escape
   useEffect(() => {

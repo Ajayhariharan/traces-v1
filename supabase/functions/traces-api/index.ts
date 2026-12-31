@@ -1,3 +1,4 @@
+import { editGroups, type CollegeGroup, type CollegeEdit } from "../_shared/colleges.ts";
 // Supabase Edge Function: traces-api
 // Enforces server-side authentication, role permissions, coordinator event scoping,
 // participant self-record isolation, and published-only public reads.
@@ -130,6 +131,38 @@ Deno.serve(async (req) => {
     const session = data as SessionRow;
     if (allowed && !allowed.includes(session.role)) return null;
     return session;
+  }
+
+  if (action === "college_directory" || action === "college_edit") {
+    const writing = action === "college_edit";
+    const admin = writing ? await requireSession(["Admin"]) : null;
+    if (writing && !admin) return json({ ok: false, error: "Master Admin login required." }, 403);
+    const { data: current, error } = await db.from("college_directory")
+      .select("version,groups_json,previous_groups").eq("id", 1).single();
+    if (error || !current) return json({ ok: false, error: "College directory unavailable." }, 503);
+    const directory = (row: typeof current) => json({
+      ok: true, version: row.version, groups: row.groups_json, canUndo: row.previous_groups !== null,
+    });
+    if (!admin) return directory(current);
+    const conflict = () => json({ ok: false, error: "Directory changed. Refresh before trying again." }, 409);
+    if (payload.version !== current.version) return conflict();
+    let groups: CollegeGroup[];
+    if (payload.undo === true) {
+      if (!current.previous_groups) return json({ ok: false, error: "Nothing to undo." }, 400);
+      groups = current.previous_groups;
+    } else {
+      try {
+        groups = editGroups(current.groups_json, payload.edit as CollegeEdit);
+      } catch (err) {
+        return json({ ok: false, error: err instanceof Error ? err.message : "Invalid college edit." }, 400);
+      }
+    }
+    const saved = await db.from("college_directory").update({
+      groups_json: groups, previous_groups: payload.undo === true ? null : current.groups_json,
+      version: current.version + 1, updated_at: new Date().toISOString(), updated_by: admin.actor_id,
+    }).eq("id", 1).eq("version", current.version).select("version,groups_json,previous_groups").maybeSingle();
+    if (saved.error) return json({ ok: false, error: "Could not save college names." }, 500);
+    return saved.data ? directory(saved.data) : conflict();
   }
 
   // --- Public Endpoints ---

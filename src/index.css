@@ -949,7 +949,7 @@ html:has(.roster-dialog[open]) {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .roster-dialog::backdrop {
+  html.has-custom-cursor .roster-dialog::backdrop {
     cursor: none;
   }
 }
@@ -982,18 +982,8 @@ html:has(.roster-dialog[open]) {
 
 /* Custom concentric cursor (ported from aj portfolio) */
 @media (hover: hover) and (pointer: fine) {
-  html,
-  body,
-  a,
-  button,
-  input,
-  select,
-  textarea,
-  label,
-  summary,
-  [role="button"],
-  .cursor-pointer,
-  * {
+  html.has-custom-cursor,
+  html.has-custom-cursor * {
     cursor: none !important;
   }
 

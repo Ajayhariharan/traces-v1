@@ -68,6 +68,9 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
   const [message, setMessage] = useState("");
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
   const last = useRef<{college: string; rank: number; points: number} | null>(null);
   const greet = useRef<(text: string, reaction?: Reaction) => void>(() => {});
   const college = collegeName?.trim().toLowerCase();
@@ -379,7 +382,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
           return;
         }
         staticPose = -1;
-        const playful = !calm && !showing && !perch && !drag && !hover;
+        const playful = !calm && !pausedRef.current && !showing && !perch && !drag && !hover;
         const onFloor = footing(path, x).flight < 0.02;
         const sleepy = (playful && now - lastInput > 45000 && onFloor);
         if (sleepy) {
@@ -471,7 +474,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
           }
         }
         const airborne = !onFloor || !!hover || (!!drag && altitude > footing(path, x).height + 6);
-        const idle = (calm && !airborne) || perch || drag || hover || age < duration + 0.1 ||
+        const idle = (calm && !airborne) || pausedRef.current || perch || drag || hover || age < duration + 0.1 ||
           (!airborne && (hovered || el.querySelector(":focus-visible") || time < rest));
         let speed = 0;
         if (!idle) {
@@ -532,7 +535,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         const lift = Math.sin(step) * speed;
         const blink = Math.max(0, Math.sin(time * 1.67)) ** 200;
         const flap = 0.21 + 0.16 * Math.sin(time * 3);
-        const seated = !airborne && !perch && (x < 1 || x > path.end - 1) && time < rest;
+        const seated = !airborne && !perch && !pausedRef.current && (x < 1 || x > path.end - 1) && time < rest;
         draw(ctx!, paint(up > 0 ? {...reactionPose(active, age, up), ...(flight > 0 ? {flight, wingBeat:time*15} : {})} : {
           flight, wingBeat: time * 15,
           crystal: 0.13 + flight * 0.72,
@@ -612,7 +615,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
           save={save}
           perform={(reaction) => {
             save({ bond: memory.bond + 1 });
-            greet.current(reaction === "Sleeping" ? "Sweet dreams..." : `${reaction}!`, reaction);
+            greet.current("", reaction);
           }}
           onSelectRealm={(id) => {
             save({ realm: id });
@@ -625,9 +628,13 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
             }
           }}
           close={() => setOpen(false)}
+          paused={paused}
           pause={() => {
-            save({ followSite: false });
-            setOpen(false);
+            setPaused((prev) => {
+              const next = !prev;
+              pausedRef.current = next;
+              return next;
+            });
           }}
           preview={() => greet.current("Ta-da!", "Trick")}
           message={message}

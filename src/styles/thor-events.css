@@ -159,7 +159,15 @@
 
 @media (max-width: 639px) {
   .thor-events__tabs {
-    display: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+    scrollbar-width: thin;
+  }
+
+  .thor-events__tabs > button {
+    flex: none;
+    white-space: nowrap;
   }
 }
 

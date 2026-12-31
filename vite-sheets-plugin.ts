@@ -108,6 +108,7 @@ function parseRows(values: unknown[][]): SheetParticipant[] {
   const iCollege = (() => {
     const exact = col(
       (h) =>
+        h.startsWith("full name of college") ||
         h.startsWith("college/institution") ||
         h === "college name" ||
         h === "name of the college" ||

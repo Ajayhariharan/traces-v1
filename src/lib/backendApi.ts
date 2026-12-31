@@ -34,13 +34,14 @@ export function setApiToken(token: string | null): void {
 
 export async function callBackendApi<T = Record<string, unknown>>(
   action: string,
-  payload: Record<string, unknown> = {}
+  payload: Record<string, unknown> = {},
+  token = getApiToken()
 ): Promise<{ ok: boolean; status: number; data?: T; error?: string }> {
   const url = getBackendApiUrl();
   if (!url) return { ok: false, status: 0, error: "Backend API URL not configured" };
 
   const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || "";
-  const token = getApiToken();
+
 
   try {
     const res = await fetch(url, {
@@ -53,7 +54,7 @@ export async function callBackendApi<T = Record<string, unknown>>(
       body: JSON.stringify({ action, ...payload }),
     });
     const body = (await res.json().catch(() => ({}))) as T & { ok?: boolean; error?: string };
-    if (res.status === 401) {
+    if (res.status === 401 && token === getApiToken()) {
       setApiToken(null);
     }
     if (!res.ok || body.ok === false) {

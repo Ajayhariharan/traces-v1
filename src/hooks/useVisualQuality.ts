@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { detectInitialQuality } from "@/lib/adaptiveQuality";
 import { visualConfig } from "@/config/visual";
 
 export type QualityTier = "high" | "medium" | "low";
@@ -13,19 +14,6 @@ export interface VisualQualityProfile {
   webglAvailable: boolean;
 }
 
-function detectWebGL(): boolean {
-  if (typeof document === "undefined") return false;
-  try {
-    const canvas = document.createElement("canvas");
-    return Boolean(
-      window.WebGLRenderingContext &&
-        (canvas.getContext("webgl2") || canvas.getContext("webgl"))
-    );
-  } catch {
-    return false;
-  }
-}
-
 function detectInitialTier(): QualityTier {
   if (typeof window === "undefined") return "medium";
   const width = window.innerWidth;
@@ -33,7 +21,7 @@ function detectInitialTier(): QualityTier {
   const cores = navigator.hardwareConcurrency ?? 4;
   const isMobile = width < 768 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-  if (isMobile || memory <= 3 || cores <= 4) {
+  if (detectInitialQuality() === "LITE" || isMobile || memory <= 3 || cores <= 4) {
     return "low";
   }
   if (width >= 1440 && memory >= 8 && cores >= 8) {
@@ -69,11 +57,12 @@ const PROFILES: Record<QualityTier, Omit<VisualQualityProfile, "webglAvailable">
   },
 };
 
-export function useVisualQuality(): VisualQualityProfile {
-  const [webglAvailable] = useState<boolean>(() => detectWebGL());
+export function useVisualQuality(enabled = true): VisualQualityProfile {
   const [tier, setTier] = useState<QualityTier>(() =>
     visualConfig.adaptiveQuality ? detectInitialTier() : "medium"
   );
+
+  const webglAvailable = enabled && tier !== "low" && typeof window.WebGL2RenderingContext !== "undefined";
 
   useEffect(() => {
     if (!visualConfig.adaptiveQuality) return;
@@ -86,7 +75,7 @@ export function useVisualQuality(): VisualQualityProfile {
   }, []);
 
   useEffect(() => {
-    if (!visualConfig.adaptiveQuality || !webglAvailable || tier === "low") return;
+    if (!visualConfig.adaptiveQuality || !webglAvailable) return;
     let rafId = 0;
     let last = performance.now();
     let sampleSum = 0;

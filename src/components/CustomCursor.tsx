@@ -499,6 +499,15 @@ export function CustomCursor({ pointerRef, portalTarget }: {
       }
     };
 
+    const restoreCursor = () => {
+      document.documentElement.classList.remove("has-custom-cursor");
+    };
+    const onContextLost = () => {
+      restoreCursor();
+      setEnabled(false);
+    };
+    canvas.addEventListener("contextlost", onContextLost);
+    document.documentElement.classList.add("has-custom-cursor");
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("blur", onWindowBlur);
@@ -508,6 +517,8 @@ export function CustomCursor({ pointerRef, portalTarget }: {
     document.addEventListener("mouseout", onMouseOut);
 
     return () => {
+      restoreCursor();
+      canvas.removeEventListener("contextlost", onContextLost);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("blur", onWindowBlur);

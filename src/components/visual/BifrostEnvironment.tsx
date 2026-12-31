@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { StaticEffectsContext } from "@/lib/adaptiveQuality";
+import { useContext, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { visualConfig } from "@/config/visual";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -33,7 +34,9 @@ export function BifrostEnvironment({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const intensityRef = useRef<number>(intensity);
   const reducedMotion = useReducedMotion();
-  const quality = useVisualQuality();
+  const [failed, setFailed] = useState(false);
+  const staticEffects = useContext(StaticEffectsContext);
+  const quality = useVisualQuality(!staticEffects && !reducedMotion && !failed);
 
   useEffect(() => {
     intensityRef.current = Math.max(0.1, Math.min(1, intensity));
@@ -54,11 +57,20 @@ export function BifrostEnvironment({
     const camera = new THREE.PerspectiveCamera(48, width / Math.max(height, 1), 0.1, 60);
     camera.position.set(0, 0, 8.8);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: quality.tier !== "low",
-      alpha: true,
-      powerPreference: "high-performance",
-    });
+    const fallback = () => setFailed(true);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: true,
+        failIfMajorPerformanceCaveat: true,
+      });
+    } catch {
+      fallback();
+      return;
+    }
+    renderer.debug.onShaderError = fallback;
+    renderer.domElement.addEventListener("webglcontextlost", fallback);
     const dpr = Math.min(window.devicePixelRatio || 1, quality.dprCap);
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
@@ -292,6 +304,7 @@ export function BifrostEnvironment({
       document.removeEventListener("visibilitychange", onVisibilityChange);
       io.disconnect();
       disposables.forEach((d) => d.dispose());
+      canvas.removeEventListener("webglcontextlost", fallback);
       renderer.dispose();
       if (canvas.parentNode === container) {
         container.removeChild(canvas);
