@@ -1,3 +1,4 @@
+import { getApiToken, isProtectedBackendRequired } from "@/lib/backendApi";
 import { useCollegeDirectory } from "@/lib/collegeDirectory";
 import { CollegeManager } from "@/components/CollegeManager";
 import { ConnectXPanel } from "@/components/ConnectXPanel";
@@ -8,8 +9,10 @@ import {
   AlertTriangle,
   Award,
   Building2,
+  Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Crown,
@@ -308,10 +311,12 @@ function createBlankEntry(): TeamScoreEntry {
 export function AdminPage({
   admin,
   onNavigatePage,
+  focusMode = false,
 }: {
   admin: AdminSession;
   onNavigatePage: (page: PageRoute) => void;
   onSignOut?: () => void;
+  focusMode?: boolean;
 }) {
   const visibleEvents = useMemo(() => getEventsForAdmin(admin), [admin]);
   const visibleSlugSet = useMemo(
@@ -332,6 +337,14 @@ export function AdminPage({
     admin.role === "Coordinator" && hasVisibleTeamEvents && !hasVisibleSoloEvents;
 
   const [store, setStore] = useState<ScoreStoreMap>({});
+  const [focusedEntryId, setFocusedEntryId] = useState<string | null>(null);
+  const [autoSaveState, setAutoSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const focusDirtyRef = useRef(false);
+  const focusTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    setFocusedEntryId(null);
+    setAutoSaveState("idle");
+  }, [focusMode]);
   const [wallPaintingRound, setWallPaintingRound] = useState<1 | 2>(1);
   const [tleRound, setTleRound] = useState<1 | 2>(1);
   const [selectedSlug, setSelectedSlug] = useState<string>(
@@ -359,6 +372,8 @@ export function AdminPage({
   const [supabaseParticipants, setSupabaseParticipants] = useState<SupabaseParticipantRow[]>([]);
   const lockedDb = useMemo(() => lockedRegistrations(supabaseParticipants), [supabaseParticipants]);
   const syncVersion = useRef(0);
+  const [loadedFor, setLoadedFor] = useState<AdminSession | null>(null);
+  const hasData = loadedFor === admin;
   const [dataLoading, setDataLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
@@ -382,7 +397,9 @@ export function AdminPage({
   >(admin.role === "Admin" ? "participants" : "score");
   const [draftEntries, replaceDraft] = useState<TeamScoreEntry[]>([]);
   const draftEdited = useRef(false);
+  const editVersion = useRef(0);
   const setDraftEntries: typeof replaceDraft = next => {
+    editVersion.current++;
     draftEdited.current = true;
     replaceDraft(next);
   };
@@ -432,14 +449,14 @@ export function AdminPage({
     try {
       setAuditLogs(await fetchAuditLogsFromSupabase());
     } catch {
-      setAuditLogs([]);
       setDataError("Could not load activity logs.");
     } finally {
       setLogsLoading(false);
     }
   };
 
-  const syncAllFromSupabase = async () => {
+  const syncAllFromSupabase = async (background = false) => {
+    const initialEditVersion = editVersion.current;
     void colleges.refresh();
     const version = ++syncVersion.current;
     setDataLoading(true);
@@ -451,6 +468,8 @@ export function AdminPage({
         fetchAllTeamsFromSupabase(),
       ]);
       if (version !== syncVersion.current) return;
+      // A score edit can start while the focus request is in flight.
+      if (background && (draftEdited.current || editVersion.current !== initialEditVersion)) return;
       if (!scores) throw new Error("Scores unavailable");
       const visibleTeams = admin.role === "Coordinator"
         ? teams.filter(t => t.selectedEvents.some(slug => visibleSlugSet.has(slug)))
@@ -469,14 +488,23 @@ export function AdminPage({
           selected_events: [...selected].filter(slug => visibleSlugSet.has(slug)),
         };
       });
-      setSupabaseParticipants(admin.role === "Coordinator" ? registrations.filter(row =>
+      const visibleRows = admin.role === "Coordinator" ? registrations.filter(row =>
         row.selected_events?.some(slug => visibleSlugSet.has(slug))
-      ) : registrations);
+      ) : registrations;
+      const keepIfEqual = <T,>(previous: T, next: T) =>
+        background && JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+      setSupabaseParticipants(previous => keepIfEqual(previous, visibleRows));
       setLoadFailed(false);
-      setStore(scores);
-      setAllTeams(visibleTeams);
+      setStore(previous => keepIfEqual(previous, scores));
+      setAllTeams(previous => keepIfEqual(previous, visibleTeams));
+      setLoadedFor(admin);
     } catch {
       if (version !== syncVersion.current) return;
+      if (hasData && (!isProtectedBackendRequired() || getApiToken())) {
+        setDataError("Refresh failed. Showing the last loaded data. Select Refresh to retry.");
+        return;
+      }
+      setLoadedFor(null);
       setLoadFailed(true);
       setSupabaseParticipants([]);
       setStore({});
@@ -496,12 +524,12 @@ export function AdminPage({
   useEffect(() => {
     const refresh = () => {
       if (draftEdited.current || editingParticipant || editingTeam || confirmModal || dataLoading) return;
-      void syncAllFromSupabase();
+      void syncAllFromSupabase(true);
       if (isMasterAdmin) void refreshLogs();
     };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, [admin, editingParticipant, editingTeam, confirmModal, dataLoading, isMasterAdmin]);
+  }, [admin, editingParticipant, editingTeam, confirmModal, dataLoading, hasData, isMasterAdmin]);
 
   const activeEvent = useMemo(
     () => visibleEvents.find((e) => e.slug === selectedSlug) ?? visibleEvents[0] ?? eventsData[0]!,
@@ -759,10 +787,13 @@ export function AdminPage({
     } else {
       replaceDraft([createBlankEntry()]);
     }
+  }, [activeEvent.slug, activeEvent.mode, store, lockedPerformers]);
+
+  useEffect(() => {
     setShowPreview(false);
     setStatusNotice(null);
     setTableSearch("");
-  }, [activeEvent.slug, activeEvent.mode, store, lockedPerformers]);
+  }, [activeEvent.slug]);
 
   const soloEventSlugSet = useMemo(
     () => new Set(eventsData.filter((ev) => ev.mode === "solo").map((ev) => ev.slug)),
@@ -1058,12 +1089,20 @@ export function AdminPage({
     field: K,
     value: TeamScoreEntry[K]
   ) => {
+    if (focusMode && !isCoordinatorPublishedLocked && activeEvent.slug !== "connect-x") {
+      focusDirtyRef.current = true;
+      setAutoSaveState("saving");
+    }
     setDraftEntries((prev) =>
       prev.map((row) => (row.id === id ? { ...row, [field]: value } : row))
     );
   };
 
   const updateRubric = (id: string, rubricIdx: number, rawValue: string) => {
+    if (focusMode && !isCoordinatorPublishedLocked && activeEvent.slug !== "connect-x") {
+      focusDirtyRef.current = true;
+      setAutoSaveState("saving");
+    }
     const wpMeta = isWallPainting
       ? (wallPaintingRound === 1 ? WALL_PAINTING_R1_RUBRICS : WALL_PAINTING_R2_RUBRICS).find(
           (r) => r.rIdx === rubricIdx
@@ -1115,6 +1154,68 @@ export function AdminPage({
     setStore(nextStore);
     return true;
   };
+
+  const draftRef = useRef(draftEntries);
+  draftRef.current = draftEntries;
+  const storeRef = useRef(store);
+  storeRef.current = store;
+
+  const flushFocusAutoSave = async () => {
+    if (!focusDirtyRef.current || isCoordinatorPublishedLocked || activeEvent.slug === "connect-x") return;
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = null;
+    }
+    focusDirtyRef.current = false;
+    const currentEntries = draftRef.current.filter((e) => e.teamName.trim());
+    if (currentEntries.length === 0) {
+      setAutoSaveState("idle");
+      return;
+    }
+    setAutoSaveState("saving");
+    const prevStore = storeRef.current;
+    const existingSheet = prevStore[activeEvent.slug];
+    const now = new Date().toISOString();
+    const nextStore: ScoreStoreMap = {
+      ...prevStore,
+      [activeEvent.slug]: {
+        eventSlug: activeEvent.slug,
+        published: Boolean(existingSheet?.published),
+        entries: currentEntries,
+        updatedBy: `${admin.name} (${admin.role})`,
+        updatedAt: now,
+        publishedAt: existingSheet?.published ? existingSheet.publishedAt ?? now : undefined,
+      },
+    };
+    const ok = await saveScoreStore(prevStore, nextStore).catch(() => false);
+    if (!ok) {
+      focusDirtyRef.current = true;
+      setAutoSaveState("error");
+      setDataError("Score changes could not be auto-saved. Check your connection.");
+      return;
+    }
+    setDataError(null);
+    setStore(nextStore);
+    setAutoSaveState("saved");
+  };
+
+  useEffect(() => {
+    if (!focusMode || !focusDirtyRef.current || isCoordinatorPublishedLocked || activeEvent.slug === "connect-x") {
+      return;
+    }
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+    }
+    focusTimerRef.current = window.setTimeout(() => {
+      void flushFocusAutoSave();
+    }, 450);
+    return () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+    };
+  }, [draftEntries, focusMode, isCoordinatorPublishedLocked, activeEvent.slug]);
 
   const handleToggleRowLock = async (rowId: string) => {
     if (isCoordinatorPublishedLocked) return;
@@ -1893,9 +1994,15 @@ export function AdminPage({
         {dataError}
         <button className="ml-3 underline" onClick={() => { void syncAllFromSupabase(); if (isMasterAdmin) void refreshLogs(); }}>Refresh</button>
       </div>}
-      {dataLoading && <p role="status">Loading...</p>}
+      {dataLoading && !hasData && <p role="status">Loading...</p>}
+      {dataLoading && hasData && (
+        <div role="status" className="pointer-events-none fixed right-4 top-20 z-50 rounded-full border border-slate-700 bg-slate-900 p-2 text-emerald-300">
+          <RefreshCw aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+          <span className="sr-only">Refreshing registrations and scores</span>
+        </div>
+      )}
       {!visibleEvents.length && <p role="status">No events assigned to this account.</p>}
-      <div className="w-full space-y-3" hidden={loadFailed || dataLoading || !visibleEvents.length}>
+      <div className="w-full space-y-3" hidden={loadFailed || !hasData || !visibleEvents.length}>
         {/* Dark SaaS Top Bar (hidden in Master Control & Coordinator — Coordinator header is inside table toolbar) */}
         {!isMasterAdmin && admin.role !== "Coordinator" ? (
         <section className="rounded-xl border border-slate-800 bg-slate-900/95 px-4 py-3 shadow-xl">
@@ -2642,26 +2749,496 @@ export function AdminPage({
                 </div>
               ) : null}
 
-              <details className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">
-                <summary className="cursor-pointer font-semibold">
-                  Attendance · Mark absent ({draftEntries.filter(e => e.absent).length} absent)
-                </summary>
-                <p className="my-2 text-xs text-slate-300">
-                  Check only no-shows. They are excluded from rankings and college averages.
-                  Present entries with zero points still count. Save the draft or publish to keep changes.
-                </p>
-                <div className="max-h-60 overflow-y-auto" data-lenis-prevent>
-                  {draftEntries.filter(e => e.teamName.trim()).map(e => (
-                    <label key={e.id} className="flex items-center gap-3 py-2">
-                      <input type="checkbox" checked={!!e.absent} disabled={isCoordinatorPublishedLocked}
-                        onChange={ev => updateEntry(e.id, "absent", ev.target.checked)} />
-                      <span>{e.teamName} · {e.collegeName}</span>
-                    </label>
-                  ))}
-                </div>
-              </details>
-              {/* Excel-like Jury Entry Data Table */}
-              {activeEvent.slug === "connect-x" ? (
+              {/* Excel-like Jury Entry Data Table or Focus List/Rubric View */}
+              {focusMode ? (
+                (() => {
+                  const focusRows = draftEntries.filter(
+                    (r) => r.teamName.trim() || draftEntries.length === 1
+                  );
+                  const absentTotal = focusRows.filter((r) => r.absent).length;
+                  const presentTotal = focusRows.length - absentTotal;
+                  const selectedIdx = focusedEntryId
+                    ? focusRows.findIndex((r) => r.id === focusedEntryId)
+                    : -1;
+                  const selectedRow = selectedIdx >= 0 ? focusRows[selectedIdx] : null;
+                  const totalLabel = isThinkLikeEleven
+                    ? tleRound === 2
+                      ? "Cumulative Total"
+                      : "Round 1 Total"
+                    : isTamil50Event
+                      ? "Total (50)"
+                      : isTamilodu
+                        ? "Total (70)"
+                        : isSymmetry
+                          ? "Total (16)"
+                          : isFacePainting || isTarang || isGroovex || isDynamix || isUnvoiced || isOneManShow || isTaletrix
+                            ? "Total (100)"
+                            : isThreePicStory
+                              ? "Total (12)"
+                              : "Total Pts";
+
+                  if (!selectedRow) {
+                    return (
+                      <div className="overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/95 text-slate-100 shadow-inner">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/95 px-4 py-3 sm:px-5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-extrabold tracking-wide text-amber-200 sm:text-sm">
+                              {admin.name}
+                            </span>
+                            <span className="text-slate-600">|</span>
+                            <span className="text-sm font-extrabold tracking-wide text-white uppercase">
+                              {activeEvent.title}
+                            </span>
+                            <span className="rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
+                              Day {activeEvent.day} · {formatTimeRange(activeEvent)}
+                            </span>
+                            <span
+                              className={`rounded border px-2 py-0.5 text-[10.5px] font-bold uppercase ${
+                                activeEvent.mode === "solo"
+                                  ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                                  : "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                              }`}
+                            >
+                              {activeEvent.mode === "solo" ? "Solo Event" : "Team Event"}
+                            </span>
+                            {activeEvent.mode !== "solo" ? (
+                              <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">
+                                Team Size:{" "}
+                                {activeEvent.teamSize.min === activeEvent.teamSize.max
+                                  ? activeEvent.teamSize.min
+                                  : `${activeEvent.teamSize.min}–${activeEvent.teamSize.max}`}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-emerald-300">
+                              {activeEvent.mode === "solo" ? "Participants" : "Teams"}: {focusRows.length}
+                            </span>
+                            {absentTotal > 0 ? (
+                              <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-rose-300">
+                                Present: {presentTotal} · Absent: {absentTotal}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div className="divide-y divide-slate-800/80">
+                          {focusRows.length === 0 ? (
+                            <p className="px-5 py-10 text-center text-sm text-slate-400">
+                              No {activeEvent.mode === "solo" ? "participants" : "teams"} registered for this event yet.
+                            </p>
+                          ) : (
+                            focusRows.map((row, idx) => {
+                              const rank = liveRankMap.get(row.id) ?? null;
+                              return (
+                                <div
+                                  key={row.id}
+                                  className={`flex items-center gap-3 px-4 py-3.5 transition hover:bg-slate-900/80 sm:px-5 ${
+                                    row.absent ? "bg-rose-950/10 opacity-65" : ""
+                                  }`}
+                                >
+                                  <span className="w-8 shrink-0 font-mono text-xs font-bold text-indigo-300">
+                                    #{String(idx + 1).padStart(2, "0")}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={isCoordinatorPublishedLocked}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      updateEntry(row.id, "absent", !row.absent);
+                                    }}
+                                    aria-pressed={!row.absent}
+                                    title={row.absent ? "Absent — click to mark Present" : "Present — click to mark Absent"}
+                                    className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                                      row.absent
+                                        ? "border-rose-500/45 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
+                                        : "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                                    }`}
+                                  >
+                                    {row.absent ? (
+                                      <X className="h-4 w-4 stroke-[2.5]" />
+                                    ) : (
+                                      <Check className="h-4 w-4 stroke-[2.5]" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setFocusedEntryId(row.id)}
+                                    className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 text-left"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate text-sm font-bold text-white sm:text-base">
+                                        {row.teamName || (activeEvent.mode === "solo" ? "Unnamed Participant" : "Unnamed Team")}
+                                      </p>
+                                      {row.collegeName ? (
+                                        <p className="truncate text-xs text-slate-400">
+                                          {row.collegeName}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-2.5">
+                                      {row.absent ? (
+                                        <span className="rounded border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[11px] font-bold text-rose-300 uppercase">
+                                          Absent
+                                        </span>
+                                      ) : (
+                                        <span className="font-mono text-sm font-bold text-amber-300 tabular-nums">
+                                          {row.score}
+                                        </span>
+                                      )}
+                                      {rank ? (
+                                        <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">
+                                          #{rank}
+                                        </span>
+                                      ) : null}
+                                      {row.locked ? (
+                                        <Lock className="h-3.5 w-3.5 text-emerald-400" />
+                                      ) : null}
+                                      <ChevronRight className="h-4 w-4 text-slate-500" />
+                                    </div>
+                                  </button>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const rubrics = normalizeRubrics(selectedRow.rubrics, rubricCount);
+                  const autoRank = liveRankMap.get(selectedRow.id) ?? null;
+                  const inputsDisabled =
+                    isCoordinatorPublishedLocked ||
+                    Boolean(selectedRow.locked) ||
+                    Boolean(selectedRow.absent);
+
+                  return (
+                    <div className="overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/95 text-slate-100 shadow-inner">
+                      {/* Top navigation bar for single selected team */}
+                      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/95 px-4 py-3 sm:px-5">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void flushFocusAutoSave();
+                              setFocusedEntryId(null);
+                            }}
+                            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                            <span>Back to List</span>
+                          </button>
+                          <span className="font-mono text-xs font-semibold text-slate-400">
+                            {selectedIdx + 1} / {focusRows.length}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {isWallPainting ? (
+                            <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5">
+                              {([1, 2] as const).map((r) => (
+                                <button
+                                  key={r}
+                                  type="button"
+                                  onClick={() => setWallPaintingRound(r)}
+                                  className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                                    wallPaintingRound === r
+                                      ? "bg-indigo-600 text-white"
+                                      : "text-slate-400 hover:text-slate-200"
+                                  }`}
+                                >
+                                  R{r}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                          {isThinkLikeEleven ? (
+                            <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5">
+                              {([1, 2] as const).map((r) => (
+                                <button
+                                  key={r}
+                                  type="button"
+                                  onClick={() => setTleRound(r)}
+                                  className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                                    tleRound === r
+                                      ? "bg-indigo-600 text-white"
+                                      : "text-slate-400 hover:text-slate-200"
+                                  }`}
+                                >
+                                  R{r}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                          <button
+                            type="button"
+                            disabled={selectedIdx <= 0}
+                            onClick={() => {
+                              void flushFocusAutoSave();
+                              setFocusedEntryId(focusRows[selectedIdx - 1]?.id ?? null);
+                            }}
+                            aria-label="Previous team"
+                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-3 text-xs font-semibold text-white transition hover:border-sky-400/60 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                            <span>Previous</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={selectedIdx >= focusRows.length - 1}
+                            onClick={() => {
+                              void flushFocusAutoSave();
+                              setFocusedEntryId(focusRows[selectedIdx + 1]?.id ?? null);
+                            }}
+                            aria-label="Next team"
+                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-3 text-xs font-semibold text-white transition hover:border-sky-400/60 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <span>Next</span>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Selected team heading + attendance toggle */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 px-5 py-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-indigo-500/40 bg-indigo-500/15 font-mono text-sm font-bold text-indigo-300">
+                            #{String(selectedIdx + 1).padStart(2, "0")}
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="truncate text-lg font-extrabold text-white sm:text-xl">
+                              {selectedRow.teamName || "Unnamed"}
+                            </h3>
+                            <p className="truncate text-xs text-slate-400">
+                              {selectedRow.collegeName || activeEvent.title}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isCoordinatorPublishedLocked}
+                          onClick={() => updateEntry(selectedRow.id, "absent", !selectedRow.absent)}
+                          aria-pressed={!selectedRow.absent}
+                          className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                            selectedRow.absent
+                              ? "border-rose-500/45 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
+                              : "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                          }`}
+                        >
+                          {selectedRow.absent ? (
+                            <>
+                              <X className="h-4 w-4 stroke-[2.5]" />
+                              <span>Absent</span>
+                            </>
+                          ) : (
+                            <>
+                              <Check className="h-4 w-4 stroke-[2.5]" />
+                              <span>Present</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      {/* Event-specific rubrics for the selected team */}
+                      <div className="space-y-5 p-5">
+                        {activeEvent.slug === "connect-x" ? (
+                          <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-slate-300">Current XP Balance</span>
+                              <span className="font-mono text-2xl font-extrabold text-emerald-300 tabular-nums">
+                                {selectedRow.score} XP
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-400">
+                              Attempts recorded: {selectedRow.attempts?.length ?? 0}. Use{" "}
+                              <strong className="text-slate-200">Full Table</strong> in the header to record new auction bids.
+                            </p>
+                          </div>
+                        ) : isEscapeRoom ? (
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            {[
+                              { label: "Clues Cleared", rIdx: 0 },
+                              { label: "Hints Used", rIdx: 1 },
+                              { label: "Time Taken (min)", rIdx: 2 },
+                              { label: "Penalty Time (min)", rIdx: 3 },
+                            ].map((item) => (
+                              <label
+                                key={item.label}
+                                className="flex flex-col gap-1.5 rounded-xl border border-slate-800 bg-slate-900/70 p-3.5"
+                              >
+                                <span className="text-xs font-bold tracking-wide text-sky-300 uppercase">
+                                  {item.label}
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  disabled={inputsDisabled}
+                                  value={rubrics[item.rIdx] || ""}
+                                  placeholder="0"
+                                  onChange={(e) => updateRubric(selectedRow.id, item.rIdx, e.target.value)}
+                                  className="h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 text-center font-mono text-lg font-bold text-white focus:border-sky-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                />
+                              </label>
+                            ))}
+                          </div>
+                        ) : isWordRush ? (
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            {["Stn 1", "Stn 2", "Stn 3", "Stn 4", "Stn 5", "Time Taken", "Penalty Time"].map((label, rIdx) => (
+                              <label
+                                key={label}
+                                className="flex flex-col gap-1.5 rounded-xl border border-slate-800 bg-slate-900/70 p-3.5"
+                              >
+                                <span className="text-xs font-bold tracking-wide text-sky-300 uppercase">
+                                  {label}
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  disabled={inputsDisabled}
+                                  value={rubrics[rIdx] || ""}
+                                  placeholder="0"
+                                  onChange={(e) => updateRubric(selectedRow.id, rIdx, e.target.value)}
+                                  className="h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 text-center font-mono text-lg font-bold text-white focus:border-sky-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                />
+                              </label>
+                            ))}
+                          </div>
+                        ) : isThinkLikeEleven && tleRound === 2 ? (
+                          <div className="grid gap-3 sm:grid-cols-3">
+                            {[5, 6, 7].map((tIdx, turnNum) => (
+                              <label
+                                key={tIdx}
+                                className="flex flex-col gap-1.5 rounded-xl border border-slate-800 bg-slate-900/70 p-3.5"
+                              >
+                                <span className="text-xs font-bold tracking-wide text-indigo-300 uppercase">
+                                  Turn {turnNum + 1} Result
+                                </span>
+                                <select
+                                  disabled={inputsDisabled}
+                                  value={Number(rubrics[tIdx]) || 0}
+                                  onChange={(e) => updateRubric(selectedRow.id, tIdx, e.target.value)}
+                                  className="h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-semibold text-white focus:border-indigo-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <option value={0}>— Not played —</option>
+                                  <option value={1}>SAFE · Correct (+5)</option>
+                                  <option value={2}>SAFE · Incorrect (0)</option>
+                                  <option value={3}>RISK · Correct (+10)</option>
+                                  <option value={4}>RISK · Incorrect (-5)</option>
+                                  <option value={5}>DANGER · Correct (+20)</option>
+                                  <option value={6}>DANGER · Incorrect (-10)</option>
+                                </select>
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            {activeRubrics.map((col, idx) => {
+                              const rIdx = isWallPainting
+                                ? (wallPaintingRound === 1
+                                    ? WALL_PAINTING_R1_RUBRICS
+                                    : WALL_PAINTING_R2_RUBRICS)[idx]?.rIdx ?? idx
+                                : idx;
+                              return (
+                                <label
+                                  key={col.label}
+                                  className="flex flex-col justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/70 p-4"
+                                >
+                                  <span className="text-xs font-bold leading-snug tracking-wide text-sky-300 uppercase">
+                                    {col.label}
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={col.max}
+                                    disabled={inputsDisabled}
+                                    value={rubrics[rIdx] || ""}
+                                    placeholder="0"
+                                    onChange={(e) => updateRubric(selectedRow.id, rIdx, e.target.value)}
+                                    className="h-12 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-center font-mono text-xl font-bold text-white focus:border-sky-400 focus:ring-1 focus:ring-sky-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                  />
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {isInstrumentals || isEscapeRoom || isWordRush || (isThinkLikeEleven && tleRound === 1) || (isThinkLikeEleven && tleRound === 2) || isUnvoiced || isOneManShow || isTaletrix ? (
+                          <label className="flex flex-col gap-1.5">
+                            <span className="text-xs font-semibold text-slate-400 uppercase">
+                              {isInstrumentals ? "Instrument(s) Name" : "Remarks"}
+                            </span>
+                            <input
+                              type="text"
+                              disabled={inputsDisabled}
+                              value={selectedRow.remarks ?? ""}
+                              placeholder={isInstrumentals ? "e.g. Violin, Flute" : "Optional judge remarks"}
+                              onChange={(e) => updateEntry(selectedRow.id, "remarks", e.target.value)}
+                              className="h-10 rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-white placeholder:text-slate-600 focus:border-indigo-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                            />
+                          </label>
+                        ) : null}
+
+                        {/* Summary & Actions Footer */}
+                        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-5 py-4">
+                          <div className="flex flex-wrap items-center gap-4">
+                            <div>
+                              <p className="text-[10.5px] font-bold tracking-wider text-amber-300/90 uppercase">
+                                {totalLabel}
+                              </p>
+                              <p className="font-mono text-3xl font-extrabold text-amber-300 tabular-nums">
+                                {selectedRow.score}
+                              </p>
+                            </div>
+                            <span
+                              className={`rounded-md border px-2.5 py-1 text-xs font-bold ${
+                                selectedRow.absent
+                                  ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                                  : autoRank === 1
+                                    ? "border-amber-500/40 bg-amber-500/20 text-amber-200"
+                                    : autoRank === 2
+                                      ? "border-slate-400/40 bg-slate-400/20 text-slate-100"
+                                      : autoRank === 3
+                                        ? "border-orange-400/40 bg-orange-500/20 text-orange-200"
+                                        : "border-slate-700 bg-slate-900 text-slate-400"
+                              }`}
+                            >
+                              {selectedRow.absent
+                                ? "Absent"
+                                : autoRank === 1
+                                  ? "1st (+30)"
+                                  : autoRank === 2
+                                    ? "2nd (+20)"
+                                    : autoRank === 3
+                                      ? "3rd (+10)"
+                                      : "Unranked"}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {autoSaveState === "saving" ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-300">
+                                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                                Saving…
+                              </span>
+                            ) : autoSaveState === "error" ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-semibold text-rose-300">
+                                <AlertTriangle className="h-3.5 w-3.5" />
+                                Save failed
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {autoSaveState === "saved" ? "Saved to DB" : "Auto-save on"}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()
+              ) : activeEvent.slug === "connect-x" ? (
                 <ConnectXPanel teams={draftEntries} change={next => { setStatusNotice(null); setDraftEntries(next); }}
                   dirty={draftEdited.current}
                   locked={isCoordinatorPublishedLocked} published={!!activeSheet?.published}
@@ -2699,7 +3276,8 @@ export function AdminPage({
                     }
                   });
                 }
-                const presentRows = draftEntries.filter(r => !r.absent);
+                const presentRows = draftEntries;
+                const absentCount = draftEntries.filter((r) => r.absent).length;
                 const baseRows =
                   isWallPainting && wallPaintingRound === 2
                     ? presentRows.filter((r) => {
@@ -2721,30 +3299,37 @@ export function AdminPage({
                     {/* Top Data-Table Toolbar */}
                     <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/95 px-4 py-2.5">
                       <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-extrabold tracking-wide text-amber-200">
+                          {admin.name}
+                        </span>
+                        <span className="text-slate-600">|</span>
                         {admin.role === "Coordinator" ? (
-                          <>
-                            <span className="text-xs font-extrabold tracking-wide text-white">
-                              Welcome, {admin.name}
+                          <span className="inline-flex flex-wrap items-center gap-1.5 rounded border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-200">
+                            <span className="font-bold text-white uppercase">
+                              {activeEvent.title}
                             </span>
-                            <span className="inline-flex flex-wrap items-center gap-1.5 rounded border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-200">
-                              <span className="font-bold text-white uppercase">
-                                {activeEvent.title}
-                              </span>
-                              <span className="text-slate-400">·</span>
-                              <span>Day {activeEvent.day}</span>
-                              <span className="text-slate-400">·</span>
-                              <span className="text-sky-300">{formatTimeRange(activeEvent)}</span>
-                              <span
-                                className={`rounded px-1.5 py-0 text-[9.5px] font-bold uppercase ${
-                                  activeEvent.mode === "solo"
-                                    ? "bg-sky-500/20 text-sky-300"
-                                    : "bg-amber-500/20 text-amber-300"
-                                }`}
-                              >
-                                {activeEvent.mode === "solo" ? "Solo Event" : "Team Event"}
-                              </span>
+                            <span className="text-slate-400">·</span>
+                            <span>Day {activeEvent.day}</span>
+                            <span className="text-slate-400">·</span>
+                            <span className="text-sky-300">{formatTimeRange(activeEvent)}</span>
+                            <span
+                              className={`rounded px-1.5 py-0 text-[9.5px] font-bold uppercase ${
+                                activeEvent.mode === "solo"
+                                  ? "bg-sky-500/20 text-sky-300"
+                                  : "bg-amber-500/20 text-amber-300"
+                              }`}
+                            >
+                              {activeEvent.mode === "solo" ? "Solo Event" : "Team Event"}
                             </span>
-                          </>
+                            {activeEvent.mode !== "solo" ? (
+                              <span className="rounded bg-emerald-500/20 px-1.5 py-0 text-[9.5px] font-bold text-emerald-300">
+                                Team Size:{" "}
+                                {activeEvent.teamSize.min === activeEvent.teamSize.max
+                                  ? activeEvent.teamSize.min
+                                  : `${activeEvent.teamSize.min}–${activeEvent.teamSize.max}`}
+                              </span>
+                            ) : null}
+                          </span>
                         ) : (
                           <>
                             <span className="text-xs font-extrabold tracking-wide text-white uppercase">
@@ -2759,10 +3344,20 @@ export function AdminPage({
                             >
                               {activeEvent.mode === "solo" ? "Solo Event" : "Team Event"}
                             </span>
+                            {activeEvent.mode !== "solo" ? (
+                              <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">
+                                Team Size:{" "}
+                                {activeEvent.teamSize.min === activeEvent.teamSize.max
+                                  ? activeEvent.teamSize.min
+                                  : `${activeEvent.teamSize.min}–${activeEvent.teamSize.max}`}
+                              </span>
+                            ) : null}
                           </>
                         )}
                         <span className="rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
-                          Total Records: {visibleRows.length}
+                          {absentCount > 0
+                            ? `Present: ${visibleRows.filter((r) => !r.absent).length} · Absent: ${absentCount}`
+                            : `Total Records: ${visibleRows.length}`}
                         </span>
                         {isWallPainting ? (
                           <div
@@ -2915,6 +3510,12 @@ export function AdminPage({
                           <tr className="border-b border-slate-700 text-[11px] font-bold tracking-wider text-slate-300 uppercase">
                             <th className="w-16 border-r border-slate-800 px-3 py-2.5 text-center whitespace-nowrap">
                               Index
+                            </th>
+                            <th
+                              className="w-16 border-r border-slate-800 px-2 py-2.5 text-center whitespace-nowrap"
+                              title="Tick for Present, untick for Absent"
+                            >
+                              Attend
                             </th>
                             <th className="min-w-[180px] border-r border-slate-800 px-3 py-2.5">
                               {activeEvent.mode === "solo" ? "Participant Name" : "Team Name"}
@@ -3118,8 +3719,9 @@ export function AdminPage({
                             const isExpanded = expandedScoreEntryId === row.id;
                             const autoRank = liveRankMap.get(row.id) ?? null;
                             const rubrics = normalizeRubrics(row.rubrics, rubricCount);
-                            const pill =
-                              autoRank === 1
+                            const pill = row.absent
+                              ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                              : autoRank === 1
                                 ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
                                 : autoRank === 2
                                   ? "border-slate-400/40 bg-slate-400/15 text-slate-200"
@@ -3129,9 +3731,42 @@ export function AdminPage({
 
                             return (
                               <Fragment key={row.id}>
-                                <tr className="transition hover:bg-slate-900/60">
+                                <tr
+                                  className={`transition hover:bg-slate-900/60 ${
+                                    row.absent ? "bg-rose-950/10 opacity-60" : ""
+                                  }`}
+                                >
                                   <td className="border-r border-slate-800 bg-slate-900/50 px-2.5 py-1.5 text-center font-mono text-[11px] font-bold text-indigo-300">
                                     #{String(idx + 1).padStart(2, "0")}
+                                  </td>
+                                  <td className="border-r border-slate-800 px-2 py-1.5 text-center">
+                                    <button
+                                      type="button"
+                                      disabled={isCoordinatorPublishedLocked}
+                                      onClick={() => updateEntry(row.id, "absent", !row.absent)}
+                                      aria-pressed={!row.absent}
+                                      aria-label={
+                                        row.absent
+                                          ? `Mark ${row.teamName || "team"} present`
+                                          : `Mark ${row.teamName || "team"} absent`
+                                      }
+                                      title={
+                                        row.absent
+                                          ? "Absent — click to mark Present"
+                                          : "Present — click to mark Absent"
+                                      }
+                                      className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                                        row.absent
+                                          ? "border-rose-500/45 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
+                                          : "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                                      }`}
+                                    >
+                                      {row.absent ? (
+                                        <X className="h-3.5 w-3.5 stroke-[2.5]" />
+                                      ) : (
+                                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                                      )}
+                                    </button>
                                   </td>
                                   <td className="border-r border-slate-800 p-0">
                                     {admin.role === "Coordinator" ? (
@@ -3220,7 +3855,7 @@ export function AdminPage({
                                             min={0}
                                             step={rIdx >= 2 ? 0.5 : 1}
                                             data-rubric-cell={`${idx}-${rIdx}`}
-                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                             value={(rubrics[rIdx] ?? 0) === 0 ? "" : rubrics[rIdx]}
                                             placeholder="0"
                                             onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
@@ -3250,7 +3885,7 @@ export function AdminPage({
                                       </td>
                                       <td className="border-r border-slate-800 p-0">
                                         <select
-                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                           value={row.escapeStatus ?? ""}
                                           onChange={(e) =>
                                             updateEntry(row.id, "escapeStatus", e.target.value)
@@ -3268,19 +3903,21 @@ export function AdminPage({
                                         <div
                                           className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
                                         >
-                                          {autoRank === 1
-                                            ? "1st (+30)"
-                                            : autoRank === 2
-                                              ? "2nd (+20)"
-                                              : autoRank === 3
-                                                ? "3rd (+10)"
-                                                : "—"}
+                                          {row.absent
+                                            ? "Absent"
+                                            : autoRank === 1
+                                              ? "1st (+30)"
+                                              : autoRank === 2
+                                                ? "2nd (+20)"
+                                                : autoRank === 3
+                                                  ? "3rd (+10)"
+                                                  : "—"}
                                         </div>
                                       </td>
                                       <td className="border-r border-slate-800 p-0">
                                         <input
                                           type="text"
-                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                           value={row.remarks ?? ""}
                                           placeholder="Remarks"
                                           onChange={(e) =>
@@ -3299,7 +3936,7 @@ export function AdminPage({
                                             min={0}
                                             step={rIdx >= 5 ? 0.5 : 1}
                                             data-rubric-cell={`${idx}-${rIdx}`}
-                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                             value={(rubrics[rIdx] ?? 0) === 0 ? "" : rubrics[rIdx]}
                                             placeholder="0"
                                             onChange={(e) => updateRubric(row.id, rIdx, e.target.value)}
@@ -3329,7 +3966,7 @@ export function AdminPage({
                                       </td>
                                       <td className="border-r border-slate-800 p-0">
                                         <select
-                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                           value={row.escapeStatus ?? ""}
                                           onChange={(e) =>
                                             updateEntry(row.id, "escapeStatus", e.target.value)
@@ -3347,19 +3984,21 @@ export function AdminPage({
                                         <div
                                           className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
                                         >
-                                          {autoRank === 1
-                                            ? "1st (+30)"
-                                            : autoRank === 2
-                                              ? "2nd (+20)"
-                                              : autoRank === 3
-                                                ? "3rd (+10)"
-                                                : "—"}
+                                          {row.absent
+                                            ? "Absent"
+                                            : autoRank === 1
+                                              ? "1st (+30)"
+                                              : autoRank === 2
+                                                ? "2nd (+20)"
+                                                : autoRank === 3
+                                                  ? "3rd (+10)"
+                                                  : "—"}
                                         </div>
                                       </td>
                                       <td className="border-r border-slate-800 p-0">
                                         <input
                                           type="text"
-                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                          disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                           value={row.remarks ?? ""}
                                           placeholder="Remarks"
                                           onChange={(e) =>
@@ -3392,7 +4031,7 @@ export function AdminPage({
                                               <Fragment key={tIdx}>
                                                 <td className="border-r border-slate-800 p-0">
                                                   <select
-                                                    disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                                    disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                                     value={code}
                                                     onChange={(e) =>
                                                       updateRubric(row.id, tIdx, e.target.value)
@@ -3425,19 +4064,21 @@ export function AdminPage({
                                             <div
                                               className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
                                             >
-                                              {autoRank === 1
-                                                ? "1st (+30)"
-                                                : autoRank === 2
-                                                  ? "2nd (+20)"
-                                                  : autoRank === 3
-                                                    ? "3rd (+10)"
-                                                    : "—"}
+                                              {row.absent
+                                                ? "Absent"
+                                                : autoRank === 1
+                                                  ? "1st (+30)"
+                                                  : autoRank === 2
+                                                    ? "2nd (+20)"
+                                                    : autoRank === 3
+                                                      ? "3rd (+10)"
+                                                      : "—"}
                                             </div>
                                           </td>
                                           <td className="border-r border-slate-800 p-0">
                                             <input
                                               type="text"
-                                              disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                              disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                               value={row.remarks ?? ""}
                                               placeholder="Remarks"
                                               onChange={(e) =>
@@ -3455,7 +4096,7 @@ export function AdminPage({
                                         <td className="border-r border-slate-800 p-0">
                                           <input
                                             type="text"
-                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                             value={row.remarks ?? ""}
                                             placeholder="e.g. Guitar, Flute"
                                             onChange={(e) =>
@@ -3480,7 +4121,7 @@ export function AdminPage({
                                               max={col.max}
                                               step={0.5}
                                               data-rubric-cell={`${idx}-${targetIdx}`}
-                                              disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                              disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                               value={val === 0 ? "" : val}
                                               placeholder="0"
                                               onChange={(e) => updateRubric(row.id, targetIdx, e.target.value)}
@@ -3533,7 +4174,7 @@ export function AdminPage({
                                                   : "border-rose-500/35 bg-rose-500/10 text-rose-300";
                                             return (
                                               <select
-                                                disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                                disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                                 value={row.escapeStatus ?? ""}
                                                 onChange={(e) =>
                                                   updateEntry(row.id, "escapeStatus", e.target.value)
@@ -3580,13 +4221,15 @@ export function AdminPage({
                                           <div
                                             className={`inline-flex h-6 min-w-[70px] items-center justify-center rounded border px-1.5 text-[10.5px] font-semibold ${pill}`}
                                           >
-                                            {autoRank === 1
-                                              ? "1st (+30)"
-                                              : autoRank === 2
-                                                ? "2nd (+20)"
-                                                : autoRank === 3
-                                                  ? "3rd (+10)"
-                                                  : "—"}
+                                            {row.absent
+                                              ? "Absent"
+                                              : autoRank === 1
+                                                ? "1st (+30)"
+                                                : autoRank === 2
+                                                  ? "2nd (+20)"
+                                                  : autoRank === 3
+                                                    ? "3rd (+10)"
+                                                    : "—"}
                                           </div>
                                         )}
                                       </td>
@@ -3594,7 +4237,7 @@ export function AdminPage({
                                         <td className="border-r border-slate-800 p-0">
                                           <input
                                             type="text"
-                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                            disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                             value={row.remarks ?? ""}
                                             placeholder="Remarks"
                                             onChange={(e) =>
@@ -3632,7 +4275,7 @@ export function AdminPage({
                                       </button>
                                       <button
                                         type="button"
-                                        disabled={isCoordinatorPublishedLocked || Boolean(row.locked)}
+                                        disabled={isCoordinatorPublishedLocked || Boolean(row.locked) || Boolean(row.absent)}
                                         onClick={() => {
                                           const label = row.teamName.trim() || "this row";
                                           requestConfirmation({
@@ -3692,7 +4335,7 @@ export function AdminPage({
                                 {isExpanded && rowMembers.length > 0 ? (
                                   <tr className="bg-slate-900/75">
                                     <td
-                                      colSpan={16}
+                                      colSpan={17}
                                       className="border-b border-slate-800 px-4 py-3"
                                     >
                                       <p className="mb-2 text-[10px] font-bold tracking-wider text-slate-400 uppercase">

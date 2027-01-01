@@ -111,6 +111,7 @@ export default function App() {
     demo: false,
   });
   const [adminSession, setAdminSession] = useState<AdminSession | null>(() => readAdminSession());
+  const [juryFocusMode, setJuryFocusMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventPreset, setEventPreset] = useState<EventFilterPreset>({});
   const [participantId, setParticipantId] = useState<string | null>(() =>
@@ -397,6 +398,7 @@ export default function App() {
 
   const handleAdminSignOut = useCallback(() => {
     void logoutBackendSession();
+    setJuryFocusMode(false);
     setAdminSession(null);
     writeAdminSession(null);
     navigateTo("home");
@@ -522,6 +524,7 @@ export default function App() {
           return (
             <AdminPage
               admin={adminSession}
+              focusMode={juryFocusMode}
               onNavigatePage={navigateTo}
               onSignOut={handleAdminSignOut}
             />
@@ -558,6 +561,7 @@ export default function App() {
           return (
             <AdminPage
               admin={adminSession}
+              focusMode={juryFocusMode}
               onNavigatePage={navigateTo}
               onSignOut={handleAdminSignOut}
             />
@@ -618,6 +622,12 @@ export default function App() {
         onOpenSidebar={() => setSidebarOpen((prev) => !prev)}
         onNavigateHome={() => navigateTo("home")}
         onSignOut={adminSession && !participant ? handleAdminSignOut : handleSignOut}
+        juryFocusMode={juryFocusMode}
+        onToggleJuryFocusMode={
+          adminSession && (page === "admin" || (page === "dashboard" && !participant))
+            ? () => setJuryFocusMode((prev) => !prev)
+            : undefined
+        }
       />
 
       {participantId && (teamError || missionStatus === "saveError" || missionStatus === "loadError") && (

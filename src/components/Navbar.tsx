@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LogOut, X } from "lucide-react";
+import { LayoutList, LogOut, Maximize2, X } from "lucide-react";
 import type { LoggedInParticipant } from "@/components/LoginModal";
 import { BRAND } from "@/config/brand";
 import { siteConfig } from "@/config/site";
@@ -13,6 +13,8 @@ export function Navbar({
   onOpenSidebar,
   onNavigateHome,
   onSignOut,
+  juryFocusMode,
+  onToggleJuryFocusMode,
 }: {
   pageTitle?: string;
   participant?: LoggedInParticipant | null;
@@ -21,6 +23,8 @@ export function Navbar({
   onOpenSidebar: () => void;
   onNavigateHome: () => void;
   onSignOut?: () => void;
+  juryFocusMode?: boolean;
+  onToggleJuryFocusMode?: () => void;
 }) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const canLogout = Boolean((participant || isSignedIn) && onSignOut);
@@ -78,8 +82,36 @@ export function Navbar({
           ) : null}
         </div>
 
-        {/* Top-Right Fixed: Logout (when logged in) + Forged Runic 3-Line Sidebar Button */}
+        {/* Top-Right Fixed: Jury View Toggle + Logout (when logged in) + Forged Runic 3-Line Sidebar Button */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {onToggleJuryFocusMode ? (
+            <button
+              type="button"
+              onClick={onToggleJuryFocusMode}
+              aria-pressed={Boolean(juryFocusMode)}
+              aria-label={juryFocusMode ? "Switch to full table view" : "Switch to list and rubric focus view"}
+              title={juryFocusMode ? "Full Table View" : "List & Rubric View"}
+              style={{
+                background: juryFocusMode
+                  ? "linear-gradient(180deg, rgba(16, 107, 86, 0.92) 0%, rgba(10, 62, 50, 0.95) 100%)"
+                  : "linear-gradient(180deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.95) 100%)",
+              }}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#D4B074]/55 p-0 font-mono-hud text-[11px] font-bold tracking-wider text-[#F2ECE1] uppercase shadow-[0_0_14px_rgba(110,231,183,0.22)] backdrop-blur-sm transition hover:border-[#6EE7B7] hover:brightness-110 sm:h-9 sm:w-auto sm:gap-1.5 sm:rounded-lg sm:px-3.5"
+            >
+              {juryFocusMode ? (
+                <>
+                  <Maximize2 className="h-3.5 w-3.5 text-[#6EE7B7]" />
+                  <span className="hidden sm:inline">Full Table</span>
+                </>
+              ) : (
+                <>
+                  <LayoutList className="h-3.5 w-3.5 text-[#6EE7B7]" />
+                  <span className="hidden sm:inline">List View</span>
+                </>
+              )}
+            </button>
+          ) : null}
+
           {canLogout ? (
             <button
               type="button"

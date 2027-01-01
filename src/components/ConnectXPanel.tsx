@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
+import { Check, X } from "lucide-react";
 import type { TeamScoreEntry } from "@/lib/scoresStore";
 import { calculate, levels, standings, type Attempt } from "@/lib/connectX";
 
 const register = [
   "No.",
+  "Attend",
   "Team name",
   "College",
   "Starting XP",
@@ -209,11 +211,28 @@ export function ConnectXPanel({ teams, change, locked, published, save, add, dir
         <table className={table}>
           <Header labels={register} />
           <tbody>
-            {teams.filter(t => !t.absent).map((t, i) => {
+            {teams.map((t, i) => {
               const r = rows.find((row) => row.entry.id === t.id);
               return (
-                <tr key={t.id}>
+                <tr key={t.id} className={t.absent ? "opacity-60" : undefined}>
                   <td>{i + 1}</td>
+                  <td>
+                    <button
+                      type="button"
+                      disabled={locked}
+                      onClick={() => edit(t.id, { absent: !t.absent })}
+                      aria-pressed={!t.absent}
+                      aria-label={t.absent ? `Mark ${t.teamName || "team"} present` : `Mark ${t.teamName || "team"} absent`}
+                      title={t.absent ? "Absent — click to mark Present" : "Present — click to mark Absent"}
+                      className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                        t.absent
+                          ? "border-rose-500/45 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
+                          : "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                      }`}
+                    >
+                      {t.absent ? <X className="h-3.5 w-3.5 stroke-[2.5]" /> : <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
+                    </button>
+                  </td>
                   <td>
                     <input
                       aria-label="Team name"
@@ -262,7 +281,7 @@ export function ConnectXPanel({ teams, change, locked, published, save, add, dir
                       </select>
                     )}
                   </td>
-                  <td>{r?.position ?? "—"}</td>
+                  <td>{t.absent ? "Absent" : r?.position ?? "—"}</td>
                   <td>
                     <input
                       aria-label="Team remarks"
