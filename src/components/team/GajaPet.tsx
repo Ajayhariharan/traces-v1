@@ -311,15 +311,17 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         if (current === "helheim") pose.breath = beat*4;
       }
       return {...pose, level, realm:current, charm:style.current.charm, clock:time,
+        flipX: (turn > 0 ? -1 : 1) * (0.8 + 0.2 * Math.abs(turn)),
         lookX: looking ? Math.tanh(dx/75) * (turn > 0 ? -1 : 1) : 0,
         lookY: looking ? Math.tanh(dy/75) : 0 };
     }
     function position() {
       // The lowest toe in the atlas sits about 7% above the canvas edge.
-      const y = path.size * 0.07 - altitude;
+      const clampedAlt = Math.max(0, Math.min(innerHeight - path.size, altitude));
+      const y = path.size * 0.07 - clampedAlt;
       const room = innerHeight + y - path.size - 8;
-      const below = room < 240 && altitude > room + 22;
-      el.style.setProperty("--menu-height", (below ? altitude - 22 : room) + "px");
+      const below = room < 240 && clampedAlt > room + 22;
+      el.style.setProperty("--menu-height", (below ? clampedAlt - 22 : room) + "px");
       el.style.setProperty("--panel-top", below ? "100%" : "auto");
       el.style.setProperty("--panel-bottom", below ? "auto" : "100%");
       el.style.transform = "translate3d(" + x + "px," + y + "px,0)";
@@ -547,7 +549,6 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
         turn += (direction - turn) * Math.min(1, dt * 7);
         position();
         if (showing) savedRoam = { x, direction, altitude, hover };
-        ctx!.canvas.style.transform = "scaleX(" + (turn > 0 ? -1 : 1) * (0.8 + 0.2 * Math.abs(turn)) + ")";
         const step = distance * 12;
         const lift = Math.sin(step) * speed;
         const blink = Math.max(0, Math.sin(time * 1.67)) ** 200;
@@ -622,7 +623,7 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
                 }
               : undefined
           }
-          className="pointer-events-none absolute top-0 -left-1/2 h-full w-[200%] max-w-none transition-[filter] duration-300"
+          className="pointer-events-none absolute top-0 -left-1/2 h-full w-[200%] max-w-none"
         />
       </div>
       {open ? (

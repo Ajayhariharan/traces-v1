@@ -19,7 +19,7 @@ export type GajaPose = Partial<Record<
   "head" | "earL" | "earR" | "trunk" | "tail" | "foreL" | "foreR" |
   "hindL" | "hindR" | "blinkL" | "blinkR" | "crystal" | "breath" |
   "stand" | "wave" | "stride" | "flight" | "wingBeat" | "armL" | "armR" |
-  "jump" | "elapsed" | "clap" | "level" | "lean" | "clock" | "sit" | "lookX" | "lookY", number>> & {
+  "jump" | "elapsed" | "clap" | "level" | "lean" | "clock" | "sit" | "lookX" | "lookY" | "flipX", number>> & {
     charm?: string;
     prop?: string;
     realm?: string;
@@ -111,9 +111,14 @@ export async function loadGaja() {
   return (ctx: CanvasRenderingContext2D, pose: GajaPose = {}) => {
     const { width, height } = ctx.canvas;
     const scale = Math.min(width, height) / 1140;
+    const flipX = pose.flipX ?? 1;
     ctx.save();
-    ctx.setTransform(scale, 0, 0, scale, width / 2, height / 2);
-    ctx.clearRect(-width / scale, -height / scale, width * 2 / scale, height * 2 / scale);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.shadowBlur = 0;
+    ctx.clearRect(0, 0, width, height);
+    ctx.setTransform(scale * flipX, 0, 0, scale, width / 2, height / 2);
     ctx.translate(-550, -565);
     ctx.imageSmoothingQuality = "high";
     function part(name: keyof typeof atlas, x: number, y: number, px: number, py: number,
