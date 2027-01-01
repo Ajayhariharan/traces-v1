@@ -1,3 +1,4 @@
+import { getApiToken } from "@/lib/backendApi";
 import { MissionDayGrid } from "@/components/MissionDayGrid";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
@@ -121,6 +122,25 @@ export function Dashboard({
     const res = onToggleMission(ev);
     setMissionError(res.ok ? null : res.error ?? "Cannot modify this mission.");
   };
+
+  const viewerId = participant.participantId;
+  const roster = team?.members.map(member => member.participantId).join(",") ?? "";
+  const [contacts, setContacts] = useState<{ viewer: string; emails: Record<string, string> } | null>(null);
+  useEffect(() => {
+    const token = getApiToken();
+    if (!token) return;
+    const controller = new AbortController();
+    fetch("/api/lookup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-traces-token": token },
+      body: JSON.stringify({ action: "profile_emails" }),
+      signal: controller.signal,
+    }).then(response => response.ok ? response.json() : null).then(data => {
+      if (!controller.signal.aborted && data?.emails) setContacts({ viewer: viewerId, emails: data.emails });
+    }).catch(() => { /* Contact details are optional. Keep the dashboard usable offline. */ });
+    return () => controller.abort();
+  }, [viewerId, roster]);
+  const emails = contacts?.viewer === viewerId ? contacts.emails : {};
 
   const day1Count = selectedEvents.filter((e) => e.day === 1).length;
   const day2Count = selectedEvents.filter((e) => e.day === 2).length;
@@ -261,12 +281,7 @@ export function Dashboard({
                     <Phone className="h-3.5 w-3.5 text-[#94A3B8]" />
                     {participant.maskedMobile}
                   </span>
-                  {participant.email ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Mail className="h-3.5 w-3.5 text-[#D4B074]" />
-                      {participant.email}
-                    </span>
-                  ) : null}
+                  <ProfileEmail address={emails[viewerId]} />
                 </div>
               </div>
 
@@ -431,15 +446,18 @@ export function Dashboard({
                               : "border-sky-300/20 bg-[#071011]/70"
                           }`}
                         >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <p className="truncate font-display text-sm font-bold text-white">
-                              {member.fullName}
-                            </p>
-                            {isYou ? (
-                              <span className="shrink-0 rounded bg-[#6EE7B7]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#BFF0D5] uppercase">
-                                You
-                              </span>
-                            ) : null}
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <p className="truncate font-display text-sm font-bold text-white">
+                                {member.fullName}
+                              </p>
+                              {isYou ? (
+                                <span className="shrink-0 rounded bg-[#6EE7B7]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#BFF0D5] uppercase">
+                                  You
+                                </span>
+                              ) : null}
+                            </div>
+                            <ProfileEmail address={emails[member.participantId]} />
                           </div>
 
                           <div className="flex items-center gap-1.5 text-xs">
@@ -936,5 +954,15 @@ export function Dashboard({
         </div>
       ) : null}
     </main>
+  );
+}
+
+function ProfileEmail({ address }: { address?: string }) {
+  if (!address) return null;
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs text-slate-300">
+      <Mail aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#D4B074]" />
+      <span className="[overflow-wrap:anywhere]">{address}</span>
+    </span>
   );
 }
