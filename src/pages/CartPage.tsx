@@ -1,3 +1,4 @@
+import { MissionDayGrid } from "@/components/MissionDayGrid";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -378,8 +379,8 @@ export function CartPage({
             </button>
           </div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleMissions.map((ev) => {
+          <MissionDayGrid missions={visibleMissions} className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {(ev) => {
               const ids = rosters[ev.slug] ?? [];
               const cardLocked = ev.mode === "solo" ? isSoloLocked : isTeamLocked;
               return (
@@ -496,8 +497,8 @@ export function CartPage({
                 </div>
               </article>
               );
-            })}
-          </div>
+            }}
+          </MissionDayGrid>
         )}
 
         {/* Footer Action to View Pass */}

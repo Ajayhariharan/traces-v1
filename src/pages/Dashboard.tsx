@@ -1,3 +1,4 @@
+import { MissionDayGrid } from "@/components/MissionDayGrid";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
@@ -659,8 +660,8 @@ export function Dashboard({
                   )}
                 </div>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {filteredSelectedEvents.map((ev) => (
+                <MissionDayGrid missions={filteredSelectedEvents} className="grid gap-3 sm:grid-cols-2">
+                  {(ev) => (
                     <article
                       key={ev.slug}
                       className="profile-celtic-card flex flex-col justify-between p-2 sm:p-3"
@@ -720,8 +721,8 @@ export function Dashboard({
                         ) : null}
                       </div>
                     </article>
-                  ))}
-                </div>
+                  )}
+                </MissionDayGrid>
               )}
             </section>
         </div>

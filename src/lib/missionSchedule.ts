@@ -67,14 +67,16 @@ export function findClashingMission(
   return null;
 }
 
+export function compareMissionTimes(a: EventItem, b: EventItem): number {
+  if (a.day !== b.day) return a.day - b.day;
+  const startA = getEventWindow(a)?.start ?? Infinity;
+  const startB = getEventWindow(b)?.start ?? Infinity;
+  return startA - startB || a.title.localeCompare(b.title, "en-IN");
+}
+
 export function getSortedMissions(slugs: string[]): EventItem[] {
   return slugs
     .map((slug) => eventsData.find((ev) => ev.slug === slug))
     .filter((ev): ev is EventItem => Boolean(ev))
-    .sort((a, b) => {
-      if (a.day !== b.day) return a.day - b.day;
-      const wa = getEventWindow(a)?.start ?? 0;
-      const wb = getEventWindow(b)?.start ?? 0;
-      return wa - wb;
-    });
+    .sort(compareMissionTimes);
 }

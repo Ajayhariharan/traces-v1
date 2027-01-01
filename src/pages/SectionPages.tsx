@@ -52,7 +52,7 @@ import { BRAND } from "@/config/brand";
 import { buildFeeShortLine, REGISTRATION_FEE_DISPLAY } from "@/config/pricing";
 import { siteConfig } from "@/config/site";
 import { eventsData, type EventItem } from "@/data/events";
-import { findClashingMission, formatTimeRange } from "@/lib/missionSchedule";
+import { compareMissionTimes, findClashingMission, formatTimeRange } from "@/lib/missionSchedule";
 import { faqData } from "@/data/faq";
 import { scheduleData } from "@/data/schedule";
 import {
@@ -446,7 +446,7 @@ export function EventsPage({
         if (!hay.includes(q)) return false;
       }
       return true;
-    });
+    }).sort(compareMissionTimes);
   }, [selectedCategory, selectedClub, selectedVenue, selectedDay, selectedMode, searchQuery]);
 
   const activeIndex = useMemo(() => {
@@ -652,7 +652,7 @@ export function EventsPage({
                         style={{ color: "var(--ev-text-muted)" }}
                         className="mt-0.5 truncate font-mono-hud text-[10px] uppercase"
                       >
-                        Day {ev.day} · {ev.venue ?? "TCE Campus"}
+                        Day {ev.day} · {ev.timeDisplay ?? formatTimeRange(ev)} · {ev.venue ?? "TCE Campus"}
                       </p>
                     </div>
                     <ArrowUpRight

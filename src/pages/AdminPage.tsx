@@ -2258,11 +2258,6 @@ export function AdminPage({
                                                   className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-500/30"
                                                 >
                                                   {ev?.title ?? slug}
-                                                  <span className="block text-slate-200">
-                                                    {team.isLocked
-                                                      ? eventMembers(team, slug).map(m => m.fullName).join(", ")
-                                                      : "Awaiting lineup"}
-                                                  </span>
                                                 </span>
                                               );
                                             })
@@ -4401,6 +4396,7 @@ export function AdminPage({
                     .filter((ev) => ev.mode !== "solo")
                     .map((ev) => {
                       const checked = teamEditEvents.includes(ev.slug);
+                      const lineup = checked ? eventMembers(editingTeam, ev.slug) : [];
                       const clash = checked
                         ? findClashingMission(
                             ev,
@@ -4442,6 +4438,13 @@ export function AdminPage({
                             <p className="truncate text-[10px] text-slate-400">
                               Day {ev.day} · {formatTimeRange(ev)}
                             </p>
+                            {checked && (
+                              <p className="mt-1 break-words text-[11px] leading-relaxed text-slate-200">
+                                {lineup.length
+                                  ? lineup.map(member => member.fullName).join(", ")
+                                  : "Awaiting lineup"}
+                              </p>
+                            )}
                           </div>
                         </label>
                       );
