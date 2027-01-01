@@ -252,8 +252,8 @@ export const eventsData: EventItem[] = [
     tagline: "Eastern Group Dance",
     description:
       "Celebrate the richness of Indian classical, folk, and traditional dance forms through synchronized group choreography.",
-    mode: "solo",
-    teamSize: { min: 1, max: 1 },
+    mode: "team",
+    teamSize: { min: 7, max: 15 },
     day: 1,
     startIso: "2027-01-23T12:00:00+05:30",
     endIso: "2027-01-23T14:00:00+05:30",

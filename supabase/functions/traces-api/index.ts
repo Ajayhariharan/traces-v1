@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, participant: data ?? null });
   }
 
-  const soloEvents = new Set(["solo-singing", "tarang", "groovex", "one-man-show", "3-pic-story", "symmetry"]);
+  const soloEvents = new Set(["solo-singing", "groovex", "one-man-show", "3-pic-story", "symmetry"]);
   if (action === "participant_save_solo") {
     const session = await requireSession(["Participant"]);
     if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
@@ -309,6 +309,9 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (existing?.is_locked) {
       return json({ ok: false, error: "Solo missions are already locked." }, 403);
+    }
+    if (Array.isArray(payload.selectedEvents) && payload.selectedEvents.includes("tarang")) {
+      return json({ ok: false, error: "TARANG requires a team of 7 to 15 members. Refresh the page and select it under team events." }, 409);
     }
     const selected = Array.isArray(payload.selectedEvents) ? payload.selectedEvents.filter(s => soloEvents.has(s)) : [];
     const lock = Boolean(payload.lock);
@@ -584,6 +587,9 @@ Deno.serve(async (req) => {
       .insert(insertRow)
       .select("*")
       .single();
+    if (error?.code === "23505" && error.message.includes("teams_unique_name")) {
+      return json({ ok: false, error: "That team name is already taken. Choose a different name." }, 409);
+    }
     if (error || !team) return json({ ok: false, error: error?.message ?? "Create failed" }, 400);
 
     const { error: memErr } = await db.from("team_members").insert(
@@ -667,6 +673,9 @@ Deno.serve(async (req) => {
     if (team.is_locked) return json({ ok: false, error: "Team is locked" }, 403);
 
     const { error } = await db.from("teams").update({ team_name: teamName, updated_at: new Date().toISOString() }).eq("id", teamId);
+    if (error?.code === "23505" && error.message.includes("teams_unique_name")) {
+      return json({ ok: false, error: "That team name is already taken. Choose a different name." }, 409);
+    }
     if (error) return json({ ok: false, error: error.message }, 400);
 
     const { data: allMembers } = await db.from("team_members").select("*").eq("team_id", teamId);
