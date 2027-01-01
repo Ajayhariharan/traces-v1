@@ -38,7 +38,6 @@ import {
 import {
   addMemberToTeam,
   createTeamWithMembers,
-  disbandTeam,
   lookupParticipantById,
   removeMemberFromTeam,
   type TeamRecord,
@@ -71,7 +70,7 @@ export function Dashboard({
   const [createOpen, setCreateOpen] = useState(false);
   const [newTeamName, setNewTeamName] = useState("");
   const [busyAction, setBusyAction] = useState<
-    null | "create" | "add" | "remove" | "disband"
+    null | "create" | "add" | "remove"
   >(null);
   const teamBusy = busyAction !== null;
   const [teamError, setTeamError] = useState<string | null>(null);
@@ -83,7 +82,6 @@ export function Dashboard({
     participantId: string;
     fullName: string;
   } | null>(null);
-  const [disbandOpen, setDisbandOpen] = useState(false);
   const [membersExpanded, setMembersExpanded] = useState(false);
   const [missionModeFilter, setMissionModeFilter] = useState<"all" | "solo" | "team">("all");
 
@@ -211,22 +209,6 @@ export function Dashboard({
     setTeamNotice(`Removed ${name} (${pid}) from your team.`);
   };
 
-  const handleDisbandConfirm = async () => {
-    if (!team || !isTeamLeader) return;
-    setTeamError(null);
-    setTeamNotice(null);
-    setBusyAction("disband");
-    const res = await disbandTeam(team);
-    setBusyAction(null);
-    setDisbandOpen(false);
-    if (!res.ok) {
-      setTeamError(res.error);
-      return;
-    }
-    onTeamChanged(null);
-    setTeamNotice(`Team "${team.teamName}" has been disbanded.`);
-  };
-
   return (
     <main className="relative min-h-screen w-full px-4 pt-24 pb-24 sm:px-8 lg:px-12">
       <div className="w-full space-y-6">
@@ -339,17 +321,6 @@ export function Dashboard({
                   <span className="inline-flex h-8 items-center rounded-md border border-sky-300/20 bg-white/5 px-3 font-mono-hud text-xs font-semibold text-[#BFF0D5]">
                     {teamMembers.length} {teamMembers.length === 1 ? "Member" : "Members"}
                   </span>
-                  {team && isTeamLeader ? (
-                    <button
-                      type="button"
-                      disabled={teamBusy}
-                      onClick={() => setDisbandOpen(true)}
-                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/12 px-3 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/25 disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Disband Group</span>
-                    </button>
-                  ) : null}
                   <button
                     type="button"
                     aria-expanded={membersExpanded}
@@ -749,8 +720,8 @@ export function Dashboard({
                 <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
                   <span>
-                    <strong>Note:</strong> Team name must be unique. Once created, the team name{" "}
-                    <strong>cannot be renamed again</strong>.
+                    Choose a unique team name. Once you create the team,{" "}
+                    <strong>you cannot rename or disband it.</strong>
                   </span>
                 </p>
               </div>
@@ -864,70 +835,6 @@ export function Dashboard({
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>{busyAction === "remove" ? "Removing..." : "Yes, Remove"}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Confirm Disband Group Modal */}
-      {disbandOpen && team ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="disband-team-title"
-          className="fixed inset-0 z-[125] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setDisbandOpen(false)}
-        >
-          <div
-            className="profile-celtic-card relative w-full max-w-md p-5 text-[#F2ECE1]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setDisbandOpen(false)}
-              aria-label="Close confirmation"
-              className="absolute top-4 right-4 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-300 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-500/45 bg-rose-500/15 text-rose-300">
-                <Trash2 className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="font-mono-hud text-[10px] font-bold tracking-[0.16em] text-rose-300 uppercase">
-                  Delete Team Group
-                </p>
-                <h2 id="disband-team-title" className="font-display text-lg font-bold text-white">
-                  Disband "{team.teamName}"?
-                </h2>
-              </div>
-            </div>
-
-            <p className="mt-4 text-xs leading-relaxed text-[#CBD5E1]">
-              Are you sure you want to disband this group? All{" "}
-              <strong className="text-white">{team.members.length} member(s)</strong> will be
-              removed from the team, and any Team events selected for this group will be cleared. This cannot be undone.
-            </p>
-
-            <div className="mt-5 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setDisbandOpen(false)}
-                className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-white/15 bg-white/5 px-4 text-xs font-semibold text-slate-300 hover:bg-white/10"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={teamBusy}
-                onClick={handleDisbandConfirm}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-600 px-4 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-50"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>{busyAction === "disband" ? "Disbanding..." : "Yes, Disband Group"}</span>
               </button>
             </div>
           </div>
