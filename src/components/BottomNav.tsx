@@ -56,7 +56,9 @@ export function BottomNav({
   onNavigatePage: (page: PageRoute) => void;
   onOpenLogin: () => void;
 }) {
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 640,
+  );
   const [rippleId, setRippleId] = useState<{ id: string; key: number } | null>(null);
   const activeIdx = getActiveIndex(activePage);
   const slotWidth = 100 / NAV_ITEMS.length;

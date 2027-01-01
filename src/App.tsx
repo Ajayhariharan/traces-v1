@@ -111,7 +111,9 @@ export default function App() {
     demo: false,
   });
   const [adminSession, setAdminSession] = useState<AdminSession | null>(() => readAdminSession());
-  const [juryFocusMode, setJuryFocusMode] = useState(false);
+  const [juryFocusMode, setJuryFocusMode] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 640,
+  );
   const [adminOnScoreTab, setAdminOnScoreTab] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventPreset, setEventPreset] = useState<EventFilterPreset>({});
@@ -399,7 +401,7 @@ export default function App() {
 
   const handleAdminSignOut = useCallback(() => {
     void logoutBackendSession();
-    setJuryFocusMode(false);
+    setJuryFocusMode(typeof window !== "undefined" && window.innerWidth < 640);
     setAdminOnScoreTab(false);
     setAdminSession(null);
     writeAdminSession(null);

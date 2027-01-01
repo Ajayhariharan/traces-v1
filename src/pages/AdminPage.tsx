@@ -2747,45 +2747,46 @@ export function AdminPage({
                   if (!selectedRow) {
                     return (
                       <div className="overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/95 text-slate-100 shadow-inner">
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/95 px-4 py-3 sm:px-5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-extrabold tracking-wide text-amber-200 sm:text-sm">
-                              {admin.name}
-                            </span>
-                            <span className="text-slate-600">|</span>
-                            <span className="text-sm font-extrabold tracking-wide text-white uppercase">
-                              {activeEvent.title}
-                            </span>
-                            <span className="rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
-                              Day {activeEvent.day} · {formatTimeRange(activeEvent)}
-                            </span>
-                            <span
-                              className={`rounded border px-2 py-0.5 text-[10.5px] font-bold uppercase ${
-                                activeEvent.mode === "solo"
-                                  ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
-                                  : "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                              }`}
-                            >
-                              {activeEvent.mode === "solo" ? "Solo Event" : "Team Event"}
-                            </span>
-                            {activeEvent.mode !== "solo" ? (
-                              <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">
-                                Team Size:{" "}
-                                {activeEvent.teamSize.min === activeEvent.teamSize.max
-                                  ? activeEvent.teamSize.min
-                                  : `${activeEvent.teamSize.min}–${activeEvent.teamSize.max}`}
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/95 px-3 py-2.5 sm:px-4">
+                          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+                            <div className="flex w-full min-w-0 items-center justify-between gap-2 sm:w-auto sm:justify-start">
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="truncate text-xs font-extrabold tracking-wide text-amber-200">
+                                  {admin.name}
+                                </span>
+                                <span className="text-slate-600">|</span>
+                                <span className="shrink-0 text-xs font-extrabold tracking-wide text-white uppercase">
+                                  {activeEvent.title}
+                                </span>
+                              </div>
+                              <span className="shrink-0 rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
+                                {absentTotal > 0
+                                  ? `Present: ${presentTotal} · Absent: ${absentTotal}`
+                                  : `Total Records: ${focusRows.length}`}
                               </span>
-                            ) : null}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-emerald-300">
-                              {activeEvent.mode === "solo" ? "Participants" : "Teams"}: {focusRows.length}
-                            </span>
-                            {absentTotal > 0 ? (
-                              <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-rose-300">
-                                Present: {presentTotal} · Absent: {absentTotal}
+                            </div>
+                            <span className="inline-flex w-full flex-wrap items-center gap-1.5 rounded border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-200 sm:w-auto">
+                              <span>Day {activeEvent.day}</span>
+                              <span className="text-slate-400">·</span>
+                              <span className="text-sky-300">{formatTimeRange(activeEvent)}</span>
+                              <span
+                                className={`rounded px-1.5 py-0 text-[9.5px] font-bold uppercase ${
+                                  activeEvent.mode === "solo"
+                                    ? "bg-sky-500/20 text-sky-300"
+                                    : "bg-amber-500/20 text-amber-300"
+                                }`}
+                              >
+                                {activeEvent.mode === "solo" ? "Solo Event" : "Team Event"}
                               </span>
-                            ) : null}
+                              {activeEvent.mode !== "solo" ? (
+                                <span className="rounded bg-emerald-500/20 px-1.5 py-0 text-[9.5px] font-bold text-emerald-300">
+                                  Team Size:{" "}
+                                  {activeEvent.teamSize.min === activeEvent.teamSize.max
+                                    ? activeEvent.teamSize.min
+                                    : `${activeEvent.teamSize.min}–${activeEvent.teamSize.max}`}
+                                </span>
+                              ) : null}
+                            </span>
                           </div>
                         </div>
 
@@ -2894,7 +2895,7 @@ export function AdminPage({
                             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
                           >
                             <ChevronLeft className="h-4 w-4" />
-                            <span>Back to List</span>
+                            <span>Back</span>
                           </button>
                           <span className="font-mono text-xs font-semibold text-slate-400">
                             {selectedIdx + 1} / {focusRows.length}
@@ -2968,16 +2969,16 @@ export function AdminPage({
                       </div>
 
                       {/* Selected team heading + attendance toggle */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 px-5 py-4">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-indigo-500/40 bg-indigo-500/15 font-mono text-sm font-bold text-indigo-300">
+                      <div className="flex flex-nowrap items-center justify-between gap-2 border-b border-slate-800/80 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4">
+                        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-indigo-500/40 bg-indigo-500/15 font-mono text-xs font-bold text-indigo-300 sm:h-10 sm:w-10 sm:text-sm">
                             #{String(selectedIdx + 1).padStart(2, "0")}
                           </span>
                           <div className="min-w-0">
-                            <h3 className="truncate text-lg font-extrabold text-white sm:text-xl">
+                            <h3 className="truncate text-sm font-extrabold text-white sm:text-xl">
                               {selectedRow.teamName || "Unnamed"}
                             </h3>
-                            <p className="truncate text-xs text-slate-400">
+                            <p className="truncate text-[11px] text-slate-400 sm:text-xs">
                               {selectedRow.collegeName || activeEvent.title}
                             </p>
                           </div>
@@ -2987,7 +2988,7 @@ export function AdminPage({
                           disabled={isCoordinatorPublishedLocked}
                           onClick={() => updateEntry(selectedRow.id, "absent", !selectedRow.absent)}
                           aria-pressed={!selectedRow.absent}
-                          className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                          className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:gap-2 sm:px-3.5 sm:text-xs ${
                             selectedRow.absent
                               ? "border-rose-500/45 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
                               : "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
@@ -2995,12 +2996,12 @@ export function AdminPage({
                         >
                           {selectedRow.absent ? (
                             <>
-                              <X className="h-4 w-4 stroke-[2.5]" />
+                              <X className="h-3.5 w-3.5 stroke-[2.5] sm:h-4 sm:w-4" />
                               <span>Absent</span>
                             </>
                           ) : (
                             <>
-                              <Check className="h-4 w-4 stroke-[2.5]" />
+                              <Check className="h-3.5 w-3.5 stroke-[2.5] sm:h-4 sm:w-4" />
                               <span>Present</span>
                             </>
                           )}
@@ -3264,17 +3265,25 @@ export function AdminPage({
                 return (
                   <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/90 text-slate-100 shadow-inner">
                     {/* Top Data-Table Toolbar */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/95 px-4 py-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-extrabold tracking-wide text-amber-200">
-                          {admin.name}
-                        </span>
-                        <span className="text-slate-600">|</span>
-                        <span className="inline-flex flex-wrap items-center gap-1.5 rounded border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-200">
-                          <span className="font-bold text-white uppercase">
-                            {activeEvent.title}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/95 px-3 py-2.5 sm:px-4">
+                      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+                        <div className="flex w-full min-w-0 items-center justify-between gap-2 sm:w-auto sm:justify-start">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="truncate text-xs font-extrabold tracking-wide text-amber-200">
+                              {admin.name}
+                            </span>
+                            <span className="text-slate-600">|</span>
+                            <span className="shrink-0 text-xs font-extrabold tracking-wide text-white uppercase">
+                              {activeEvent.title}
+                            </span>
+                          </div>
+                          <span className="shrink-0 rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
+                            {absentCount > 0
+                              ? `Present: ${visibleRows.filter((r) => !r.absent).length} · Absent: ${absentCount}`
+                              : `Total Records: ${visibleRows.length}`}
                           </span>
-                          <span className="text-slate-400">·</span>
+                        </div>
+                        <span className="inline-flex w-full flex-wrap items-center gap-1.5 rounded border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-200 sm:w-auto">
                           <span>Day {activeEvent.day}</span>
                           <span className="text-slate-400">·</span>
                           <span className="text-sky-300">{formatTimeRange(activeEvent)}</span>
@@ -3295,11 +3304,6 @@ export function AdminPage({
                                 : `${activeEvent.teamSize.min}–${activeEvent.teamSize.max}`}
                             </span>
                           ) : null}
-                        </span>
-                        <span className="rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
-                          {absentCount > 0
-                            ? `Present: ${visibleRows.filter((r) => !r.absent).length} · Absent: ${absentCount}`
-                            : `Total Records: ${visibleRows.length}`}
                         </span>
                         {isWallPainting ? (
                           <div
@@ -3346,8 +3350,8 @@ export function AdminPage({
                           </div>
                         ) : null}
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <div className="relative">
+                      <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+                        <div className="relative min-w-[140px] flex-1 sm:w-52 sm:flex-none">
                           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                           <input
                             type="text"
@@ -3355,7 +3359,7 @@ export function AdminPage({
                             onChange={(e) => setTableSearch(e.target.value)}
                             placeholder="Search..."
                             aria-label="Search jury table"
-                            className="h-7 w-40 rounded-full border border-slate-700 bg-slate-950 pr-3 pl-8 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none sm:w-52"
+                            className="h-7 w-full rounded-full border border-slate-700 bg-slate-950 pr-3 pl-8 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
                           />
                         </div>
                         {admin.role !== "Coordinator" ? (
@@ -3395,9 +3399,9 @@ export function AdminPage({
                           <button
                             type="button"
                             onClick={() => persistCurrentEvent(false)}
-                            className="inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/15 px-2.5 text-[11px] font-semibold text-amber-300 transition hover:bg-amber-500/25"
+                            className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md border border-amber-500/35 bg-amber-500/15 px-2.5 text-[11px] font-semibold text-amber-300 transition hover:bg-amber-500/25"
                           >
-                            <EyeOff className="h-3 w-3" />
+                            <EyeOff className="h-3 w-3 shrink-0" />
                             <span>Unpublish</span>
                           </button>
                         ) : null}
@@ -3405,9 +3409,9 @@ export function AdminPage({
                           type="button"
                           disabled={isCoordinatorPublishedLocked}
                           onClick={() => persistCurrentEvent(true)}
-                          className="inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md bg-emerald-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45"
+                          className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md bg-emerald-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45"
                         >
-                          <Send className="h-3 w-3" />
+                          <Send className="h-3 w-3 shrink-0" />
                           <span>
                             {isCoordinatorPublishedLocked
                               ? "Published & Locked"
@@ -3419,9 +3423,9 @@ export function AdminPage({
                         <button
                           type="button"
                           onClick={() => onNavigatePage("results")}
-                          className="inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 text-[11px] font-semibold text-slate-200 transition hover:bg-slate-700"
+                          className="hidden h-7 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-700 bg-slate-800 px-2.5 text-[11px] font-semibold text-slate-200 transition hover:bg-slate-700 sm:inline-flex"
                         >
-                          <Trophy className="h-3 w-3 text-amber-400" />
+                          <Trophy className="h-3 w-3 shrink-0 text-amber-400" />
                           <span>View Leaderboard</span>
                         </button>
                       </div>
