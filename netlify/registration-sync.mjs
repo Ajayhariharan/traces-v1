@@ -35,7 +35,7 @@ export function prepareRegistrations(registrations) {
   for (const p of registrations) {
     if (!p.participantId || p.participantId.startsWith("#") || !p.dob || !p.fullName) continue;
     const previous = unique.get(p.participantId);
-    if (previous && (previous.dob !== p.dob || previous.fullName !== p.fullName)) {
+    if (previous && (previous.dob !== p.dob || previous.fullName !== p.fullName || previous.email !== p.email)) {
       conflicts.add(p.participantId);
       continue;
     }
@@ -43,7 +43,7 @@ export function prepareRegistrations(registrations) {
   }
   for (const id of conflicts) unique.delete(id);
   return [...unique.values()].map(p => ({
-    participant_id: p.participantId, full_name: p.fullName, dob: p.dob,
+    participant_id: p.participantId, email: p.email || null, full_name: p.fullName, dob: p.dob,
     college_name: p.collegeName, department: p.department || null,
     year_of_study: p.yearOfStudy || null, gender: p.gender || null,
     mobile: p.phoneLast10 ? `+91 ${p.phoneLast10}` : null,

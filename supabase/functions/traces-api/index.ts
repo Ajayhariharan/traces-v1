@@ -168,12 +168,14 @@ Deno.serve(async (req) => {
     return !error && data === true;
   }
 
-  // Registration imports run in Netlify Functions. They may only add new IDs.
+  // Imports insert new IDs and refresh matching registration emails only.
   if (action === "import_registrations") {
     if (!await validCredential("Importer", token)) return json({ok:false, error:"Forbidden"},403);
     if (!Array.isArray(payload.rows) || payload.rows.length > 250) return json({ok:false,error:"Invalid batch"},400);
     const rows = payload.rows.map(r => ({
       participant_id:r.participant_id, full_name:r.full_name, dob:r.dob,
+      email: typeof r.email === "string" && r.email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)
+        ? r.email.toLowerCase() : null,
       college_name:r.college_name, department:r.department, year_of_study:r.year_of_study,
       gender:r.gender, mobile:r.mobile, sheet_event_titles:r.sheet_event_titles,
       accommodation_required:r.accommodation_required, payment_status:r.payment_status,
@@ -181,6 +183,12 @@ Deno.serve(async (req) => {
     const { data, error } = await db.from("participants")
       .upsert(rows, { onConflict:"participant_id", ignoreDuplicates:true }).select("participant_id");
     if (error) return json({ok:false,error:"Registration import failed"},500);
+    const contacts = rows.filter(r => r.email).map(({ participant_id, full_name, dob, email }) =>
+      ({ participant_id, full_name, dob, email }));
+    if (contacts.length) {
+      const { error: syncError } = await db.rpc("sync_registration_emails", { batch: contacts });
+      if (syncError) return json({ok:false, error:"Registration sync failed"},500);
+    }
     return json({ok:true, inserted:data.length});
   }
 
@@ -494,6 +502,16 @@ Deno.serve(async (req) => {
       .select("*, team_members(*)")
       .eq("id", mem.team_id)
       .maybeSingle();
+    // Only expose addresses for the roster resolved from this participant session.
+    if (team?.team_members?.length) {
+      const ids = team.team_members.map((m: { participant_id: string }) => m.participant_id);
+      if (ids.includes(session.actor_id)) {
+        const { data: contacts } = await db.from("participants")
+          .select("participant_id,email").eq("team_id", mem.team_id).in("participant_id", ids);
+        const emails = new Map((contacts ?? []).map(c => [c.participant_id, c.email]));
+        for (const member of team.team_members) member.email = emails.get(member.participant_id) ?? null;
+      }
+    }
     return json({ ok: true, team: team ?? null });
   }
 

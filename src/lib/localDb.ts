@@ -24,6 +24,7 @@ export interface LockedParticipantRecord {
 
 export interface SupabaseParticipantRow {
   participant_id: string;
+  email?: string | null;
   full_name: string;
   dob?: string | null;
   mobile?: string | null;
@@ -81,6 +82,7 @@ export async function readSelf(id: string): Promise<LoggedInParticipant> {
   return {
     participantId: id, fullName: row.full_name, collegeName: row.college_name,
     department: row.department ?? "", yearOfStudy: row.year_of_study ?? "",
+    email: row.email ?? undefined,
     gender: row.gender ?? undefined, maskedMobile: row.mobile || "Not provided",
     teamName: row.team_name ?? undefined, teamMembers: row.team_members ?? [],
     eventTitles: row.sheet_event_titles ?? [], selectedEvents: row.selected_events ?? [],

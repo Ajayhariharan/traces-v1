@@ -55,6 +55,7 @@ export async function loginParticipant(input, env) {
     const participant = {
       participantId,
       fullName: row.full_name,
+      email: row.email || undefined,
       gender: row.gender || undefined,
       collegeName: row.college_name || "Participating College",
       department: row.department || "",

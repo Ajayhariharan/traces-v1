@@ -1,6 +1,5 @@
 import { loginParticipant } from "../participant-login.mjs";
 import crypto from "node:crypto";
-import { profileEmails } from "../profile-emails.mjs";
 
 import { getAccessToken, normalizePrivateKey, parseRows } from "../registration-sheet.mjs";
 
@@ -26,10 +25,6 @@ export async function handler(event) {
 
   try {
     const body = JSON.parse(event.body || "{}");
-    if (body.action === "profile_emails") {
-      const result = await profileEmails(event.headers?.["x-traces-token"], process.env);
-      return { statusCode: result.status, headers: jsonHeaders, body: JSON.stringify(result.body) };
-    }
     if (!body.action || body.action === "participant_login") {
       const login = await loginParticipant(body, { ...process.env, VITE_ENABLE_BACKEND_SECURITY: "true" });
       return { statusCode: login.status, headers: jsonHeaders, body: JSON.stringify(login.body) };

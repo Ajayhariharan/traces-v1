@@ -1,4 +1,3 @@
-import { getApiToken } from "@/lib/backendApi";
 import { MissionDayGrid } from "@/components/MissionDayGrid";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
@@ -122,25 +121,6 @@ export function Dashboard({
     const res = onToggleMission(ev);
     setMissionError(res.ok ? null : res.error ?? "Cannot modify this mission.");
   };
-
-  const viewerId = participant.participantId;
-  const roster = team?.members.map(member => member.participantId).join(",") ?? "";
-  const [contacts, setContacts] = useState<{ viewer: string; emails: Record<string, string> } | null>(null);
-  useEffect(() => {
-    const token = getApiToken();
-    if (!token) return;
-    const controller = new AbortController();
-    fetch("/api/lookup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-traces-token": token },
-      body: JSON.stringify({ action: "profile_emails" }),
-      signal: controller.signal,
-    }).then(response => response.ok ? response.json() : null).then(data => {
-      if (!controller.signal.aborted && data?.emails) setContacts({ viewer: viewerId, emails: data.emails });
-    }).catch(() => { /* Contact details are optional. Keep the dashboard usable offline. */ });
-    return () => controller.abort();
-  }, [viewerId, roster]);
-  const emails = contacts?.viewer === viewerId ? contacts.emails : {};
 
   const day1Count = selectedEvents.filter((e) => e.day === 1).length;
   const day2Count = selectedEvents.filter((e) => e.day === 2).length;
@@ -281,7 +261,7 @@ export function Dashboard({
                     <Phone className="h-3.5 w-3.5 text-[#94A3B8]" />
                     {participant.maskedMobile}
                   </span>
-                  <ProfileEmail address={emails[viewerId]} />
+                  <ProfileEmail address={participant.email} />
                 </div>
               </div>
 
@@ -457,7 +437,7 @@ export function Dashboard({
                                 </span>
                               ) : null}
                             </div>
-                            <ProfileEmail address={emails[member.participantId]} />
+                            <ProfileEmail address={isYou ? participant.email : ("email" in member ? member.email : undefined)} />
                           </div>
 
                           <div className="flex items-center gap-1.5 text-xs">

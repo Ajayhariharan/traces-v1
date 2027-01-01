@@ -7,6 +7,7 @@ import { callBackendApi, getApiToken, isProtectedBackendRequired } from "@/lib/b
 export interface TeamMemberRecord {
   participantId: string;
   fullName: string;
+  email?: string;
   department?: string;
   yearOfStudy?: string;
   role: "leader" | "member";
@@ -293,6 +294,7 @@ export async function fetchTeamForParticipant(
         members: Array.isArray(t.team_members)
           ? t.team_members.map((m) => ({
               participantId: String(m.participant_id ?? ""),
+              email: typeof m.email === "string" ? m.email : undefined,
               fullName: String(m.full_name ?? "Participant"),
               department: typeof m.department === "string" ? m.department : undefined,
               yearOfStudy: typeof m.year_of_study === "string" ? m.year_of_study : undefined,

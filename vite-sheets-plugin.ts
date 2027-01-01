@@ -1,6 +1,5 @@
 import { syncRegistrations } from "./netlify/registration-sync.mjs";
 import { loginParticipant } from "./netlify/participant-login.mjs";
-import { profileEmails } from "./netlify/profile-emails.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -206,13 +205,6 @@ export function tracesSheetsApiPlugin(): Plugin {
             dob?: string;
           };
 
-          if (body.action === "profile_emails") {
-            const result = await profileEmails(req.headers["x-traces-token"], { ...process.env, ...env });
-            res.setHeader("Cache-Control", "no-store");
-            res.statusCode = result.status;
-            res.end(JSON.stringify(result.body));
-            return;
-          }
           if (!body.action || body.action === "participant_login") {
             const login = await loginParticipant(body, { ...process.env, ...env });
             res.statusCode = login.status;
