@@ -41,6 +41,7 @@ const COORDINATOR_EVENTS: Record<string, string[]> = {
   "akshay n": ["one-man-show"],
   "shravan krisshna e": ["one-man-show"],
   "lakshana": ["one-man-show"],
+  "lakshana d": ["one-man-show"],
   "sreemathi r pa": ["one-man-show"],
   "hariharan": ["unvoiced"],
   "yogeshwaran": ["unvoiced"],

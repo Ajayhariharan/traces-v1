@@ -396,7 +396,8 @@ export const eventsData: EventItem[] = [
         gender: "male",
       },
       {
-        name: "Lakshana",
+        name: "Lakshana D",
+        photoUrl: "/coordinators/lakshana-d.jpg",
         gender: "female",
       },
       {
@@ -494,6 +495,7 @@ export const eventsData: EventItem[] = [
     coordinators: withCoordinatorPhonePolicy([
       {
         name: "Mukesh M",
+        photoUrl: "/coordinators/mukesh-m.jpg",
         gender: "male",
       },
       {
