@@ -765,6 +765,23 @@ Deno.serve(async (req) => {
     const session = await requireSession(["Admin"]);
     if (!session) return json({ ok: false, error: "Master Admin access required" }, 403);
     const teamId = String(payload.teamId ?? "");
+    const now = new Date().toISOString();
+    const { data: teamRow } = await db.from("teams").select("leader_id").eq("id", teamId).maybeSingle();
+    const { data: memRows } = await db.from("team_members").select("participant_id").eq("team_id", teamId);
+    const affectedIds = [
+      ...(teamRow?.leader_id ? [String(teamRow.leader_id).trim().toUpperCase()] : []),
+      ...(memRows ?? []).map((m) => String((m as { participant_id: string }).participant_id).trim().toUpperCase()),
+    ];
+    await db
+      .from("participants")
+      .update({ team_id: null, team_name: null, team_role: null, team_members: [], updated_at: now })
+      .eq("team_id", teamId);
+    if (affectedIds.length > 0) {
+      await db
+        .from("participants")
+        .update({ team_id: null, team_name: null, team_role: null, team_members: [], updated_at: now })
+        .in("participant_id", [...new Set(affectedIds)]);
+    }
     await db.from("team_members").delete().eq("team_id", teamId);
     const { error } = await db.from("teams").delete().eq("id", teamId);
     if (error) return json({ ok: false, error: error.message }, 500);

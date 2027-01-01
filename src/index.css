@@ -97,7 +97,31 @@ body::-webkit-scrollbar {
   height: 0;
 }
 
-/* Sleek dark scrollbar for Admin & Coordinator dashboard cards and modals */
+/* Sleek dark scrollbar for Admin & Coordinator dashboard cards, modals, and inner scroll areas */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.5) rgba(15, 23, 42, 0.3);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.5);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(129, 140, 248, 0.78);
+}
+
 .admin-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(100, 116, 139, 0.55) rgba(15, 23, 42, 0.35);

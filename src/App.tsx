@@ -112,6 +112,7 @@ export default function App() {
   });
   const [adminSession, setAdminSession] = useState<AdminSession | null>(() => readAdminSession());
   const [juryFocusMode, setJuryFocusMode] = useState(false);
+  const [adminOnScoreTab, setAdminOnScoreTab] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventPreset, setEventPreset] = useState<EventFilterPreset>({});
   const [participantId, setParticipantId] = useState<string | null>(() =>
@@ -399,6 +400,7 @@ export default function App() {
   const handleAdminSignOut = useCallback(() => {
     void logoutBackendSession();
     setJuryFocusMode(false);
+    setAdminOnScoreTab(false);
     setAdminSession(null);
     writeAdminSession(null);
     navigateTo("home");
@@ -525,6 +527,7 @@ export default function App() {
             <AdminPage
               admin={adminSession}
               focusMode={juryFocusMode}
+              onScoreTabChange={setAdminOnScoreTab}
               onNavigatePage={navigateTo}
               onSignOut={handleAdminSignOut}
             />
@@ -562,6 +565,7 @@ export default function App() {
             <AdminPage
               admin={adminSession}
               focusMode={juryFocusMode}
+              onScoreTabChange={setAdminOnScoreTab}
               onNavigatePage={navigateTo}
               onSignOut={handleAdminSignOut}
             />
@@ -624,7 +628,9 @@ export default function App() {
         onSignOut={adminSession && !participant ? handleAdminSignOut : handleSignOut}
         juryFocusMode={juryFocusMode}
         onToggleJuryFocusMode={
-          adminSession && (page === "admin" || (page === "dashboard" && !participant))
+          adminSession &&
+          (page === "admin" || (page === "dashboard" && !participant)) &&
+          (adminSession.role === "Coordinator" || adminOnScoreTab)
             ? () => setJuryFocusMode((prev) => !prev)
             : undefined
         }
