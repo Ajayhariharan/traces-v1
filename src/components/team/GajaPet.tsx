@@ -71,6 +71,23 @@ function ActivePet({ companion, leaderboard, results = [], demo, tracked, memory
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (host.current && !host.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("pointerdown", handleOutside, true);
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      window.removeEventListener("pointerdown", handleOutside, true);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [open]);
   const last = useRef<{college: string; rank: number; points: number} | null>(null);
   const greet = useRef<(text: string, reaction?: Reaction) => void>(() => {});
   const college = collegeName?.trim().toLowerCase();

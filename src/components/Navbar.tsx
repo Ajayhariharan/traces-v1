@@ -199,9 +199,15 @@ export function Navbar({
             </div>
 
             <p className="mt-3.5 text-xs leading-relaxed text-[#CBD5E1]">
-              Are you sure you want to sign out of{" "}
-              <strong className="text-white">{participant?.fullName}</strong> (
-              <span className="font-mono-hud text-[#D4B074]">{participant?.participantId}</span>)?
+              {participant ? (
+                <>
+                  Are you sure you want to sign out of{" "}
+                  <strong className="text-white">{participant.fullName}</strong> (
+                  <span className="font-mono-hud text-[#D4B074]">{participant.participantId}</span>)?
+                </>
+              ) : (
+                "Are you sure you want to sign out of your current session?"
+              )}
             </p>
 
             <div className="mt-5 flex justify-end gap-2.5">

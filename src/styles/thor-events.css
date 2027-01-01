@@ -276,6 +276,8 @@
   .thor-archive__rail {
     height: 100%;
     min-height: 0;
+    padding-right: 8px; /* Allow for the active scroll's 6px slide and focus outline. */
+    overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: rgba(196, 164, 118, 0.35) transparent;
