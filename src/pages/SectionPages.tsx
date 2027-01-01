@@ -847,7 +847,9 @@ export function EventsPage({
                   </p>
                 </div>
                 <div className="thor-stage__stat">
-                  <p className="thor-stage__stat-label">Team Size</p>
+                  <p className="thor-stage__stat-label">
+                    {activeEvent.mode === "solo" ? "Individual" : "Team Size"}
+                  </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs font-bold">
                     {activeEvent.mode === "solo" ? (
                       <User

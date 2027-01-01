@@ -107,7 +107,7 @@ export function EventModal({
                 ) : (
                   <Users className="h-3.5 w-3.5 text-[#0b4f40]" />
                 )}
-                Team Size
+                {event.mode === "solo" ? "Individual" : "Team Size"}
               </p>
               <p className="mt-1 text-xs font-bold text-[#16100c]">
                 {formatTeamSize(event)}
