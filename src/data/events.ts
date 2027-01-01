@@ -96,8 +96,16 @@ export interface EventItem {
   statusOverride?: EventLifecycleStatus;
 }
 
-export function formatTeamSize({ mode, teamSize }: EventItem): string {
-  if (mode === "solo") return "Solo";
+export const SOLO_COLLEGE_CAP: Record<string, number> = {
+  "கவிப்போமா": 3,
+  "சொற்போர்": 3,
+};
+
+export function formatTeamSize({ slug, mode, teamSize }: EventItem): string {
+  if (mode === "solo") {
+    const cap = SOLO_COLLEGE_CAP[slug];
+    return cap ? `Solo · Max ${cap} per college` : "Solo";
+  }
   const { min, max } = teamSize;
   return min === max ? `${min} Members` : `${min}\u2013${max} Members`;
 }
@@ -863,8 +871,8 @@ export const eventsData: EventItem[] = [
     tagline: "Tamil Mandram · Poetry Competition",
     description:
       "Compose original Tamil poetry on an on-spot topic within 60 minutes.",
-    mode: "team",
-    teamSize: { min: 1, max: 3 },
+    mode: "solo",
+    teamSize: { min: 1, max: 1 },
     day: 1,
     startIso: "2027-01-23T15:00:00+05:30",
     endIso: "2027-01-23T17:30:00+05:30",
@@ -938,8 +946,8 @@ export const eventsData: EventItem[] = [
     tagline: "Tamil Mandram · Tamil Oratory",
     description:
       "Deliver compelling original arguments in fluent Tamil within five minutes.",
-    mode: "team",
-    teamSize: { min: 1, max: 3 },
+    mode: "solo",
+    teamSize: { min: 1, max: 1 },
     day: 2,
     startIso: "2027-01-24T13:30:00+05:30",
     endIso: "2027-01-24T15:30:00+05:30",

@@ -159,7 +159,7 @@ export function EventModal({
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[#16100c]">
+                      <p className="break-words text-sm font-bold text-[#16100c]">
                         {coord.name}
                       </p>
                       {coord.phone ? (

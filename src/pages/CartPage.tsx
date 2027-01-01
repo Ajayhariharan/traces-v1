@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import type { LoggedInParticipant } from "@/components/LoginModal";
-import type { EventItem } from "@/data/events";
+import { SOLO_COLLEGE_CAP, type EventItem } from "@/data/events";
 import { formatTimeRange, getSortedMissions } from "@/lib/missionSchedule";
 import { recordAuditLog } from "@/lib/auditLog";
 import { lockTeamRecord, type TeamRecord } from "@/lib/teamDb";
@@ -441,6 +441,11 @@ export function CartPage({
                     <h2 className="font-display mt-3 text-lg font-extrabold text-[#16100c]">
                       {ev.title}
                     </h2>
+                    {SOLO_COLLEGE_CAP[ev.slug] ? (
+                      <p className="mt-1 text-[11px] font-bold text-[#7c5c3e]">
+                        Max {SOLO_COLLEGE_CAP[ev.slug]} individual participants per college
+                      </p>
+                    ) : null}
                     {ev.club ? (
                       <p className="mt-0.5 font-mono-hud text-[11px] font-bold text-[#0b4f40] uppercase">
                         {ev.club} Club

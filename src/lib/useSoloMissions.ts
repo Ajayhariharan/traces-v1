@@ -5,21 +5,22 @@ import { readSelf } from "./localDb";
 import { getSupabaseClient } from "./supabase";
 import { isSoloEventSlug } from "./teamDb";
 
-async function saveSelections(id: string, events: string[], lock = false) {
+async function saveSelections(id: string, events: string[], lock = false): Promise<{ ok: boolean; error?: string }> {
   if (getApiToken()) {
     const result = await callBackendApi("participant_save_solo", { selectedEvents: events, lock });
-    return result.ok;
+    return { ok: result.ok, error: result.ok ? undefined : result.error };
   }
-  if (isProtectedBackendRequired()) return false;
+  if (isProtectedBackendRequired()) return { ok: false };
   const result = await getSupabaseClient()?.from("participants")
     .update({ selected_events: events, ...(lock ? { is_locked: true, locked_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() })
     .eq("participant_id", id).eq("is_locked", false).select("participant_id").maybeSingle();
-  return result?.data?.participant_id === id;
+  return { ok: result?.data?.participant_id === id };
 }
 
 export function useSoloMissions(id: string | null) {
   const [profile, setProfile] = useState<LoggedInParticipant | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "saving" | "loadError" | "saveError">("loading");
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const revision = useRef(0);
   const saving = useRef(false);
@@ -28,6 +29,7 @@ export function useSoloMissions(id: string | null) {
 
   useEffect(() => {
     setProfile(null);
+    setSaveError(null);
     saving.current = false;
     if (!id) return;
     const refresh = async () => {
@@ -52,14 +54,16 @@ export function useSoloMissions(id: string | null) {
     const request = ++revision.current;
     saving.current = true;
     setStatus("saving");
+    setSaveError(null);
     const next = events.filter(isSoloEventSlug);
-    const ok = await saveSelections(id, next, lock).catch(() => false);
+    const res = await saveSelections(id, next, lock).catch(() => ({ ok: false, error: undefined }));
     if (request !== revision.current) return false;
     saving.current = false;
-    if (ok) setProfile({ ...participant, selectedEvents: next, isLocked: lock });
-    setStatus(ok ? "ready" : "saveError");
-    return ok;
+    if (res.ok) setProfile({ ...participant, selectedEvents: next, isLocked: lock });
+    else setSaveError(res.error ?? null);
+    setStatus(res.ok ? "ready" : "saveError");
+    return res.ok;
   }, [id, participant]);
 
-  return { participant, solo, changeSolo, status, retry: () => setReload(n => n + 1) };
+  return { participant, solo, changeSolo, status, saveError, retry: () => setReload(n => n + 1) };
 }

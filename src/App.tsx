@@ -118,7 +118,7 @@ export default function App() {
     readStoredParticipant()
   );
   const [team, setTeam] = useState<TeamRecord | null>(null);
-  const { participant, solo: personalMissionSlugs, changeSolo, status: missionStatus, retry } = useSoloMissions(participantId);
+  const { participant, solo: personalMissionSlugs, changeSolo, status: missionStatus, saveError: missionSaveError, retry } = useSoloMissions(participantId);
   const missionsLoading = missionStatus !== "ready" && missionStatus !== "saveError";
   const [page, setPage] = useState<PageRoute>(() => {
     return pathToRoute(window.location.pathname);
@@ -632,7 +632,7 @@ export default function App() {
 
       {participantId && (teamError || missionStatus === "saveError" || missionStatus === "loadError") && (
         <div role="alert" className="fixed inset-x-4 top-20 z-[90] mx-auto max-w-md rounded-xl border border-amber-300/50 bg-slate-950 p-3 text-center text-sm text-amber-100">
-          {teamError ? "Unable to sync your team. Please try again." : missionStatus === "saveError" ? "Unable to save your changes. Reload your missions and try again." : "Network error"}
+          {teamError ? "Unable to sync your team. Please try again." : missionStatus === "saveError" ? (missionSaveError || "Unable to save your changes. Reload your missions and try again.") : "Network error"}
           <button type="button" className="ml-3 font-bold underline" onClick={retry}>Retry</button>
         </div>
       )}

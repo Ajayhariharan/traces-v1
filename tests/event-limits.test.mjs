@@ -4,7 +4,7 @@ import test from "node:test";
 
 test("database roster limits match every team event in the catalog", () => {
   const catalog = readFileSync(new URL("../src/data/events.ts", import.meta.url), "utf8");
-  const migration = readFileSync(new URL("../supabase/migrations/20270104_wall_painting_team_size.sql", import.meta.url), "utf8");
+  const migration = readFileSync(new URL("../supabase/migrations/20270105_sorpor_kavipoma_solo.sql", import.meta.url), "utf8");
   const entries = catalog.matchAll(/slug: "([^"]+)",[\s\S]*?mode: "(team|both|solo)",\s*teamSize: \{ min: (\d+), max: (\d+) \}/g);
   const limits = Object.fromEntries([...entries]
     .filter(([, , mode]) => mode !== "solo")
@@ -15,4 +15,6 @@ test("database roster limits match every team event in the catalog", () => {
   assert.deepEqual(limits.tarang, [7, 15]);
   assert.deepEqual(limits["wall-painting"], [3, 4]);
   assert.deepEqual(limits["paper-dressing"], [4, 4]);
+  assert.equal(limits["கவிப்போமா"], undefined);
+  assert.equal(limits["சொற்போர்"], undefined);
 });

@@ -43,9 +43,9 @@ export function EventCard({
               Day {event.day} · {event.timeDisplay ?? "Time TBA"}
             </span>
           </p>
-          <p className="flex items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#F472B6]" />
-            <span className="truncate">{event.venue ?? "TCE Campus"}</span>
+          <p className="flex items-start gap-1.5 leading-snug">
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F472B6]" />
+            <span className="break-words">{event.venue ?? "TCE Campus"}</span>
           </p>
         </div>
       </div>

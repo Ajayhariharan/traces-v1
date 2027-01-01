@@ -1,4 +1,4 @@
-import { editGroups, type CollegeGroup, type CollegeEdit } from "../_shared/colleges.ts";
+import { collegeResolver, editGroups, type CollegeGroup, type CollegeEdit } from "../_shared/colleges.ts";
 // Supabase Edge Function: traces-api
 // Enforces server-side authentication, role permissions, coordinator event scoping,
 // participant self-record isolation, and published-only public reads.
@@ -299,13 +299,14 @@ Deno.serve(async (req) => {
     return json({ ok: true, participant: data ?? null });
   }
 
-  const soloEvents = new Set(["solo-singing", "groovex", "one-man-show", "3-pic-story", "symmetry"]);
+  const soloEvents = new Set(["solo-singing", "groovex", "one-man-show", "3-pic-story", "symmetry", "கவிப்போமா", "சொற்போர்"]);
+  const COLLEGE_SOLO_CAP: Record<string, number> = { "கவிப்போமா": 3, "சொற்போர்": 3 };
   if (action === "participant_save_solo") {
     const session = await requireSession(["Participant"]);
     if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
     const { data: existing } = await db
       .from("participants")
-      .select("is_locked")
+      .select("is_locked,college_name")
       .eq("participant_id", session.actor_id)
       .maybeSingle();
     if (existing?.is_locked) {
@@ -314,7 +315,29 @@ Deno.serve(async (req) => {
     if (Array.isArray(payload.selectedEvents) && payload.selectedEvents.includes("tarang")) {
       return json({ ok: false, error: "TARANG requires a team of 7 to 15 members. Refresh the page and select it under team events." }, 409);
     }
-    const selected = Array.isArray(payload.selectedEvents) ? payload.selectedEvents.filter(s => soloEvents.has(s)) : [];
+    const selected = Array.isArray(payload.selectedEvents) ? [...new Set(payload.selectedEvents.filter(s => soloEvents.has(s)))] : [];
+    const cappedSelections = selected.filter(s => COLLEGE_SOLO_CAP[s]);
+    if (cappedSelections.length > 0 && existing?.college_name) {
+      const { data: dirRow } = await db.from("college_directory").select("groups_json").eq("id", 1).maybeSingle();
+      const resolve = collegeResolver((dirRow?.groups_json as CollegeGroup[] | undefined) ?? []);
+      const { key: myCollegeKey, name: myCollegeName } = resolve(String(existing.college_name));
+      for (const slug of cappedSelections) {
+        const cap = COLLEGE_SOLO_CAP[slug];
+        const { data: others, error: capErr } = await db
+          .from("participants")
+          .select("participant_id,college_name")
+          .neq("participant_id", session.actor_id)
+          .contains("selected_events", [slug]);
+        if (capErr) return json({ ok: false, error: "Could not verify college limit. Please try again." }, 503);
+        const collegeCount = (others ?? []).filter(r => r.college_name && resolve(String(r.college_name)).key === myCollegeKey).length;
+        if (collegeCount >= cap) {
+          return json({
+            ok: false,
+            error: `Maximum ${cap} participants per college allowed for ${slug}. All ${cap} slots from ${myCollegeName} are already taken.`,
+          }, 409);
+        }
+      }
+    }
     const lock = Boolean(payload.lock);
     const { data, error } = await db
       .from("participants")

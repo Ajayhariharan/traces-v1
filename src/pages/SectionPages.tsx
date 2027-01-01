@@ -838,12 +838,12 @@ export function EventsPage({
                 </div>
                 <div className="thor-stage__stat">
                   <p className="thor-stage__stat-label">Venue</p>
-                  <p className="mt-1 flex items-center gap-1.5 text-xs font-bold">
+                  <p className="mt-1 flex items-start gap-1.5 text-xs font-bold leading-snug">
                     <MapPin
                       style={{ color: "var(--ev-primary)" }}
-                      className="h-3.5 w-3.5 shrink-0"
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
                     />
-                    <span className="truncate">{activeEvent.venue ?? "TCE Campus"}</span>
+                    <span className="break-words">{activeEvent.venue ?? "TCE Campus"}</span>
                   </p>
                 </div>
                 <div className="thor-stage__stat">
@@ -867,12 +867,12 @@ export function EventsPage({
                 </div>
                 <div className="thor-stage__stat">
                   <p className="thor-stage__stat-label">Duration</p>
-                  <p className="mt-1 flex items-center gap-1.5 text-xs font-bold">
+                  <p className="mt-1 flex items-start gap-1.5 text-xs font-bold leading-snug">
                     <Clock
                       style={{ color: "var(--ev-primary)" }}
-                      className="h-3.5 w-3.5 shrink-0"
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
                     />
-                    <span className="truncate">{activeEvent.duration ?? "See PDF"}</span>
+                    <span className="break-words">{activeEvent.duration ?? "See PDF"}</span>
                   </p>
                 </div>
               </div>
@@ -998,10 +998,10 @@ export function EventsPage({
                           </span>
                         )}
                         <div className="min-w-0 leading-tight">
-                          <p className="truncate text-xs font-bold">{coord.name}</p>
+                          <p className="break-words text-xs font-bold">{coord.name}</p>
                           <p
                             style={{ color: "var(--ev-text-muted)" }}
-                            className="mt-0.5 truncate font-mono-hud text-[10px] uppercase"
+                            className="mt-0.5 break-words font-mono-hud text-[10px] uppercase"
                           >
                             {coord.role ?? "Coordinator"}
                           </p>
