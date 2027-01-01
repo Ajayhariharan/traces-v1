@@ -661,26 +661,7 @@ Deno.serve(async (req) => {
   }
 
   if (action === "team_rename") {
-    const session = await requireSession(["Participant"]);
-    if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
-    const teamId = String(payload.teamId ?? "").trim();
-    const teamName = String(payload.teamName ?? "").trim();
-    if (!teamId || !teamName) return json({ ok: false, error: "teamId and teamName required" }, 400);
-
-    const { data: team } = await db.from("teams").select("*").eq("id", teamId).maybeSingle();
-    if (!team) return json({ ok: false, error: "Team not found" }, 404);
-    if (team.leader_id !== session.actor_id) return json({ ok: false, error: "Only Team Leader can rename team" }, 403);
-    if (team.is_locked) return json({ ok: false, error: "Team is locked" }, 403);
-
-    const { error } = await db.from("teams").update({ team_name: teamName, updated_at: new Date().toISOString() }).eq("id", teamId);
-    if (error?.code === "23505" && error.message.includes("teams_unique_name")) {
-      return json({ ok: false, error: "That team name is already taken. Choose a different name." }, 409);
-    }
-    if (error) return json({ ok: false, error: error.message }, 400);
-
-    const { data: allMembers } = await db.from("team_members").select("*").eq("team_id", teamId);
-    await syncTeamMembersOnParticipants(teamId, teamName, (allMembers ?? []) as Array<{ participant_id: string; full_name: string; department?: string | null; year_of_study?: string | null; role: string }>);
-    return json({ ok: true });
+    return json({ ok: false, error: "Team names cannot be renamed after creation." }, 403);
   }
 
   if (action === "team_join") {

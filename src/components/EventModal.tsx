@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import type { EventItem } from "@/data/events";
+import { formatTeamSize, type EventItem } from "@/data/events";
 
 export function EventModal({
   event,
@@ -107,12 +107,10 @@ export function EventModal({
                 ) : (
                   <Users className="h-3.5 w-3.5 text-[#0b4f40]" />
                 )}
-                Format
+                Team Size
               </p>
               <p className="mt-1 text-xs font-bold text-[#16100c]">
-                {event.mode === "solo"
-                  ? "Individual"
-                  : `${event.teamSize.min}–${event.teamSize.max} members`}
+                {formatTeamSize(event)}
               </p>
             </div>
             <div className="rounded border border-[#5e493e]/28 bg-[#f2e8dc]/55 p-3">
@@ -124,40 +122,6 @@ export function EventModal({
               </p>
             </div>
           </div>
-
-          <div className="mt-5 space-y-2">
-            <h3 className="font-mono-hud text-[11px] font-extrabold tracking-[0.16em] text-[#0b4f40] uppercase">
-              Rules &amp; Guidelines
-            </h3>
-            <ul className="space-y-2 rounded border border-[#5e493e]/28 bg-[#f2e8dc]/45 p-4 text-sm text-[#2c211a]">
-              {event.rules.map((rule, i) => (
-                <li key={i} className="flex gap-2.5">
-                  <span className="font-mono-hud text-xs font-extrabold text-[#0b4f40]">
-                    {String(i + 1).padStart(2, "0")}.
-                  </span>
-                  <span>{rule}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {event.judgingCriteria && event.judgingCriteria.length > 0 ? (
-            <div className="mt-5 space-y-2">
-              <h3 className="font-mono-hud text-[11px] font-extrabold tracking-[0.16em] text-[#5e493e] uppercase">
-                Judging Criteria
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {event.judgingCriteria.map((c, idx) => (
-                  <span
-                    key={idx}
-                    className="rounded border border-[#5e493e]/30 bg-[#f2e8dc]/65 px-3 py-1 text-xs font-semibold text-[#2c211a]"
-                  >
-                    {c}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : null}
 
           {event.disqualification && event.disqualification.length > 0 ? (
             <div className="mt-5 rounded border border-[#8b2635]/40 bg-[#8b2635]/10 p-4 text-xs text-[#641b25]">

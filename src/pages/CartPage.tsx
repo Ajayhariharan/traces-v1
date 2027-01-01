@@ -13,6 +13,7 @@ import {
   MapPin,
   ShoppingBag,
   Trash2,
+  Unlock,
   UsersRound,
   X,
 } from "lucide-react";
@@ -237,18 +238,18 @@ export function CartPage({
                   }}
                   className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 text-[10px] font-bold shadow-md transition sm:h-9 sm:gap-1.5 sm:px-3.5 sm:text-xs ${
                     isSoloLocked
-                      ? "cursor-not-allowed border-[#0b4f40] bg-[#16382f] text-[#A7F3D0]"
+                      ? "cursor-default border-[#6EE7B7]/60 bg-[#1a4a3d]/80 text-[#D1FAE5]"
                       : "cursor-pointer border-[#5e4226] bg-[#1b140d] text-[#FFD166] hover:bg-[#2a2015]"
                   }`}
                 >
                   {isSoloLocked ? (
                     <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#6EE7B7]" />
+                      <Lock className="h-3.5 w-3.5 text-[#6EE7B7]" />
                       <span>Solo Locked</span>
                     </>
                   ) : (
                     <>
-                      <Lock className="h-3.5 w-3.5 text-[#FFD166]" />
+                      <Unlock className="h-3.5 w-3.5 text-[#FFD166]" />
                       <span>Lock Solo ({soloCount})</span>
                     </>
                   )}
@@ -261,20 +262,20 @@ export function CartPage({
                   onClick={() => {
                     if (!isTeamLocked) setConfirmMode("team");
                   }}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold shadow-md transition disabled:opacity-70 ${
+                  className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 text-[10px] font-bold shadow-md transition sm:h-9 sm:gap-1.5 sm:px-3.5 sm:text-xs ${
                     isTeamLocked
-                      ? "cursor-not-allowed border-[#0b4f40] bg-[#16382f] text-[#A7F3D0]"
-                      : "cursor-pointer border-[#5e4226] bg-[#1b140d] text-[#6EE7B7] hover:bg-[#2a2015]"
+                      ? "cursor-default border-[#6EE7B7]/60 bg-[#1a4a3d]/80 text-[#D1FAE5]"
+                      : "cursor-pointer border-[#5e4226] bg-[#1b140d] text-[#6EE7B7] hover:bg-[#2a2015] disabled:opacity-60"
                   }`}
                 >
                   {isTeamLocked ? (
                     <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#6EE7B7]" />
+                      <Lock className="h-3.5 w-3.5 text-[#6EE7B7]" />
                       <span>Team Locked</span>
                     </>
                   ) : (
                     <>
-                      <Lock className="h-3.5 w-3.5 text-[#6EE7B7]" />
+                      <Unlock className="h-3.5 w-3.5 text-[#6EE7B7]" />
                       <span>Lock Team ({teamCount})</span>
                     </>
                   )}

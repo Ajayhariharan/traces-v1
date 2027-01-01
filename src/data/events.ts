@@ -96,6 +96,12 @@ export interface EventItem {
   statusOverride?: EventLifecycleStatus;
 }
 
+export function formatTeamSize({ mode, teamSize }: EventItem): string {
+  if (mode === "solo") return "Solo";
+  const { min, max } = teamSize;
+  return min === max ? `${min} Members` : `${min}\u2013${max} Members`;
+}
+
 export const eventsData: EventItem[] = [
   /* ---------- MUSIC & DANCE ---------- */
   {
@@ -644,7 +650,7 @@ export const eventsData: EventItem[] = [
     description:
       "Sketch your concept in the preliminary round and bring a bold, theme-driven mural to life on an assigned campus wall.",
     mode: "team",
-    teamSize: { min: 4, max: 4 },
+    teamSize: { min: 3, max: 4 },
     day: 1,
     startIso: "2027-01-23T15:00:00+05:30",
     endIso: "2027-01-23T17:30:00+05:30",
@@ -653,11 +659,12 @@ export const eventsData: EventItem[] = [
     format: "2 Rounds (30 min Prelim Sketch + 2.5 hr Wall Final)",
     duration: "Prelim 30 min · Final 2.5 hours",
     rules: [
-      "4 members per team; theme is revealed 15 minutes before the event.",
+      "Teams of 3 to 4 members. The theme is revealed 15 minutes before the event.",
       "Preliminary Round (30 min): sketch the proposed mural design using provided materials.",
       "Final Round (2.5 hr): paint the preliminary design on the assigned wall and explain it to the judge.",
-      "Use only organiser-provided materials; the preliminary sketch is the only reference allowed.",
-      "Copying designs from phones, tablets, or printouts leads to immediate disqualification.",
+      "Use only organiser-provided materials.",
+      "The preliminary sketch is the only reference allowed during the final round.",
+      "The design painted in the final round must be the one sketched in the preliminary round.",
     ],
     judgingCriteria: [
       "Creativity and originality",

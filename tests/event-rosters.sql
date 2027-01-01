@@ -13,8 +13,10 @@ begin
 
   lineup := '{"wall-painting":["TEST1","TEST2","TEST3","TEST4"],
               "paper-dressing":["TEST1","TEST6","TEST7","TEST8"]}';
+  update public.teams set selected_events = '["wall-painting"]',
+    event_rosters = '{"wall-painting":["TEST1","TEST2","TEST3"]}' where id = tid;
   for bad in select value from jsonb_array_elements('[
-    [], ["TEST1","TEST2","TEST3"],
+    [], ["TEST1","TEST2"],
     ["TEST1","TEST2","TEST3","TEST4","TEST5"],
     ["TEST1","TEST2","TEST3","TEST3"],
     ["TEST1","TEST2","TEST3","OUTSIDER"]

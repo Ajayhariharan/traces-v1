@@ -61,7 +61,7 @@ export function EventRosterDialog({ event, team, onCursorTarget, onCancel, onSav
           <p id="roster-limit" className="mt-2 text-sm text-[#b4cec3]">
             {participants.length} {participants.length === 1 ? "participant" : "participants"}
           </p>
-          <ul data-lenis-prevent className="roster-list min-h-0 max-h-[50dvh] divide-y divide-[#dcb370]/20 overflow-y-auto overscroll-contain pr-2">
+          <ul data-lenis-prevent className="roster-list -mr-5 min-h-0 max-h-[50dvh] divide-y divide-[#dcb370]/20 overflow-y-auto overscroll-contain pr-5">
             {participants.map(m => (
               <li key={m.participantId} className="flex items-center gap-3 py-3">
                 {m.role === "leader" ? (
@@ -89,7 +89,7 @@ export function EventRosterDialog({ event, team, onCursorTarget, onCancel, onSav
             Select {min === max ? `exactly ${max}` : `${min} to ${max}`} members
             <span className="float-right font-bold text-[#6EE7B7]">{ids.length}/{max}</span>
           </p>
-          <div data-lenis-prevent className="roster-list min-h-0 max-h-[45dvh] space-y-1.5 overflow-y-auto overscroll-contain pr-2">
+          <div data-lenis-prevent className="roster-list -mr-5 min-h-0 max-h-[45dvh] space-y-1.5 overflow-y-auto overscroll-contain pr-5">
             {team.members.map(m => {
               const id = m.participantId;
               const checked = ids.includes(id);

@@ -65,7 +65,6 @@ import {
   fetchAllTeamsFromSupabase,
   lookupParticipantById,
   removeMemberFromTeam,
-  renameTeam,
   type TeamRecord,
   unlockTeamRecord,
   memberEvents,
@@ -413,7 +412,6 @@ export function AdminPage({
   const [teamSearch, setTeamSearch] = useState("");
   const [expandedMasterTeamId, setExpandedMasterTeamId] = useState<string | null>(null);
   const [editingTeam, setEditingTeam] = useState<TeamRecord | null>(null);
-  const [teamEditName, setTeamEditName] = useState("");
   const [teamEditEvents, setTeamEditEvents] = useState<string[]>([]);
   const [teamEditMemberId, setTeamEditMemberId] = useState("");
   const [teamEditMemberEmail, setTeamEditMemberEmail] = useState("");
@@ -1780,7 +1778,6 @@ export function AdminPage({
 
   const openTeamEditor = (team: TeamRecord) => {
     setEditingTeam(team);
-    setTeamEditName(team.teamName);
     setTeamEditEvents(
       team.selectedEvents.filter((slug) =>
         eventsData.some((ev) => ev.slug === slug && ev.mode !== "solo")
@@ -1795,24 +1792,13 @@ export function AdminPage({
     if (!editingTeam || !isMasterAdmin) return;
     requestConfirmation({
       title: "Confirm Team Modifications",
-      message: `Save changes to team "${teamEditName.trim() || editingTeam.teamName}" (${teamEditEvents.length} team event(s))?`,
+      message: `Save changes to team "${editingTeam.teamName}" (${teamEditEvents.length} team event(s))?`,
       confirmLabel: "Save Team Changes",
       tone: "emerald",
       onConfirm: async () => {
         setTeamEditBusy(true);
         setTeamEditError(null);
-        let latest = editingTeam;
-
-        if (teamEditName.trim() && teamEditName.trim() !== latest.teamName) {
-          const res = await renameTeam(latest, teamEditName.trim());
-          if (!res.ok) {
-            setTeamEditError(res.error);
-            setTeamEditBusy(false);
-            return;
-          }
-          latest = res.team;
-        }
-
+        const latest = editingTeam;
         const updated = await updateTeamSelectedEvents(latest, teamEditEvents);
         setAllTeams((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
         const teamMemberIds = new Set([
@@ -4962,8 +4948,9 @@ export function AdminPage({
                 </label>
                 <input
                   type="text"
-                  value={teamEditName}
-                  onChange={(e) => setTeamEditName(e.target.value)}
+                  value={editingTeam.teamName}
+                  readOnly
+                  aria-label="Team name (fixed after creation)"
                   className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white focus:border-indigo-500 focus:outline-none"
                 />
               </div>

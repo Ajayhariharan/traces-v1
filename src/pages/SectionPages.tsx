@@ -51,7 +51,7 @@ import { DEFAULT_ACCOMMODATION_CONFIG } from "@/config/accommodation";
 import { BRAND } from "@/config/brand";
 import { buildFeeShortLine, REGISTRATION_FEE_DISPLAY } from "@/config/pricing";
 import { siteConfig } from "@/config/site";
-import { eventsData, type EventItem } from "@/data/events";
+import { eventsData, formatTeamSize, type EventItem } from "@/data/events";
 import { compareMissionTimes, findClashingMission, formatTimeRange } from "@/lib/missionSchedule";
 import { faqData } from "@/data/faq";
 import { scheduleData } from "@/data/schedule";
@@ -847,7 +847,7 @@ export function EventsPage({
                   </p>
                 </div>
                 <div className="thor-stage__stat">
-                  <p className="thor-stage__stat-label">Format</p>
+                  <p className="thor-stage__stat-label">Team Size</p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs font-bold">
                     {activeEvent.mode === "solo" ? (
                       <User
@@ -861,9 +861,7 @@ export function EventsPage({
                       />
                     )}
                     <span>
-                      {activeEvent.mode === "solo"
-                        ? "Solo"
-                        : `${activeEvent.teamSize.min}–${activeEvent.teamSize.max} Members`}
+                      {formatTeamSize(activeEvent)}
                     </span>
                   </p>
                 </div>
@@ -879,33 +877,17 @@ export function EventsPage({
                 </div>
               </div>
 
-              {activeEvent.eligibility || activeEvent.format ? (
-                <div
-                  style={{ borderColor: "var(--ev-border)" }}
-                  className="relative z-10 mt-6 grid gap-3 border-t pt-5 sm:grid-cols-2"
-                >
-                  {activeEvent.eligibility ? (
-                    <div className="thor-stage__stat">
-                      <p className="thor-stage__stat-label">Eligibility</p>
-                      <p
-                        style={{ color: "var(--ev-text-secondary)" }}
-                        className="mt-1 text-xs leading-relaxed"
-                      >
-                        {activeEvent.eligibility}
-                      </p>
-                    </div>
-                  ) : null}
-                  {activeEvent.format ? (
-                    <div className="thor-stage__stat">
-                      <p className="thor-stage__stat-label">Format</p>
-                      <p
-                        style={{ color: "var(--ev-text-secondary)" }}
-                        className="mt-1 text-xs leading-relaxed"
-                      >
-                        {activeEvent.format}
-                      </p>
-                    </div>
-                  ) : null}
+              {activeEvent.eligibility ? (
+                <div style={{ borderColor: "var(--ev-border)" }} className="relative z-10 mt-6 border-t pt-5">
+                  <div className="thor-stage__stat">
+                    <p className="thor-stage__stat-label">Eligibility</p>
+                    <p
+                      style={{ color: "var(--ev-text-secondary)" }}
+                      className="mt-1 text-xs leading-relaxed"
+                    >
+                      {activeEvent.eligibility}
+                    </p>
+                  </div>
                 </div>
               ) : null}
 
@@ -929,36 +911,6 @@ export function EventsPage({
                 </div>
               ) : null}
 
-              {activeEvent.rules.length > 0 ? (
-                <div
-                  style={{ borderColor: "var(--ev-border)" }}
-                  className="relative z-10 mt-6 border-t pt-5"
-                >
-                  <p
-                    style={{ color: "var(--ev-primary)" }}
-                    className="font-mono-hud text-[11px] font-bold tracking-[0.16em] uppercase"
-                  >
-                    Official Rules ({activeEvent.rules.length})
-                  </p>
-                  <ul
-                    style={{ color: "var(--ev-text-secondary)" }}
-                    className="mt-3 space-y-2 text-xs leading-relaxed sm:text-sm"
-                  >
-                    {activeEvent.rules.map((rule, rIdx) => (
-                      <li key={rIdx} className="flex gap-2.5">
-                        <span
-                          style={{ color: "var(--ev-secondary)" }}
-                          className="shrink-0 font-mono-hud text-xs font-bold"
-                        >
-                          {String(rIdx + 1).padStart(2, "0")}
-                        </span>
-                        <span>{rule}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
               {activeEvent.requiredMaterials && activeEvent.requiredMaterials.length > 0 ? (
                 <div
                   style={{ borderColor: "var(--ev-border)" }}
@@ -975,28 +927,6 @@ export function EventsPage({
                     className="mt-2.5 list-disc space-y-1.5 pl-5 text-xs leading-relaxed sm:text-sm"
                   >
                     {activeEvent.requiredMaterials.map((item, idx) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {activeEvent.judgingCriteria && activeEvent.judgingCriteria.length > 0 ? (
-                <div
-                  style={{ borderColor: "var(--ev-border)" }}
-                  className="relative z-10 mt-5 border-t pt-5"
-                >
-                  <p
-                    style={{ color: "var(--ev-primary)" }}
-                    className="font-mono-hud text-[11px] font-bold tracking-[0.16em] uppercase"
-                  >
-                    Judging Criteria
-                  </p>
-                  <ul
-                    style={{ color: "var(--ev-text-secondary)" }}
-                    className="mt-2.5 list-disc space-y-1.5 pl-5 text-xs leading-relaxed sm:text-sm"
-                  >
-                    {activeEvent.judgingCriteria.map((item, idx) => (
                       <li key={idx}>{item}</li>
                     ))}
                   </ul>
