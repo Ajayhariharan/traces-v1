@@ -327,7 +327,8 @@ Deno.serve(async (req) => {
           .from("participants")
           .select("participant_id,college_name")
           .neq("participant_id", session.actor_id)
-          .contains("selected_events", [slug]);
+          // selected_events is JSONB, so send a JSON array instead of a Postgres array literal.
+          .filter("selected_events", "cs", JSON.stringify([slug]));
         if (capErr) return json({ ok: false, error: "Could not verify college limit. Please try again." }, 503);
         const collegeCount = (others ?? []).filter(r => r.college_name && resolve(String(r.college_name)).key === myCollegeKey).length;
         if (collegeCount >= cap) {
