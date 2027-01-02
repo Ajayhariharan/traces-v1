@@ -255,7 +255,7 @@ export const eventsData: EventItem[] = [
       "The performance must be completely live and played by the participants.",
     ],
     rulebooks: [{ label: "Instrumentals Rulebook", url: "/rulebooks/instrumentals.pdf" }],
-    coordinators: [{ name: "Sriram S" }],
+    coordinators: [{ name: "Sriram S", photoUrl: "/coordinators/sriram-s.jpg" }],
     feeInr: 531,
   },
   {
