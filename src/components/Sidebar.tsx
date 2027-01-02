@@ -62,7 +62,7 @@ export function Sidebar({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`absolute inset-0 ${useRealmMenu ? "bifrost-realm-backdrop" : "bg-black/28"}`}
+        className={`absolute inset-0 ${useRealmMenu ? "bifrost-realm-backdrop" : "bg-black/75 backdrop-blur-lg sm:bg-black/28 sm:backdrop-blur-none"}`}
       />
 
       {/* Minimal borderless classic serif list anchored below the top-right toggle */}

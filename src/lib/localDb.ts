@@ -71,8 +71,11 @@ export async function readSelf(id: string): Promise<LoggedInParticipant> {
   let row: SupabaseParticipantRow | null | undefined;
   if (getApiToken()) {
     const response = await callBackendApi<{ participant: SupabaseParticipantRow }>("participant_read_self");
+    if (response.status === 401) throw new Error("SESSION_EXPIRED");
     row = response.data?.participant;
-  } else if (!isProtectedBackendRequired()) {
+  } else if (isProtectedBackendRequired()) {
+    throw new Error("SESSION_EXPIRED");
+  } else {
     const result = await getSupabaseClient()?.from("participants")
       .select("participant_id,full_name,college_name,gender,department,year_of_study,mobile,team_name,team_members,sheet_event_titles,selected_events,is_locked,accommodation_required,payment_status")
       .eq("participant_id", id).maybeSingle();

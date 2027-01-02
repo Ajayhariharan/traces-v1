@@ -120,6 +120,7 @@ export default function App() {
   const [participantId, setParticipantId] = useState<string | null>(() =>
     readStoredParticipant()
   );
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false);
   const [team, setTeam] = useState<TeamRecord | null>(null);
   const { participant, solo: personalMissionSlugs, changeSolo, status: missionStatus, saveError: missionSaveError, retry } = useSoloMissions(participantId);
   const missionsLoading = missionStatus !== "ready" && missionStatus !== "saveError";
@@ -340,8 +341,23 @@ export default function App() {
     changeSolo(seededSolo);
   }, [participant, changeSolo]);
 
+  useEffect(() => {
+    if (missionStatus !== "sessionExpired" || !participantId) return;
+    setParticipantId(null);
+    setTeam(null);
+    try {
+      window.sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    setLoginMode("participant");
+    setSessionExpiredNotice(true);
+    if (page === "cart") navigateTo("dashboard");
+  }, [missionStatus, participantId, page, navigateTo]);
+
   const handleAuthenticated = useCallback(
     (p: LoggedInParticipant) => {
+      setSessionExpiredNotice(false);
       setAdminSession(null);
       writeAdminSession(null);
       setParticipantId(p.participantId);
@@ -357,6 +373,7 @@ export default function App() {
   );
 
   const handleSignOut = useCallback(() => {
+    setSessionExpiredNotice(false);
     void logoutBackendSession();
     setParticipantId(null);
     setTeam(null);
@@ -637,6 +654,19 @@ export default function App() {
             : undefined
         }
       />
+
+      {sessionExpiredNotice && !participantId && (
+        <div role="alert" className="fixed inset-x-4 top-20 z-[90] mx-auto max-w-md rounded-xl border border-amber-300/50 bg-slate-950 p-3 text-center text-sm text-amber-100">
+          Session expired — please sign in again.
+          <button
+            type="button"
+            className="ml-3 font-bold underline"
+            onClick={() => setSessionExpiredNotice(false)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {participantId && (teamError || missionStatus === "saveError" || missionStatus === "loadError") && (
         <div role="alert" className="fixed inset-x-4 top-20 z-[90] mx-auto max-w-md rounded-xl border border-amber-300/50 bg-slate-950 p-3 text-center text-sm text-amber-100">

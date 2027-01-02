@@ -19,7 +19,7 @@ async function saveSelections(id: string, events: string[], lock = false): Promi
 
 export function useSoloMissions(id: string | null) {
   const [profile, setProfile] = useState<LoggedInParticipant | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "saving" | "loadError" | "saveError">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "saving" | "loadError" | "saveError" | "sessionExpired">("loading");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const revision = useRef(0);
@@ -35,10 +35,14 @@ export function useSoloMissions(id: string | null) {
     const refresh = async () => {
       if (saving.current) return;
       const request = ++revision.current;
-      const latest = await readSelf(id).catch(() => null);
+      let expired = false;
+      const latest = await readSelf(id).catch((err) => {
+        if (err instanceof Error && err.message === "SESSION_EXPIRED") expired = true;
+        return null;
+      });
       if (request !== revision.current) return;
       setProfile(latest);
-      setStatus(latest ? "ready" : "loadError");
+      setStatus(latest ? "ready" : expired ? "sessionExpired" : "loadError");
     };
     setStatus("loading");
     void refresh();

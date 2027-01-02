@@ -101,6 +101,19 @@
   animation: bifrost-backdrop-in 240ms ease-out both;
 }
 
+@media (max-width: 639px) {
+  .bifrost-realm-backdrop {
+    background: radial-gradient(
+      ellipse 75% 80% at 85% 24%,
+      rgba(7, 45, 44, 0.78) 0%,
+      rgba(5, 13, 24, 0.86) 50%,
+      rgba(2, 4, 8, 0.84) 100%
+    );
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+}
+
 .bifrost-realm-item {
   position: relative;
   opacity: 0;
